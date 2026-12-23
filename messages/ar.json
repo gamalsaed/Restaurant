@@ -1,0 +1,49 @@
+{
+  "HomePage": {
+    "title": "مرحبًا بك في مطعمنا"
+  },
+  "Auth": {
+    "customerAccount": "حساب العميل",
+    "phone": "رقم الموبايل",
+    "password": "كلمة المرور",
+    "browseHint": "تقدر تتصفّح المنيو وتجهّز سلتك من غير تسجيل دخول.",
+    "signIn": {
+      "email": "الإيميل",
+      "serverError": "مقدرناش نسجّل دخولك. جرّب تاني.",
+      "validation": {
+        "emailRequired": "اكتب الإيميل",
+        "emailInvalid": "اكتب إيميل صحيح",
+        "passwordRequired": "اكتب كلمة المرور"
+      },
+      "title": "سجّل دخولك",
+      "description": "كمّل طلبك وتابع حالة الطلب من حسابك.",
+      "submit": "دخول",
+      "forgotPassword": "نسيت كلمة المرور؟",
+      "createAccount": "اعمل حساب"
+    },
+    "signUp": {
+      "serverError": "مقدرناش نعمل حسابك. جرّب تاني.",
+      "validation": {
+        "nameRequired": "اكتب اسمك بالكامل",
+        "nameTooShort": "الاسم لازم يكون ٣ حروف على الأقل",
+        "phoneRequired": "اكتب رقم الموبايل",
+        "phoneInvalid": "اكتب رقم موبايل مصري صحيح",
+        "emailRequired": "اكتب الإيميل",
+        "emailInvalid": "اكتب إيميل صحيح",
+        "passwordTooShort": "كلمة المرور لازم تكون ٨ حروف على الأقل",
+        "confirmPasswordRequired": "اكتب كلمة المرور تاني",
+        "passwordMismatch": "كلمة المرور وتأكيدها مش متطابقين"
+      },
+      "title": "اعمل حساب جديد",
+      "description": "احفظ عناوينك وتابع طلباتك في مكان واحد.",
+      "name": "الاسم بالكامل",
+      "namePlaceholder": "مريم حسن",
+      "email": "الإيميل",
+      "passwordPlaceholder": "٨ حروف على الأقل",
+      "confirmPassword": "أكّد كلمة المرور",
+      "confirmPasswordPlaceholder": "اكتب كلمة المرور تاني",
+      "submit": "إنشاء حساب",
+      "backToSignIn": "رجوع لتسجيل الدخول"
+    }
+  }
+}

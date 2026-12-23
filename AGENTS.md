@@ -36,3 +36,74 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+# AGENTS.md
+ 
+Rules for any AI agent working in this repo. Follow them on every task.
+ 
+## 1. Official docs first
+ 
+Never write library setup or configuration from memory. This covers i18n, React Query, and any other library or framework config.
+ 
+1. Check the installed version in `package.json`.
+2. Open the official docs for that version.
+3. Follow the docs exactly: same file names, same setup, same API.
+4. Share the link to the docs page you used.
+ 
+If you can't open the docs, or they don't cover the case, stop and say so. Don't guess.
+ 
+## 2. Stick to the folder structure
+ 
+Every feature follows this structure. `products` is the example:
+ 
+```
+products/
+├── page.tsx
+├── loading.tsx
+├── error.tsx
+│
+├── _components/
+│   ├── products-table.tsx
+│   ├── product-form.tsx
+│   ├── create-product-dialog.tsx
+│   └── product-filters.tsx
+│
+├── _types/
+│   └── product.types.ts
+│
+├── _schemas/
+│   └── product.schema.ts
+│
+├── _hooks/
+│   └── use-products.ts
+│
+├── _actions/
+│   └── product.actions.ts
+│
+└── _services/
+    └── product.service.ts
+```
+ 
+- Don't add new folder types (`_utils`, `_helpers`, `_lib`, ...) or move files elsewhere. If something doesn't fit, ask first.
+- Use the same naming: kebab-case files, with `.types.ts`, `.schema.ts`, `.actions.ts` and `.service.ts` endings.
+- Only create the files the feature needs. No empty files just to complete the structure.
+ 
+## 3. Comments
+ 
+- Keep them few. Most code needs none.
+- Write like a person talking to a teammate: short, with easy words.
+- Explain why, not what the code already shows.
+ 
+```ts
+// Bad: Orchestrates the invalidation of the cached product collection
+// Bad: set loading to true
+// Good: refresh the list so the new product shows up
+```
+ 
+## 4. Keep it simple
+ 
+- Pick the simplest solution that does the job.
+- Don't build for "maybe later". Only build what was asked.
+- No extra wrappers, generic helpers or abstractions for something used once.
+- Don't add a new library if the project can already do it. If you really need one, ask first.
+ 

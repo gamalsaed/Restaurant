@@ -1,0 +1,522 @@
+// Albayda Abu Shahd - full schema (Prisma 7 / PostgreSQL / Better Auth 1.7).
+// The database URL lives in prisma.config.ts, not here.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Better Auth (username + admin plugins) ----------
+
+// Roles used by the app: user (customer), driver, admin.
+model User {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // username plugin (drivers)
+  username        String? @unique
+  displayUsername String?
+
+  // admin plugin (do not remove)
+  role       String?   @default("user")
+  banned     Boolean?  @default(false)
+  banReason  String?
+  banExpires DateTime?
+
+  // Our own fields
+  number      Int       @unique @default(autoincrement()) // CUS-001
+  phoneNumber String?
+  archivedAt  DateTime? // set = deleted from the admin lists
+
+  // Better Auth relations
+  sessions Session[]
+  accounts Account[]
+
+  // Restaurant relations
+  driverProfile      DriverProfile?
+  addresses          Address[]         @relation("CustomerAddresses")
+  orders             Order[]           @relation("CustomerOrders")
+  assignedDeliveries DeliveryAttempt[] @relation("DeliveryAssignedBy")
+  resolvedDeliveries DeliveryAttempt[] @relation("DeliveryResolvedBy")
+  orderEvents        OrderEvent[]      @relation("OrderEventActor")
+  notifications      Notification[]    @relation("NotificationRecipient")
+
+  @@index([phoneNumber])
+  @@map("user")
+}
+
+model Session {
+  id             String   @id
+  expiresAt      DateTime
+  token          String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  ipAddress      String?
+  userAgent      String?
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  impersonatedBy String?
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------- Drivers ----------
+
+model DriverProfile {
+  userId      String   @id
+  // Shown as DRV-001; the prefix is added in the UI.
+  number      Int      @unique @default(autoincrement())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Set by the driver. "Busy" is derived from ASSIGNED attempts, not stored.
+  isAvailable Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  attempts DeliveryAttempt[]
+
+  @@index([isAvailable])
+}
+
+// ---------- Menu ----------
+
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PricingType {
+  FIXED
+  VARIANT
+  // Sold by any weight: basePrice is the price of 1 kg.
+  WEIGHT
+}
+
+enum VariantType {
+  BREAD
+  SIZE
+  OTHER
+}
+
+model Category {
+  id           String   @id @default(cuid())
+  nameAr       String
+  nameEn       String?
+  slug         String   @unique
+  displayOrder Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  products Product[]
+
+  @@index([isActive, displayOrder])
+}
+
+model Product {
+  id            String        @id @default(cuid())
+  sku           String        @unique
+  slug          String        @unique
+  categoryId    String
+  category      Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  nameAr        String
+  nameEn        String?
+  descriptionAr String?
+  descriptionEn String?
+  imageUrl      String?
+  pricingType   PricingType   @default(FIXED)
+  variantType   VariantType?
+  // FIXED: price per unit. WEIGHT: price per kg. VARIANT: null.
+  basePrice     Decimal?      @db.Decimal(12, 2)
+  priceVerified Boolean       @default(false)
+  status        ProductStatus @default(DRAFT)
+  isAvailable   Boolean       @default(false)
+  isFeatured    Boolean       @default(false)
+  // A fixed-price product may also be offered as an optional addon.
+  isAddon       Boolean       @default(false)
+  displayOrder  Int           @default(0)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  variants      ProductVariant[]
+  allowedExtras ProductExtra[]   @relation("ProductAllowedExtras")
+  extraFor      ProductExtra[]   @relation("ExtraProduct")
+  orderItems    OrderItem[]
+  orderExtras   OrderItemExtra[]
+
+  @@index([categoryId, status, isAvailable, displayOrder])
+  @@index([status, isFeatured])
+}
+
+model ProductVariant {
+  id            String    @id @default(cuid())
+  productId     String
+  product       Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  nameAr        String
+  nameEn        String?
+  // Absolute unit price for this option, not an increment over basePrice.
+  price         Decimal?  @db.Decimal(12, 2)
+  priceVerified Boolean   @default(false)
+  isAvailable   Boolean   @default(false)
+  displayOrder  Int       @default(0)
+  archivedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  orderItems OrderItem[]
+
+  @@unique([productId, nameAr])
+  @@index([productId, isAvailable, displayOrder])
+}
+
+// Self-relation: the addon is itself a fixed-price Product, so its price
+// is maintained once and it may also appear in the standalone Extras category.
+model ProductExtra {
+  productId    String
+  product      Product @relation("ProductAllowedExtras", fields: [productId], references: [id], onDelete: Cascade)
+  extraId      String
+  extra        Product @relation("ExtraProduct", fields: [extraId], references: [id], onDelete: Restrict)
+  displayOrder Int     @default(0)
+
+  @@id([productId, extraId])
+  @@index([extraId])
+}
+
+// ---------- Customer addresses ----------
+
+model Address {
+  id               String        @id @default(cuid())
+  customerId       String
+  customer         User          @relation("CustomerAddresses", fields: [customerId], references: [id], onDelete: Cascade)
+  // Gives the delivery fee. Null = the customer must pick a zone at checkout.
+  zoneId           String?
+  zone             DeliveryZone? @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  label            String
+  formattedAddress String
+  latitude         Decimal       @db.Decimal(9, 6)
+  longitude        Decimal       @db.Decimal(9, 6)
+  buildingNumber   String?
+  floor            String?
+  apartment        String?
+  landmark         String?
+  deliveryNotes    String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@index([customerId])
+  @@index([zoneId])
+}
+
+// ---------- Orders and historical snapshots ----------
+
+enum OrderStatus {
+  PENDING
+  IN_PROGRESS
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED_DELIVERY
+  REJECTED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH_ON_DELIVERY
+}
+
+enum PaymentStatus {
+  UNPAID
+  COLLECTED
+}
+
+// When changing status, always filter by the old one:
+//   updateMany({ where: { id, status: "PENDING" }, data: { ... } }) and check count.
+model Order {
+  id            String        @id @default(cuid())
+  number        Int           @unique @default(autoincrement())
+  customerId    String
+  customer      User          @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
+  // Store an immutable contact snapshot, not the live User/Profile values.
+  customerName  String
+  customerPhone String
+  status        OrderStatus   @default(PENDING)
+  paymentMethod PaymentMethod @default(CASH_ON_DELIVERY)
+  paymentStatus PaymentStatus @default(UNPAID)
+  subtotal      Decimal       @db.Decimal(12, 2)
+  deliveryFee   Decimal       @db.Decimal(12, 2)
+  total         Decimal       @db.Decimal(12, 2)
+  // Same customer + same submit key must never create a second order.
+  submissionKey String
+  deliveredAt   DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  deliveryAddress OrderAddress?
+  items           OrderItem[]
+  attempts        DeliveryAttempt[]
+  events          OrderEvent[]
+
+  @@unique([customerId, submissionKey])
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+  @@index([deliveredAt])
+}
+
+// Snapshot: editing/deleting a saved Address must not change an existing order.
+model OrderAddress {
+  orderId          String  @id
+  order            Order   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  formattedAddress String
+  latitude         Decimal @db.Decimal(9, 6)
+  longitude        Decimal @db.Decimal(9, 6)
+  buildingNumber   String?
+  floor            String?
+  apartment        String?
+  landmark         String?
+  deliveryNotes    String?
+  zoneName         String?
+}
+
+model OrderItem {
+  id             String          @id @default(cuid())
+  orderId        String
+  order          Order           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  productId      String?
+  product        Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variantId      String?
+  variant        ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  productNameAr  String
+  productNameEn  String?
+  categoryNameAr String
+  variantNameAr  String?
+  variantNameEn  String?
+  quantity       Int
+  // Only for WEIGHT products: grams the customer asked for (350 = 350 g, 1500 = 1.5 kg).
+  // lineTotal = (unitPrice * weightGrams / 1000 + sum of extras) * quantity
+  weightGrams    Int?
+  // Base OR variant unit price at checkout, exclusive of addons.
+  // For WEIGHT products this is the price per kg at checkout.
+  unitPrice      Decimal         @db.Decimal(12, 2)
+  lineTotal      Decimal         @db.Decimal(12, 2)
+  customerNotes  String?
+
+  extras OrderItemExtra[]
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model OrderItemExtra {
+  id              String    @id @default(cuid())
+  orderItemId     String
+  orderItem       OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  extraProductId  String?
+  extraProduct    Product?  @relation(fields: [extraProductId], references: [id], onDelete: SetNull)
+  nameAr          String
+  nameEn          String?
+  quantityPerItem Int       @default(1)
+  unitPrice       Decimal   @db.Decimal(12, 2)
+
+  @@index([orderItemId])
+}
+
+// ---------- Delivery attempts ----------
+
+enum DeliveryAttemptStatus {
+  ASSIGNED
+  DELIVERED
+  FAILED
+  // Withdrawn by the restaurant while the order was out for delivery.
+  CANCELLED
+}
+
+enum DeliveryFailureReason {
+  CUSTOMER_REFUSED
+  NO_ANSWER
+  PHONE_OFF
+  WRONG_ADDRESS
+  CUSTOMER_ABSENT
+  OTHER
+}
+
+enum FailureResolution {
+  REASSIGNED
+  CLOSED
+}
+
+// Only one ASSIGNED attempt per order. Prisma cannot express this portably here,
+// so add it by hand to the first migration.sql:
+//   CREATE UNIQUE INDEX "DeliveryAttempt_one_active_per_order"
+//     ON "DeliveryAttempt" ("orderId") WHERE "status" = 'ASSIGNED';
+model DeliveryAttempt {
+  id             String                 @id @default(cuid())
+  orderId        String
+  order          Order                  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  driverId       String
+  driver         DriverProfile          @relation(fields: [driverId], references: [userId], onDelete: Restrict)
+  attemptNumber  Int
+  status         DeliveryAttemptStatus  @default(ASSIGNED)
+  assignedById   String
+  assignedBy     User                   @relation("DeliveryAssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+  assignedAt     DateTime               @default(now())
+  completedAt    DateTime?
+  failureReason  DeliveryFailureReason?
+  failureNote    String?
+  resolution     FailureResolution?
+  resolutionNote String?
+  resolvedAt     DateTime?
+  resolvedById   String?
+  resolvedBy     User?                  @relation("DeliveryResolvedBy", fields: [resolvedById], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, attemptNumber])
+  @@index([driverId, status, assignedAt])
+  @@index([orderId, status])
+}
+
+// ---------- Status history and notifications ----------
+
+enum OrderAction {
+  CREATED
+  ACCEPTED
+  REJECTED
+  CANCELLED
+  ASSIGNED
+  DELIVERED
+  DELIVERY_FAILED
+  REASSIGNED
+  ASSIGNMENT_CANCELLED
+  FAILURE_CLOSED
+}
+
+model OrderEvent {
+  id         String       @id @default(cuid())
+  orderId    String
+  order      Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  actorId    String?
+  actor      User?        @relation("OrderEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+  action     OrderAction
+  fromStatus OrderStatus?
+  toStatus   OrderStatus
+  reason     String?
+  createdAt  DateTime     @default(now())
+
+  notifications Notification[]
+
+  @@index([orderId, createdAt])
+}
+
+enum NotificationType {
+  NEW_ORDER
+  ORDER_ACCEPTED
+  ORDER_REJECTED
+  ORDER_CANCELLED
+  ORDER_OUT_FOR_DELIVERY
+  ORDER_DELIVERED
+  DELIVERY_FAILED
+  DELIVERY_REVIEW_CLOSED
+  DRIVER_ASSIGNED
+  ASSIGNMENT_UPDATED
+  ASSIGNMENT_CANCELLED
+}
+
+// Text is built in the UI from type + event, in the reader's language.
+model Notification {
+  id          String           @id @default(cuid())
+  recipientId String
+  recipient   User             @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  eventId     String
+  event       OrderEvent       @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  type        NotificationType
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+
+  @@unique([recipientId, eventId, type])
+  @@index([recipientId, readAt, createdAt])
+}
+
+// ---------- Single-restaurant configuration ----------
+
+model RestaurantSettings {
+  // Application uses the singleton row with id = "restaurant".
+  id                    String   @id @default("restaurant")
+  nameAr                String
+  nameEn                String?
+  phoneNumber           String?
+  contactEmail          String?
+  addressAr             String?
+  addressEn             String?
+  // Example: { "facebook": "https://...", "instagram": "https://..." }
+  socialLinks           Json?
+  timezone              String   @default("Africa/Cairo")
+  currency              String   @default("EGP")
+  defaultLanguage       String   @default("ar")
+  // Opened and closed by the admin. Check it on the server before creating an order.
+  isOpen                Boolean  @default(false)
+  minimumOrderAmount    Decimal  @default(0) @db.Decimal(12, 2)
+  // Shown to the customer as "20-30 minutes"; hide it when null.
+  estimatedMinutesMin   Int?
+  estimatedMinutesMax   Int?
+  notifyNewOrders       Boolean  @default(true)
+  notifyDeliveryOutcome Boolean  @default(true)
+  updatedAt             DateTime @updatedAt
+}
+
+model DeliveryZone {
+  id          String   @id @default(cuid())
+  nameAr      String
+  nameEn      String?
+  isActive    Boolean  @default(false)
+  // Required: there is no general fee, so every zone has its own price (0 = free).
+  deliveryFee Decimal  @db.Decimal(12, 2)
+  // Optional GeoJSON polygon/multipolygon; validate geometry server-side.
+  // Do not auto-approve location coverage without a validated boundary/policy.
+  boundary    Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  addresses Address[]
+
+  @@index([isActive])
+}

@@ -1,0 +1,109 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, type SubmitHandler } from "react-hook-form";
+import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+    Card,
+    CardHeader,
+    CardTitle,
+    CardDescription,
+    CardContent,
+} from "@/components/ui/card";
+import { Link } from "@/i18n/navigation";
+import { ErrorBox } from "@/shared/components/error-box";
+import { ErrorField } from "@/shared/components/error-field";
+import { useSignIn } from "../_hooks/use-sign-in";
+import { createSignInSchema, type SignInSchemaType } from "../_schema/sign-in.schema";
+
+export default function LoginForm() {
+    const t = useTranslations("Auth");
+    const validation = useTranslations("Auth.signIn.validation");
+    const { mutate, isPending, error } = useSignIn();
+    const { register, handleSubmit, formState: { errors } } = useForm({
+        resolver: zodResolver(createSignInSchema(validation)),
+    });
+    const onSubmit: SubmitHandler<SignInSchemaType> = (data) => mutate(data);
+
+    return (
+        <Card className="w-full gap-6 p-6 md:p-8">
+            <CardHeader className="gap-4 p-0">
+                <span className="text-sm font-semibold text-primary">
+                    {t("customerAccount")}
+                </span>
+
+                <CardTitle className="text-3xl font-bold md:text-5xl">
+                    {t("signIn.title")}
+                </CardTitle>
+
+                <CardDescription className="text-base md:text-lg">
+                    {t("signIn.description")}
+                </CardDescription>
+            </CardHeader>
+
+            <CardContent className="p-0">
+                <form noValidate className="flex flex-col gap-5" onSubmit={handleSubmit(onSubmit)}>
+                    <div className="flex flex-col gap-2">
+                        <Label htmlFor="email" className="text-base">
+                            {t("signIn.email")}
+                        </Label>
+
+                        <Input
+                            id="email"
+                            {...register("email")}
+                            isError={!!errors.email}
+                            aria-describedby={errors.email?.message ? "email-error" : undefined}
+                            type="email"
+                            autoComplete="username"
+                            placeholder="name@example.com"
+                            dir="ltr"
+                        />
+                        <ErrorField id="email-error" error={errors.email} />
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                        <Label htmlFor="password" className="text-base">
+                            {t("password")}
+                        </Label>
+
+                        <Input
+                            id="password"
+                            {...register("password")}
+                            isError={!!errors.password}
+                            aria-describedby={errors.password?.message ? "password-error" : undefined}
+                            autoComplete="current-password"
+                            type="password"
+                            placeholder="••••••••"
+                            dir="ltr"
+                        />
+                        <ErrorField id="password-error" error={errors.password} />
+                    </div>
+
+                    <ErrorBox error={error} />
+
+                    <Button type="submit" loading={isPending} disabled={isPending} className="w-full">
+                        {t("signIn.submit")}
+                    </Button>
+                </form>
+            </CardContent>
+
+            <div className="flex flex-wrap items-center gap-2 md:gap-6">
+                <Button type="button" variant="link">
+                    {t("signIn.forgotPassword")}
+                </Button>
+                <Link href="/sign-up" >
+                    <Button type="button" variant="link">
+                        {t("signIn.createAccount")}
+                    </Button>
+                </Link>
+            </div>
+
+            <p className="text-sm text-muted-foreground md:text-base">
+                {t("browseHint")}
+            </p>
+        </Card>
+    );
+}

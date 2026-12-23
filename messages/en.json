@@ -1,0 +1,49 @@
+{
+  "HomePage": {
+    "title": "Welcome to our restaurant"
+  },
+  "Auth": {
+    "customerAccount": "Customer account",
+    "phone": "Mobile number",
+    "password": "Password",
+    "browseHint": "You can browse the menu and fill your cart without signing in.",
+    "signIn": {
+      "email": "Email",
+      "serverError": "We couldn’t sign you in. Please try again.",
+      "validation": {
+        "emailRequired": "Email is required",
+        "emailInvalid": "Invalid email address",
+        "passwordRequired": "Password is required"
+      },
+      "title": "Sign in",
+      "description": "Complete your order and track it from your account.",
+      "submit": "Sign in",
+      "forgotPassword": "Forgot your password?",
+      "createAccount": "Create an account"
+    },
+    "signUp": {
+      "serverError": "We couldn’t create your account. Please try again.",
+      "validation": {
+        "nameRequired": "Full name is required",
+        "nameTooShort": "Full name must be at least 3 characters",
+        "phoneRequired": "Mobile number is required",
+        "phoneInvalid": "Invalid Egyptian mobile number",
+        "emailRequired": "Email is required",
+        "emailInvalid": "Invalid email address",
+        "passwordTooShort": "Password must be at least 8 characters",
+        "confirmPasswordRequired": "Confirm password is required",
+        "passwordMismatch": "Passwords do not match"
+      },
+      "title": "Create a new account",
+      "description": "Save your addresses and track your orders in one place.",
+      "name": "Full name",
+      "namePlaceholder": "Mariam Hassan",
+      "email": "Email",
+      "passwordPlaceholder": "At least 8 characters",
+      "confirmPassword": "Confirm password",
+      "confirmPasswordPlaceholder": "Enter your password again",
+      "submit": "Create account",
+      "backToSignIn": "Back to sign in"
+    }
+  }
+}
