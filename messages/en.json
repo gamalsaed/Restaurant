@@ -2,6 +2,18 @@
   "HomePage": {
     "title": "Welcome to our restaurant"
   },
+  "Navbar": {
+    "label": "Main navigation",
+    "brand": "El Beida Abu Shahd",
+    "tagline": "Egyptian restaurant",
+    "menu": "Menu",
+    "signIn": "Sign in",
+    "account": "My account",
+    "notifications": "Notifications",
+    "cart": "Cart",
+    "otherLanguage": "العربية",
+    "openMenu": "Open menu"
+  },
   "Auth": {
     "customerAccount": "Customer account",
     "phone": "Mobile number",

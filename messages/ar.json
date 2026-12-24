@@ -2,6 +2,18 @@
   "HomePage": {
     "title": "مرحبًا بك في مطعمنا"
   },
+  "Navbar": {
+    "label": "التنقل الرئيسي",
+    "brand": "البيضا أبو شهد",
+    "tagline": "مطعم مصري",
+    "menu": "المنيو",
+    "signIn": "تسجيل الدخول",
+    "account": "حسابي",
+    "notifications": "الإشعارات",
+    "cart": "السلة",
+    "otherLanguage": "English",
+    "openMenu": "افتح القايمة"
+  },
   "Auth": {
     "customerAccount": "حساب العميل",
     "phone": "رقم الموبايل",
