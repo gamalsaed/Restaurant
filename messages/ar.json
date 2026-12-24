@@ -45,5 +45,14 @@
       "submit": "إنشاء حساب",
       "backToSignIn": "رجوع لتسجيل الدخول"
     }
+  },
+  "OrderStatus": {
+    "PENDING": "بانتظار التأكيد",
+    "IN_PROGRESS": "قيد التحضير",
+    "OUT_FOR_DELIVERY": "في الطريق",
+    "DELIVERED": "تم التسليم",
+    "FAILED_DELIVERY": "تعذر التسليم",
+    "REJECTED": "مرفوض",
+    "CANCELLED": "ملغي"
   }
 }

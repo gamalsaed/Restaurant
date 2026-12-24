@@ -57,6 +57,7 @@ export default function RegisterForm() {
                         </Label>
 
                         <Input
+                            inputSize="lg"
                             id="name"
                             {...register("name")}
                             isError={!!errors.name}
@@ -73,6 +74,7 @@ export default function RegisterForm() {
                         </Label>
 
                         <Input
+                            inputSize="lg"
                             id="phone"
                             {...register("phone")}
                             isError={!!errors.phone}
@@ -91,6 +93,7 @@ export default function RegisterForm() {
                         </Label>
 
                         <Input
+                            inputSize="lg"
                             id="email"
                             {...register("email")}
                             isError={!!errors.email}
@@ -108,6 +111,7 @@ export default function RegisterForm() {
                         </Label>
 
                         <Input
+                            inputSize="lg"
                             id="password"
                             {...register("password")}
                             isError={!!errors.password}
@@ -127,6 +131,7 @@ export default function RegisterForm() {
                         </Label>
 
                         <Input
+                            inputSize="lg"
                             id="confirmPassword"
                             {...register("confirmPassword")}
                             isError={!!errors.confirmPassword}

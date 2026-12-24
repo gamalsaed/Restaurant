@@ -52,6 +52,7 @@ export default function LoginForm() {
                         </Label>
 
                         <Input
+                            inputSize="lg"
                             id="email"
                             {...register("email")}
                             isError={!!errors.email}
@@ -70,6 +71,7 @@ export default function LoginForm() {
                         </Label>
 
                         <Input
+                            inputSize="lg"
                             id="password"
                             {...register("password")}
                             isError={!!errors.password}
