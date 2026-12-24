@@ -44,6 +44,42 @@
       "confirmPasswordPlaceholder": "Enter your password again",
       "submit": "Create account",
       "backToSignIn": "Back to sign in"
+    },
+    "forgetPassword": {
+      "title": "Forgot your password?",
+      "description": "Enter the email linked to your account and we’ll send you a link to reset your password.",
+      "email": "Email",
+      "submit": "Send reset link",
+      "success": "A reset link will arrive in your email in a few minutes. Check your spam folder too.",
+      "resend": "Resend link",
+      "resendIn": "Resend link in {seconds, number}s",
+      "emailNotFound": "There is no account with this email.",
+      "serverError": "We couldn’t send the link. Please try again.",
+      "backToSignIn": "Back to sign in",
+      "validation": {
+        "emailRequired": "Email is required",
+        "emailInvalid": "Invalid email address"
+      }
+    },
+    "resetPassword": {
+      "title": "Choose a new password",
+      "description": "Enter a new password for your account.",
+      "password": "New password",
+      "passwordPlaceholder": "At least 8 characters",
+      "confirmPassword": "Confirm password",
+      "confirmPasswordPlaceholder": "Enter your password again",
+      "submit": "Change password",
+      "success": "Your password was changed. Sign in with your new password.",
+      "invalidLink": "This link is invalid or has expired. Request a new one.",
+      "requestNewLink": "Request a new link",
+      "serverError": "We couldn’t change your password. Please try again.",
+      "backToSignIn": "Back to sign in",
+      "validation": {
+        "passwordTooShort": "Password must be at least 8 characters",
+        "passwordTooLong": "Password must be at most 128 characters",
+        "confirmPasswordRequired": "Confirm password is required",
+        "passwordMismatch": "Passwords do not match"
+      }
     }
   }
 }
