@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Cairo, Geist_Mono, Inter } from "next/font/google";
 import { locale } from "next/root-params";
 import { routing } from "@/i18n/routing";
+import { DirectionProvider } from "@/components/ui/direction";
 import { Providers } from "@/shared/providers/providers";
 import "../globals.css";
 
@@ -35,15 +36,18 @@ export default async function RootLayout({
 }: LayoutProps<"/[locale]">) {
   const currentLocale = await locale();
   const font = currentLocale === "ar" ? cairo : inter;
+  const dir = currentLocale === "ar" ? "rtl" : "ltr";
 
   return (
     <html
       lang={currentLocale}
-      dir={currentLocale === "ar" ? "rtl" : "ltr"}
+      dir={dir}
       className={`${font.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body>
-        <Providers>{children}</Providers>
+        <DirectionProvider direction={dir}>
+          <Providers>{children}</Providers>
+        </DirectionProvider>
       </body>
     </html>
   );
