@@ -14,6 +14,12 @@
     "otherLanguage": "العربية",
     "openMenu": "Open menu"
   },
+  "Footer": {
+    "label": "Footer navigation",
+    "tagline": "Egyptian street food • Online ordering",
+    "pendingInfo": "Contact details, opening hours and social links pending confirmation.",
+    "contact": "Contact"
+  },
   "Auth": {
     "customerAccount": "Customer account",
     "phone": "Mobile number",
