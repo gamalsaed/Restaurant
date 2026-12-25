@@ -10,6 +10,16 @@
       "description": "كبدة إسكندراني، حواوشي وأكل مصري بتحبه. اختار طلبك وظبّطه على مزاجك.",
       "orderNow": "اطلب الآن",
       "imageAlt": "سندوتشات كبدة وحواوشي وطبق مخلل"
+    },
+    "featured": "اختيارات البيضا",
+    "productCard": {
+      "menuPreview": "عرض المنيو",
+      "pricePending": "السعر قيد التحقق",
+      "price": "{price, number} ج.م",
+      "pricePerKilo": "{price, number} ج.م / كيلو",
+      "customize": "اختار وخصّص",
+      "customizeShort": "خصّص",
+      "customizeProduct": "اختار وخصّص {name}"
     }
   },
   "Navbar": {

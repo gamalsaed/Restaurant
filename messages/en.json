@@ -10,6 +10,16 @@
       "description": "Alexandrian liver, hawawshi and Egyptian favorites. Pick your order and make it yours.",
       "orderNow": "Order now",
       "imageAlt": "Liver sandwiches, hawawshi and a bowl of pickles"
+    },
+    "featured": "Featured picks",
+    "productCard": {
+      "menuPreview": "Menu preview",
+      "pricePending": "Price pending",
+      "price": "EGP {price, number}",
+      "pricePerKilo": "EGP {price, number} / kg",
+      "customize": "Customize",
+      "customizeShort": "Customize",
+      "customizeProduct": "Customize {name}"
     }
   },
   "Navbar": {
