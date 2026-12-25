@@ -37,7 +37,8 @@
       "description": "Complete your order and track it from your account.",
       "submit": "Sign in",
       "forgotPassword": "Forgot your password?",
-      "createAccount": "Create an account"
+      "createAccount": "Create an account",
+      "heroTagline": "The food you love, in a few steps."
     },
     "signUp": {
       "serverError": "We couldn’t create your account. Please try again.",
