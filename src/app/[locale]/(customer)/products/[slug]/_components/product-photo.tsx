@@ -3,7 +3,7 @@ import { useLocale } from "next-intl";
 import Image from "next/image";
 import { Card } from "@/components/ui/card";
 import { cn } from "cn";
-import type { ProductPhotoProps } from "../../_types/product.types";
+import type { ProductPhotoProps } from "@/app/[locale]/(customer)/products/_types/product.types";
 
 export function ProductPhoto({
   product,

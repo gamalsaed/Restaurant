@@ -3,7 +3,7 @@ import type {
     Category as PrismaCategory,
     Product as PrismaProduct,
     ProductVariant as PrismaProductVariant,
-} from "../../../../../../generated/prisma/client";
+} from "@/generated/prisma/client";
 
 // Fields come from Prisma, so a schema change shows up here as a type error
 export type Category = Pick<PrismaCategory, "slug" | "nameAr" | "nameEn">;

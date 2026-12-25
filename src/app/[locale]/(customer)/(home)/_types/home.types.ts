@@ -1,4 +1,4 @@
-import type { Category, Product } from "../../products/_types/product.types";
+import type { Category, Product } from "@/app/[locale]/(customer)/products/_types/product.types";
 
 export type ProductCardProps = {
     product: Product;
