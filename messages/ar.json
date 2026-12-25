@@ -57,8 +57,14 @@
     },
     "unavailable": "{name} · مش متاح",
     "extras": "الإضافات (اختياري)",
+    "extraPrice": "{price, number} ج.م",
     "notes": "ملاحظات خاصة (اختياري)",
-    "notesPlaceholder": "مثال: من غير شطة"
+    "notesPlaceholder": "مثال: من غير شطة",
+    "quantity": "الكمية",
+    "increase": "زوّد الكمية",
+    "decrease": "قلّل الكمية",
+    "total": "الإجمالي: {total, number} ج.م",
+    "addToCart": "ضيف للسلة"
   },
   "Navbar": {
     "label": "التنقل الرئيسي",

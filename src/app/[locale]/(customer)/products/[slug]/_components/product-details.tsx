@@ -1,12 +1,8 @@
-import { TriangleAlert, UtensilsCrossed } from "lucide-react";
-import { getLocale, getTranslations } from "next-intl/server";
+import { UtensilsCrossed } from "lucide-react";
+import { getLocale } from "next-intl/server";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Link } from "@/i18n/navigation";
-import { cn } from "cn";
 import { categories, products } from "../../../_services/product.service";
 import type { ProductDetailsProps } from "../../../_types/product.types";
 import { ProductForm } from "./product-form";
@@ -15,16 +11,11 @@ export async function ProductDetails({ slug }: ProductDetailsProps) {
     const product = products.find((product) => product.slug === slug);
     if (!product) notFound();
 
-    const t = await getTranslations("ProductPage");
     const isEnglish = (await getLocale()) === "en";
 
     const name = (isEnglish && product.nameEn) || product.nameAr;
     const description = (isEnglish && product.descriptionEn) || product.descriptionAr;
     const category = categories.find(({ slug }) => slug === product.category.slug);
-    const hasPrice =
-        product.pricingType === "VARIANT"
-            ? product.variants.some((variant) => variant.priceVerified)
-            : product.priceVerified;
 
     return (
         // The design keeps the photo on the left in both languages
@@ -58,19 +49,6 @@ export async function ProductDetails({ slug }: ProductDetailsProps) {
                 <p className="mt-1.5 text-[15px] leading-5.5 text-muted-foreground">{description}</p>
 
                 <ProductForm product={product} />
-
-                {!hasPrice && (
-                    <>
-                        {/* Always on the page, so it isn't announced as an urgent alert */}
-                        <Alert role="note" className="mt-5">
-                            <TriangleAlert aria-hidden="true" className="text-primary" />
-                            <AlertDescription>{t("pendingNotice")}</AlertDescription>
-                        </Alert>
-                        <Link href="/#menu" className={cn(buttonVariants(), "mt-3.5 w-full")}>
-                            {t("backToMenu")}
-                        </Link>
-                    </>
-                )}
             </Card>
         </div>
     );

@@ -71,3 +71,8 @@ export type ProductDetailsProps = {
 export type ProductFormProps = {
     product: Product;
 };
+
+export type QuantityInputProps = {
+    quantity: number;
+    onQuantityChange: (quantity: number) => void;
+};

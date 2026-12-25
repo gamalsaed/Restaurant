@@ -12,56 +12,84 @@ export const categories: Category[] = [
     { slug: "sides", nameAr: "الإضافات", nameEn: "Sides" },
 ];
 
-const pending = { price: null, priceVerified: false, isAvailable: true };
+// All prices here are made up
 
-const breads: ProductVariant[] = [
-    { id: "fino", nameAr: "فينو", nameEn: "Fino", ...pending },
-    { id: "kaiser", nameAr: "كيزر", nameEn: "Kaiser", ...pending },
-    { id: "baladi", nameAr: "بلدي", nameEn: "Baladi", ...pending },
-];
+const extras = {
+    tahini: { slug: "extra-tahini", nameAr: "طحينة", nameEn: "Tahini", price: 5 },
+    pickles: { slug: "extra-pickles", nameAr: "مخلل", nameEn: "Pickles", price: 5 },
+    hotSauce: { slug: "extra-hot-sauce", nameAr: "شطة", nameEn: "Hot sauce", price: 5 },
+    garlicSauce: { slug: "extra-garlic-sauce", nameAr: "تومية", nameEn: "Garlic sauce", price: 10 },
+    bbqSauce: { slug: "extra-bbq-sauce", nameAr: "صوص باربكيو", nameEn: "BBQ sauce", price: 10 },
+    tomatoSauce: { slug: "extra-tomato-sauce", nameAr: "صلصة زيادة", nameEn: "Extra tomato sauce", price: 5 },
+    cheese: { slug: "extra-cheese", nameAr: "جبنة", nameEn: "Cheese", price: 15 },
+    fries: { slug: "extra-fries", nameAr: "بطاطس", nameEn: "Fries", price: 20 },
+    salad: { slug: "extra-salad", nameAr: "سلطة", nameEn: "Salad", price: 10 },
+    bread: { slug: "extra-bread", nameAr: "عيش بلدي", nameEn: "Baladi bread", price: 5 },
+    friedOnion: { slug: "extra-fried-onion", nameAr: "بصل محمّر", nameEn: "Fried onion", price: 10 },
+    chickpeas: { slug: "extra-chickpeas", nameAr: "حمص", nameEn: "Chickpeas", price: 10 },
+} satisfies Record<string, ProductExtra>;
 
-const sizes: ProductVariant[] = [
-    { id: "small", nameAr: "صغير", nameEn: "Small", ...pending },
-    { id: "medium", nameAr: "وسط", nameEn: "Medium", ...pending },
-    { id: "large", nameAr: "كبير", nameEn: "Large", ...pending },
-];
+function option(id: string, nameAr: string, nameEn: string, price: number): ProductVariant {
+    return { id, nameAr, nameEn, price, priceVerified: true, isAvailable: true };
+}
 
-const extras: ProductExtra[] = [
-    { slug: "tahini", nameAr: "طحينة", nameEn: "Tahini", price: 5 },
-    { slug: "pickles", nameAr: "مخلل", nameEn: "Pickles", price: 5 },
-];
-
-const breadChoice = { pricingType: "VARIANT", variantType: "BREAD", variants: breads } as const;
-const sizeChoice = { pricingType: "VARIANT", variantType: "SIZE", variants: sizes } as const;
-
-// Only kebda, pasta, kebab-kilo and fries have a price, and the prices are made up
-const sampleProducts: SampleProduct[] = [
-    {
-        slug: "kebda",
+function breads(fino: number, kaiser: number, baladi: number) {
+    return {
         pricingType: "VARIANT",
         variantType: "BREAD",
         variants: [
-            { id: "fino", nameAr: "فينو", nameEn: "Fino", price: 55, priceVerified: true, isAvailable: true },
-            { id: "kaiser", nameAr: "كيزر", nameEn: "Kaiser", price: 60, priceVerified: true, isAvailable: true },
-            { id: "baladi", nameAr: "بلدي", nameEn: "Baladi", price: 50, priceVerified: true, isAvailable: false },
+            option("fino", "فينو", "Fino", fino),
+            option("kaiser", "كيزر", "Kaiser", kaiser),
+            option("baladi", "بلدي", "Baladi", baladi),
         ],
-        extras,
+    } satisfies Partial<Product>;
+}
+
+function sizes(small: number, medium: number, large: number) {
+    return {
+        pricingType: "VARIANT",
+        variantType: "SIZE",
+        variants: [
+            option("small", "صغير", "Small", small),
+            option("medium", "وسط", "Medium", medium),
+            option("large", "كبير", "Large", large),
+        ],
+    } satisfies Partial<Product>;
+}
+
+function otherOptions(...variants: ProductVariant[]) {
+    return { pricingType: "VARIANT", variantType: "OTHER", variants } satisfies Partial<Product>;
+}
+
+const sampleProducts: SampleProduct[] = [
+    {
+        slug: "kebda",
         category: { slug: "kebda" },
         nameAr: "كبدة إسكندراني",
         nameEn: "Alexandrian liver",
         descriptionAr: "كبدة إسكندراني مع فلفل وتتبيلة مصرية",
         descriptionEn: "Alexandrian-style liver with peppers",
         isFeatured: true,
+        pricingType: "VARIANT",
+        variantType: "BREAD",
+        variants: [
+            option("fino", "فينو", "Fino", 55),
+            option("kaiser", "كيزر", "Kaiser", 60),
+            // Sold out on purpose, so we can see how that looks
+            { ...option("baladi", "بلدي", "Baladi", 50), isAvailable: false },
+        ],
+        extras: [extras.tahini, extras.pickles, extras.hotSauce, extras.fries],
     },
     {
         slug: "sogoq",
-        ...breadChoice,
         category: { slug: "sandwiches" },
         nameAr: "سجق",
         nameEn: "Egyptian sausage",
         descriptionAr: "سجق مصري متشوح مع فلفل وبصل",
         descriptionEn: "Egyptian sausage with peppers and onion",
         isFeatured: true,
+        ...breads(50, 55, 45),
+        extras: [extras.tahini, extras.pickles, extras.hotSauce, extras.cheese],
     },
     {
         slug: "hawawshi",
@@ -71,6 +99,8 @@ const sampleProducts: SampleProduct[] = [
         descriptionAr: "عيش محمّص ومحشي لحمة متبّلة",
         descriptionEn: "Toasted bread with seasoned minced beef",
         isFeatured: true,
+        ...otherOptions(option("regular", "عادي", "Regular", 60), option("spicy", "حار", "Spicy", 60)),
+        extras: [extras.tahini, extras.pickles, extras.cheese, extras.salad],
     },
     {
         slug: "kebda-onion",
@@ -79,6 +109,8 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Liver with onions",
         descriptionAr: "كبدة بلدي متشوحة مع بصل",
         descriptionEn: "Beef liver cooked with onions",
+        ...sizes(90, 130, 170),
+        extras: [extras.tahini, extras.pickles, extras.bread, extras.salad],
     },
     {
         slug: "kebda-plate",
@@ -87,6 +119,8 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Liver plate",
         descriptionAr: "كبدة مع بطاطس محمّرة وسلطة",
         descriptionEn: "Liver with fries and salad",
+        ...sizes(100, 140, 180),
+        extras: [extras.tahini, extras.pickles, extras.bread, extras.hotSauce],
     },
     {
         slug: "kebda-chicken",
@@ -95,6 +129,8 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Chicken liver",
         descriptionAr: "كبدة فراخ متشوحة مع بصل أخضر",
         descriptionEn: "Chicken liver tossed with spring onions",
+        ...sizes(80, 115, 150),
+        extras: [extras.tahini, extras.pickles, extras.bread, extras.salad],
     },
     {
         slug: "kebda-gizzards",
@@ -103,6 +139,8 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Liver and gizzards",
         descriptionAr: "كبدة وقوانص فراخ مع فلفل حار وليمون",
         descriptionEn: "Chicken liver and gizzards with hot pepper and lime",
+        ...sizes(75, 110, 145),
+        extras: [extras.tahini, extras.pickles, extras.bread, extras.hotSauce],
     },
     {
         slug: "hawawshi-cheese",
@@ -111,6 +149,8 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Cheese hawawshi",
         descriptionAr: "عيش محمّص محشي لحمة وجبنة سايحة",
         descriptionEn: "Toasted bread with beef and melted cheese",
+        ...otherOptions(option("regular", "عادي", "Regular", 75), option("spicy", "حار", "Spicy", 75)),
+        extras: [extras.tahini, extras.pickles, extras.cheese, extras.salad],
     },
     {
         slug: "hawawshi-iskandarani",
@@ -119,15 +159,18 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Alexandrian hawawshi",
         descriptionAr: "عجينة طرية محشية لحمة وبصل وفلفل",
         descriptionEn: "Soft dough filled with beef, onion and pepper",
+        ...sizes(65, 90, 120),
+        extras: [extras.tahini, extras.pickles, extras.hotSauce, extras.salad],
     },
     {
         slug: "kebab-sandwich",
-        ...breadChoice,
         category: { slug: "sandwiches" },
         nameAr: "ساندوتش كباب",
         nameEn: "Kebab sandwich",
         descriptionAr: "كباب مشوي مع بطاطس وخضار",
         descriptionEn: "Grilled kebab with fries and vegetables",
+        ...breads(85, 90, 80),
+        extras: [extras.tahini, extras.pickles, extras.cheese, extras.fries],
     },
     {
         slug: "shawarma-chicken",
@@ -136,6 +179,8 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Chicken shawarma",
         descriptionAr: "شاورما فراخ مع بطاطس وبصل",
         descriptionEn: "Chicken shawarma with fries and onion",
+        ...sizes(65, 85, 105),
+        extras: [extras.garlicSauce, extras.pickles, extras.cheese, extras.fries],
     },
     {
         slug: "burger",
@@ -144,6 +189,11 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Beef burger",
         descriptionAr: "برجر لحمة مشوي مع جبنة وخضار",
         descriptionEn: "Grilled beef burger with cheese and vegetables",
+        ...otherOptions(
+            option("single", "قطعة لحمة", "Single patty", 95),
+            option("double", "قطعتين لحمة", "Double patty", 140),
+        ),
+        extras: [extras.cheese, extras.pickles, extras.bbqSauce, extras.fries],
     },
     {
         slug: "crispy-chicken",
@@ -152,15 +202,18 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Crispy chicken sandwich",
         descriptionAr: "فراخ مقرمشة مع كول سلو وصوص",
         descriptionEn: "Crispy chicken with coleslaw and sauce",
+        ...otherOptions(option("regular", "عادي", "Regular", 85), option("spicy", "حار", "Spicy", 85)),
+        extras: [extras.cheese, extras.garlicSauce, extras.bbqSauce, extras.fries],
     },
     {
         slug: "plate",
-        ...sizeChoice,
         category: { slug: "plates" },
         nameAr: "مشكل البيضا",
         nameEn: "El Beida mixed plate",
         descriptionAr: "تشكيلة من أطباق البيضا",
         descriptionEn: "A mix of El Beida favorites",
+        ...sizes(180, 260, 340),
+        extras: [extras.tahini, extras.pickles, extras.bread, extras.salad],
     },
     {
         slug: "kebab-plate",
@@ -169,6 +222,8 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Kebab plate",
         descriptionAr: "أسياخ كباب مع بطاطس وطماطم",
         descriptionEn: "Kebab skewers with fries and tomato",
+        ...sizes(170, 240, 320),
+        extras: [extras.tahini, extras.pickles, extras.bread, extras.salad],
     },
     {
         slug: "grilled-chicken",
@@ -177,6 +232,11 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Grilled chicken",
         descriptionAr: "صدور فراخ مشوية مع خضار",
         descriptionEn: "Grilled chicken breast with vegetables",
+        ...otherOptions(
+            option("two-pieces", "قطعتين", "2 pieces", 130),
+            option("four-pieces", "4 قطع", "4 pieces", 240),
+        ),
+        extras: [extras.garlicSauce, extras.pickles, extras.bread, extras.fries],
     },
     {
         slug: "shish-tawook",
@@ -185,6 +245,8 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Shish tawook",
         descriptionAr: "مكعبات فراخ متبّلة ومشوية مع فلفل وبصل",
         descriptionEn: "Marinated chicken cubes grilled with peppers and onion",
+        ...sizes(120, 170, 220),
+        extras: [extras.garlicSauce, extras.pickles, extras.bread, extras.fries],
     },
     {
         slug: "koshary",
@@ -193,59 +255,59 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Koshary",
         descriptionAr: "رز وعدس ومكرونة مع صلصة وبصل محمّر",
         descriptionEn: "Rice, lentils and pasta with tomato sauce and fried onion",
+        ...sizes(30, 45, 60),
+        extras: [extras.tomatoSauce, extras.hotSauce, extras.friedOnion, extras.chickpeas],
     },
     {
         slug: "pasta",
-        pricingType: "VARIANT",
-        variantType: "SIZE",
-        variants: [
-            { id: "small", nameAr: "صغير", nameEn: "Small", price: 60, priceVerified: true, isAvailable: true },
-            { id: "medium", nameAr: "وسط", nameEn: "Medium", price: 80, priceVerified: true, isAvailable: true },
-            { id: "large", nameAr: "كبير", nameEn: "Large", price: 100, priceVerified: true, isAvailable: true },
-        ],
         category: { slug: "pasta" },
         nameAr: "مكرونة بالصلصة",
         nameEn: "Pasta with tomato sauce",
         descriptionAr: "مكرونة بصلصة مصرية",
         descriptionEn: "Pasta with an Egyptian-style sauce",
+        ...sizes(60, 80, 100),
+        extras: [extras.tomatoSauce, extras.hotSauce, extras.cheese],
     },
     {
         slug: "pasta-bechamel",
-        ...sizeChoice,
         category: { slug: "pasta" },
         nameAr: "مكرونة بالبشاميل",
         nameEn: "Bechamel pasta",
         descriptionAr: "مكرونة في الفرن باللحمة المفرومة والبشاميل",
         descriptionEn: "Baked pasta with minced beef and bechamel",
+        ...sizes(75, 100, 130),
+        extras: [extras.cheese, extras.tomatoSauce, extras.hotSauce],
     },
     {
         slug: "pasta-chicken",
-        ...sizeChoice,
         category: { slug: "pasta" },
         nameAr: "مكرونة بالفراخ",
         nameEn: "Chicken pasta",
         descriptionAr: "مكرونة بصوص كريمة وقطع فراخ",
         descriptionEn: "Pasta with cream sauce and chicken",
+        ...sizes(85, 115, 145),
+        extras: [extras.cheese, extras.garlicSauce, extras.hotSauce],
     },
     {
         slug: "pasta-sogoq",
-        ...sizeChoice,
         category: { slug: "pasta" },
         nameAr: "مكرونة بالسجق",
         nameEn: "Sausage pasta",
         descriptionAr: "مكرونة بقطع السجق والطماطم",
         descriptionEn: "Pasta with sausage pieces and tomato",
+        ...sizes(80, 110, 140),
+        extras: [extras.tomatoSauce, extras.hotSauce, extras.cheese],
     },
     {
         slug: "kebab-kilo",
-        basePrice: 480,
-        priceVerified: true,
         category: { slug: "by-kilo" },
         nameAr: "كباب بالكيلو",
         nameEn: "Kebab by the kilo",
         descriptionAr: "قطع لحمة متبّلة ومشوية على الفحم",
         descriptionEn: "Marinated beef pieces grilled over charcoal",
         pricingType: "WEIGHT",
+        basePrice: 480,
+        extras: [extras.tahini, extras.pickles, extras.bread, extras.salad],
     },
     {
         slug: "mixed-grill-kilo",
@@ -255,6 +317,8 @@ const sampleProducts: SampleProduct[] = [
         descriptionAr: "كفتة وكباب وفراخ على الفحم",
         descriptionEn: "Charcoal-grilled kofta, kebab and chicken",
         pricingType: "WEIGHT",
+        basePrice: 440,
+        extras: [extras.tahini, extras.garlicSauce, extras.bread, extras.salad],
     },
     {
         slug: "lamb-chops-kilo",
@@ -264,16 +328,18 @@ const sampleProducts: SampleProduct[] = [
         descriptionAr: "ريش ضاني طازة جاهزة على التسوية",
         descriptionEn: "Fresh lamb chops, ready to cook",
         pricingType: "WEIGHT",
+        basePrice: 620,
+        extras: [extras.tahini, extras.pickles, extras.bread, extras.salad],
     },
     {
         slug: "fries",
-        basePrice: 30,
-        priceVerified: true,
         category: { slug: "sides" },
         nameAr: "بطاطس",
         nameEn: "French fries",
         descriptionAr: "بطاطس محمّرة ومقرمشة",
         descriptionEn: "Golden, crispy fries",
+        ...sizes(30, 40, 50),
+        extras: [extras.cheese, extras.garlicSauce, extras.bbqSauce],
     },
     {
         slug: "chicken-strips",
@@ -282,6 +348,11 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Chicken strips",
         descriptionAr: "أصابع فراخ مقرمشة مع صوص",
         descriptionEn: "Crispy chicken strips with a dip",
+        ...otherOptions(
+            option("five-pieces", "5 قطع", "5 pieces", 80),
+            option("ten-pieces", "10 قطع", "10 pieces", 145),
+        ),
+        extras: [extras.garlicSauce, extras.bbqSauce, extras.cheese, extras.fries],
     },
     {
         slug: "onion-rings",
@@ -290,6 +361,8 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Onion rings",
         descriptionAr: "حلقات بصل مقرمشة",
         descriptionEn: "Crispy fried onion rings",
+        basePrice: 35,
+        extras: [extras.garlicSauce, extras.bbqSauce, extras.cheese],
     },
     {
         slug: "hummus",
@@ -298,6 +371,8 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Hummus",
         descriptionAr: "حمص بالطحينة وزيت الزيتون",
         descriptionEn: "Chickpeas with tahini and olive oil",
+        basePrice: 40,
+        extras: [extras.bread, extras.hotSauce, extras.pickles],
     },
     {
         slug: "salad",
@@ -306,6 +381,8 @@ const sampleProducts: SampleProduct[] = [
         nameEn: "Green salad",
         descriptionAr: "خضار طازة مع جبنة بيضا وزيتون",
         descriptionEn: "Fresh vegetables with white cheese and olives",
+        basePrice: 35,
+        extras: [extras.cheese, extras.pickles, extras.bread],
     },
 ];
 
@@ -313,7 +390,7 @@ export const products: Product[] = sampleProducts.map((product) => ({
     imageUrl: `/images/products/${product.slug}.jpg`,
     pricingType: "FIXED",
     variantType: null,
-    priceVerified: false,
+    priceVerified: true,
     basePrice: null,
     variants: [],
     extras: [],

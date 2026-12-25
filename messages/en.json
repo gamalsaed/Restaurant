@@ -57,8 +57,14 @@
     },
     "unavailable": "{name} · Unavailable",
     "extras": "Extras (optional)",
+    "extraPrice": "+EGP {price, number}",
     "notes": "Special instructions (optional)",
-    "notesPlaceholder": "Example: no hot peppers"
+    "notesPlaceholder": "Example: no hot peppers",
+    "quantity": "Quantity",
+    "increase": "Increase quantity",
+    "decrease": "Decrease quantity",
+    "total": "Total: EGP {total, number}",
+    "addToCart": "Add to cart"
   },
   "Navbar": {
     "label": "Main navigation",
