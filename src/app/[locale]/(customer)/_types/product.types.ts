@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type {
     Category as PrismaCategory,
     Product as PrismaProduct,
@@ -13,6 +14,8 @@ export type ProductVariant = Pick<
     "id" | "nameAr" | "nameEn" | "priceVerified" | "isAvailable"
 > & {
     price: number | null;
+    // Not in Prisma yet, null means use the product photo
+    imageUrl: string | null;
 };
 
 // An addon like tahini, its price is added on top
@@ -68,8 +71,31 @@ export type ProductDetailsProps = {
     slug: string;
 };
 
+// A bread, size or weight the customer can pick
+export type ProductOption = {
+    id: string;
+    name: string;
+    isAvailable: boolean;
+};
+
+export type ProductCustomizerProps = {
+    product: Product;
+    category: Category | undefined;
+    children: ReactNode;
+};
+
+export type ProductPhotoProps = {
+    product: Product;
+    category: Category | undefined;
+    imageUrl: string | null;
+    optionLabel: string | undefined;
+};
+
 export type ProductFormProps = {
     product: Product;
+    options: ProductOption[];
+    selected: string | undefined;
+    onSelectedChange: (id: string) => void;
 };
 
 export type QuantityInputProps = {

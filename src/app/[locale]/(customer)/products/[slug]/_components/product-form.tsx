@@ -15,34 +15,20 @@ import { cn } from "cn";
 import type { ProductFormProps } from "../../../_types/product.types";
 import { QuantityInput } from "./quantity-input";
 
-// In grams, the same unit the order saves
-const weights = [250, 500, 1000, 1500] as const;
-
 const pillClass =
   "relative h-11 cursor-pointer rounded-lg border border-border bg-card px-4 text-sm has-focus-visible:border-ring has-focus-visible:inset-ring-1 has-focus-visible:inset-ring-ring has-data-checked:border-error-surface has-data-checked:bg-error-surface has-data-checked:text-secondary-foreground";
 
-export function ProductForm({ product }: ProductFormProps) {
+export function ProductForm({
+  product,
+  options,
+  selected,
+  onSelectedChange,
+}: ProductFormProps) {
   const t = useTranslations("ProductPage");
   const isEnglish = useLocale() === "en";
   const id = useId();
 
   const isByWeight = product.pricingType === "WEIGHT";
-  const options = isByWeight
-    ? weights.map((grams) => ({
-        id: String(grams),
-        name: t(`weights.${grams}`),
-        isAvailable: true,
-      }))
-    : product.variants.map((variant) => ({
-        id: variant.id,
-        name: (isEnglish && variant.nameEn) || variant.nameAr,
-        isAvailable: variant.isAvailable,
-      }));
-
-  const [selected, setSelected] = useState(
-    // The card shows the price of one kilo, so start with one kilo
-    isByWeight ? "1000" : options.find((option) => option.isAvailable)?.id,
-  );
   const [extras, setExtras] = useState<string[]>([]);
   const [quantity, setQuantity] = useState(1);
 
@@ -80,7 +66,7 @@ export function ProductForm({ product }: ProductFormProps) {
           <RadioGroup
             aria-labelledby={`${id}-options`}
             value={selected}
-            onValueChange={setSelected}
+            onValueChange={onSelectedChange}
             className="mt-2.5 flex flex-wrap"
           >
             {options.map((option) => (

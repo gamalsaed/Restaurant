@@ -30,7 +30,7 @@ const extras = {
 } satisfies Record<string, ProductExtra>;
 
 function option(id: string, nameAr: string, nameEn: string, price: number): ProductVariant {
-    return { id, nameAr, nameEn, price, priceVerified: true, isAvailable: true };
+    return { id, nameAr, nameEn, price, imageUrl: null, priceVerified: true, isAvailable: true };
 }
 
 function breads(fino: number, kaiser: number, baladi: number) {
@@ -70,14 +70,7 @@ const sampleProducts: SampleProduct[] = [
         descriptionAr: "كبدة إسكندراني مع فلفل وتتبيلة مصرية",
         descriptionEn: "Alexandrian-style liver with peppers",
         isFeatured: true,
-        pricingType: "VARIANT",
-        variantType: "BREAD",
-        variants: [
-            option("fino", "فينو", "Fino", 55),
-            option("kaiser", "كيزر", "Kaiser", 60),
-            // Sold out on purpose, so we can see how that looks
-            { ...option("baladi", "بلدي", "Baladi", 50), isAvailable: false },
-        ],
+        ...breads(55, 60, 50),
         extras: [extras.tahini, extras.pickles, extras.hotSauce, extras.fries],
     },
     {
@@ -386,14 +379,29 @@ const sampleProducts: SampleProduct[] = [
     },
 ];
 
+// Options with their own photo, the others show the product photo
+const optionPhotos = [
+    "kebda-kaiser",
+    "kebda-baladi",
+    "sogoq-kaiser",
+    "sogoq-baladi",
+    "kebab-sandwich-fino",
+    "kebab-sandwich-kaiser",
+    "kebab-sandwich-baladi",
+    "burger-single",
+];
+
 export const products: Product[] = sampleProducts.map((product) => ({
     imageUrl: `/images/products/${product.slug}.jpg`,
     pricingType: "FIXED",
     variantType: null,
     priceVerified: true,
     basePrice: null,
-    variants: [],
     extras: [],
     isFeatured: false,
     ...product,
+    variants: (product.variants ?? []).map((variant) => {
+        const photo = `${product.slug}-${variant.id}`;
+        return optionPhotos.includes(photo) ? { ...variant, imageUrl: `/images/products/${photo}.jpg` } : variant;
+    }),
 }));

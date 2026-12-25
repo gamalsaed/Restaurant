@@ -55,6 +55,11 @@
       "1000": "كيلو",
       "1500": "كيلو ونص"
     },
+    "optionLabel": {
+      "BREAD": "عيش {name}",
+      "SIZE": "حجم {name}",
+      "OTHER": "{name}"
+    },
     "unavailable": "{name} · مش متاح",
     "extras": "الإضافات (اختياري)",
     "extraPrice": "{price, number} ج.م",

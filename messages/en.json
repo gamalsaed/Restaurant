@@ -55,6 +55,11 @@
       "1000": "1 kg",
       "1500": "1.5 kg"
     },
+    "optionLabel": {
+      "BREAD": "{name} bread",
+      "SIZE": "{name} size",
+      "OTHER": "{name}"
+    },
     "unavailable": "{name} · Unavailable",
     "extras": "Extras (optional)",
     "extraPrice": "+EGP {price, number}",
