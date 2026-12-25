@@ -67,3 +67,7 @@ export type ProductFiltersProps = {
 export type ProductDetailsProps = {
     slug: string;
 };
+
+export type ProductFormProps = {
+    product: Product;
+};

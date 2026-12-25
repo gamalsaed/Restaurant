@@ -9,6 +9,7 @@ import { Link } from "@/i18n/navigation";
 import { cn } from "cn";
 import { categories, products } from "../../../_services/product.service";
 import type { ProductDetailsProps } from "../../../_types/product.types";
+import { ProductForm } from "./product-form";
 
 export async function ProductDetails({ slug }: ProductDetailsProps) {
     const product = products.find((product) => product.slug === slug);
@@ -55,6 +56,8 @@ export async function ProductDetails({ slug }: ProductDetailsProps) {
                     {name}
                 </h1>
                 <p className="mt-1.5 text-[15px] leading-5.5 text-muted-foreground">{description}</p>
+
+                <ProductForm product={product} />
 
                 {!hasPrice && (
                     <>
