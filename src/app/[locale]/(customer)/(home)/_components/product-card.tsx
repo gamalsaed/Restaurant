@@ -6,9 +6,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 import { cn } from "cn";
-import type { Product } from "../../_types/product.types";
+import type { ProductCardProps } from "../../_types/product.types";
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product }: ProductCardProps) {
     const t = useTranslations("HomePage.productCard");
     const isEnglish = useLocale() === "en";
 
@@ -35,7 +35,7 @@ export function ProductCard({ product }: { product: Product }) {
             </div>
 
             <div className="flex flex-1 flex-col gap-1.5 p-2.5 md:p-3.5">
-                <h3 className="text-base leading-5.75 font-bold md:text-xl md:leading-7.25">{name}</h3>
+                <h4 className="text-base leading-5.75 font-bold md:text-xl md:leading-7.25">{name}</h4>
                 <p className="text-xs leading-4 text-muted-foreground md:text-[13px] md:leading-4.75">
                     {description}
                 </p>

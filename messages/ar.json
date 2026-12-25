@@ -11,7 +11,23 @@
       "orderNow": "اطلب الآن",
       "imageAlt": "سندوتشات كبدة وحواوشي وطبق مخلل"
     },
-    "featured": "اختيارات البيضا",
+    "menu": {
+      "eyebrow": "المنيو",
+      "title": "هتاكل إيه النهاردة؟",
+      "description": "اختار القسم أو دوّر على الأكلة اللي بتحبها.",
+      "searchPlaceholder": "دوّر في المنيو…",
+      "searchLabel": "دوّر في المنيو",
+      "clearSearch": "امسح البحث",
+      "categories": "أقسام المنيو",
+      "all": "الكل",
+      "featured": "اختيارات البيضا",
+      "rest": "باقي المنيو",
+      "results": "نتايج البحث",
+      "count": "{count, plural, zero {مفيش أصناف} one {صنف واحد} two {صنفين} few {# أصناف} other {# صنف}}",
+      "emptyTitle": "ملقيناش الأكلة دي",
+      "emptyDescription": "جرّب اسم تاني أو اختار قسم مختلف.",
+      "showAll": "اعرض المنيو كله"
+    },
     "productCard": {
       "menuPreview": "عرض المنيو",
       "pricePending": "السعر قيد التحقق",

@@ -11,7 +11,23 @@
       "orderNow": "Order now",
       "imageAlt": "Liver sandwiches, hawawshi and a bowl of pickles"
     },
-    "featured": "Featured picks",
+    "menu": {
+      "eyebrow": "THE MENU",
+      "title": "Find your favorite",
+      "description": "Pick a category or search for a dish.",
+      "searchPlaceholder": "Search the menu",
+      "searchLabel": "Search the menu",
+      "clearSearch": "Clear search",
+      "categories": "Menu categories",
+      "all": "All",
+      "featured": "Featured picks",
+      "rest": "Rest of the menu",
+      "results": "Search results",
+      "count": "{count, plural, =0 {No dishes} one {# dish} other {# dishes}}",
+      "emptyTitle": "No dishes found",
+      "emptyDescription": "Try another name or pick a different category.",
+      "showAll": "Show the full menu"
+    },
     "productCard": {
       "menuPreview": "Menu preview",
       "pricePending": "Price pending",
