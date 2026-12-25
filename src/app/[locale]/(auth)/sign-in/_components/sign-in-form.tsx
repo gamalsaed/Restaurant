@@ -91,9 +91,11 @@ export default function LoginForm() {
             </CardContent>
 
             <div className="flex flex-wrap items-center gap-2 md:gap-6">
-                <Button type="button" variant="link">
-                    {t("signIn.forgotPassword")}
-                </Button>
+                <Link href="/forget-password">
+                    <Button type="button" variant="link">
+                        {t("signIn.forgotPassword")}
+                    </Button>
+                </Link>
                 <Link href="/sign-up" >
                     <Button type="button" variant="link">
                         {t("signIn.createAccount")}

@@ -44,6 +44,42 @@
       "confirmPasswordPlaceholder": "اكتب كلمة المرور تاني",
       "submit": "إنشاء حساب",
       "backToSignIn": "رجوع لتسجيل الدخول"
+    },
+    "forgetPassword": {
+      "title": "نسيت كلمة المرور؟",
+      "description": "اكتب الإيميل المرتبط بحسابك وهنبعتلك لينك تغيّر بيه كلمة المرور.",
+      "email": "الإيميل",
+      "submit": "ابعت اللينك",
+      "success": "هيوصلك لينك تغيير كلمة المرور على الإيميل خلال دقايق. بص كمان في الـ Spam.",
+      "resend": "ابعت اللينك تاني",
+      "resendIn": "ابعت اللينك تاني بعد {seconds, number} ث",
+      "emailNotFound": "مفيش حساب بالإيميل ده.",
+      "serverError": "مقدرناش نبعت اللينك. جرّب تاني.",
+      "backToSignIn": "رجوع لتسجيل الدخول",
+      "validation": {
+        "emailRequired": "اكتب الإيميل",
+        "emailInvalid": "اكتب إيميل صحيح"
+      }
+    },
+    "resetPassword": {
+      "title": "اختار كلمة مرور جديدة",
+      "description": "اكتب كلمة المرور الجديدة لحسابك.",
+      "password": "كلمة المرور الجديدة",
+      "passwordPlaceholder": "٨ حروف على الأقل",
+      "confirmPassword": "أكّد كلمة المرور",
+      "confirmPasswordPlaceholder": "اكتب كلمة المرور تاني",
+      "submit": "غيّر كلمة المرور",
+      "success": "كلمة المرور اتغيّرت. سجّل دخولك بكلمة المرور الجديدة.",
+      "invalidLink": "اللينك ده مش صحيح أو انتهت صلاحيته. اطلب لينك جديد.",
+      "requestNewLink": "اطلب لينك جديد",
+      "serverError": "مقدرناش نغيّر كلمة المرور. جرّب تاني.",
+      "backToSignIn": "رجوع لتسجيل الدخول",
+      "validation": {
+        "passwordTooShort": "كلمة المرور لازم تكون ٨ حروف على الأقل",
+        "passwordTooLong": "كلمة المرور لازم متزيدش عن ١٢٨ حرف",
+        "confirmPasswordRequired": "اكتب كلمة المرور تاني",
+        "passwordMismatch": "كلمة المرور وتأكيدها مش متطابقين"
+      }
     }
   }
 }
