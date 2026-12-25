@@ -1,0 +1,93 @@
+import { useLocale, useTranslations } from "next-intl";
+import Image from "next/image";
+import { useContext } from "react";
+import { cn } from "cn";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Link } from "@/i18n/navigation";
+import { CartContext } from "@/shared/providers/cart-provider";
+import { QuantityInput } from "../../_components/quantity-input";
+import type { CartLine } from "../_types/cart.types";
+
+export function CartItemCard({ item, product, unitPrice }: CartLine) {
+  const t = useTranslations("CartPage");
+  const tProduct = useTranslations("ProductPage");
+  const isEnglish = useLocale() === "en";
+  const { items, setQuantity, removeItem } = useContext(CartContext);
+
+  const name = (isEnglish && product.nameEn) || product.nameAr;
+  const variant = product.variants.find(({ id }) => id === item.variantId);
+  const imageUrl = variant?.imageUrl ?? product.imageUrl;
+
+  const choices = product.extras
+    .filter((extra) => item.extraSlugs.includes(extra.slug))
+    .map((extra) => (isEnglish && extra.nameEn) || extra.nameAr);
+  if (variant) {
+    choices.unshift(
+      tProduct(`optionLabel.${product.variantType ?? "OTHER"}`, {
+        name: (isEnglish && variant.nameEn) || variant.nameAr,
+      }),
+    );
+  }
+  if (item.weightGrams) {
+    choices.unshift(
+      tProduct(`weights.${item.weightGrams as 250 | 500 | 1000 | 1500}`),
+    );
+  }
+
+  return (
+    <Card className="shrink-0 gap-4 p-4 md:gap-3.5 md:p-6">
+      <h2 className="text-[22px] leading-8 font-bold">{name}</h2>
+
+      <div className="flex items-center gap-3.5">
+        <div className="relative h-16 w-19 shrink-0 overflow-hidden rounded-md bg-muted md:h-22 md:w-27.5">
+          {imageUrl && (
+            <Image
+              src={imageUrl}
+              alt=""
+              fill
+              sizes="110px"
+              className="object-cover"
+            />
+          )}
+        </div>
+        <div className="flex min-w-0 flex-col gap-0.5 text-[13px] leading-5">
+          {choices.length > 0 && (
+            <p className="text-[15px] leading-5.5 font-bold">
+              {choices.join(" • ")}
+            </p>
+          )}
+          {item.customerNotes && (
+            <p className="wrap-anywhere text-muted-foreground">
+              {t("notes", { notes: item.customerNotes })}
+            </p>
+          )}
+          <p className="font-bold text-secondary-foreground">
+            {t("unitPrice", { price: unitPrice })}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-end gap-3.5">
+        <Button
+          variant="link"
+          aria-label={t("removeProduct", { name })}
+          onClick={() => removeItem(item.id)}
+        >
+          {t("remove")}
+        </Button>
+        <Link
+          href={`/products/${product.slug}?edit=${items.indexOf(item)}`}
+          aria-label={t("editProduct", { name })}
+          className={cn(buttonVariants({ variant: "link" }))}
+        >
+          {t("edit")}
+        </Link>
+        <QuantityInput
+          quantity={item.quantity}
+          onQuantityChange={(quantity) => setQuantity(item.id, quantity)}
+        />
+      </div>
+    </Card>
+  );
+}

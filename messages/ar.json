@@ -69,7 +69,36 @@
     "increase": "زوّد الكمية",
     "decrease": "قلّل الكمية",
     "total": "الإجمالي: {total, number} ج.م",
-    "addToCart": "ضيف للسلة"
+    "addToCart": "ضيف للسلة",
+    "saveChanges": "احفظ التعديل"
+  },
+  "CartPage": {
+    "metaTitle": "السلة | البيضا أبو شهد",
+    "eyebrow": "طلبك",
+    "title": "السلة",
+    "description": "راجع اختياراتك قبل ما تكمّل.",
+    "notes": "ملاحظات: {notes}",
+    "unitPrice": "{price, number} ج.م للوحدة",
+    "remove": "إزالة",
+    "removeProduct": "إزالة {name}",
+    "summary": "ملخص الطلب",
+    "summaryItem": "{quantity, number}× {name}",
+    "price": "{price, number} ج.م",
+    "delivery": "رسوم التوصيل",
+    "deliveryPending": "بتتحدد حسب المنطقة",
+    "total": "الإجمالي قبل التوصيل",
+    "sampleData": "بيانات وأسعار تجريبية للعرض فقط",
+    "checkout": "كمّل الطلب",
+    "continueShopping": "كمّل التسوّق",
+    "empty": {
+      "title": "السلة فاضية",
+      "description": "لسه ما ضفتش أي أكل. اختار أكلة من المنيو وابدأ طلبك.",
+      "goToMenu": "روح للمنيو"
+    },
+    "edit": "تعديل",
+    "editProduct": "تعديل {name}",
+    "close": "إغلاق",
+    "viewCart": "عرض السلة كاملة"
   },
   "Navbar": {
     "label": "التنقل الرئيسي",

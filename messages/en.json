@@ -69,7 +69,36 @@
     "increase": "Increase quantity",
     "decrease": "Decrease quantity",
     "total": "Total: EGP {total, number}",
-    "addToCart": "Add to cart"
+    "addToCart": "Add to cart",
+    "saveChanges": "Save changes"
+  },
+  "CartPage": {
+    "metaTitle": "Cart | El Beida Abu Shahd",
+    "eyebrow": "YOUR ORDER",
+    "title": "Cart",
+    "description": "Review your selections before checkout.",
+    "notes": "Notes: {notes}",
+    "unitPrice": "EGP {price, number} each",
+    "remove": "Remove",
+    "removeProduct": "Remove {name}",
+    "summary": "Order summary",
+    "summaryItem": "{quantity, number}× {name}",
+    "price": "EGP {price, number}",
+    "delivery": "Delivery fee",
+    "deliveryPending": "Depends on your area",
+    "total": "Total before delivery",
+    "sampleData": "Sample data and prices, for preview only",
+    "checkout": "Continue to checkout",
+    "continueShopping": "Back to the menu",
+    "empty": {
+      "title": "Your cart is empty",
+      "description": "You haven't added any food yet. Pick something from the menu to start your order.",
+      "goToMenu": "Go to the menu"
+    },
+    "edit": "Edit",
+    "editProduct": "Edit {name}",
+    "close": "Close",
+    "viewCart": "View full cart"
   },
   "Navbar": {
     "label": "Main navigation",

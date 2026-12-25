@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { CartItem } from "../../cart/_types/cart.types";
 import type {
     Category as PrismaCategory,
     Product as PrismaProduct,
@@ -63,8 +64,12 @@ export type ProductOption = {
 
 export type ProductCustomizerProps = {
     product: Product;
+    // The whole menu, the cart needs it to show its products
+    products: Product[];
     category: Category | undefined;
     children: ReactNode;
+    // Set when the customer came from "edit" in the cart
+    editedItem?: CartItem;
 };
 
 export type ProductPhotoProps = {
@@ -76,6 +81,8 @@ export type ProductPhotoProps = {
 
 export type ProductFormProps = {
     product: Product;
+    products: Product[];
+    editedItem?: CartItem;
     options: ProductOption[];
     selected: string | undefined;
     onSelectedChange: (id: string) => void;

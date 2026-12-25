@@ -15,7 +15,7 @@ export async function ProductDetails({ slug }: ProductDetailsProps) {
     const category = categories.find(({ slug }) => slug === product.category.slug);
 
     return (
-        <ProductCustomizer product={product} category={category}>
+        <ProductCustomizer product={product} products={products} category={category}>
             {category && (
                 <p className="text-xs leading-4.25 font-bold text-primary">
                     {(isEnglish && category.nameEn) || category.nameAr}

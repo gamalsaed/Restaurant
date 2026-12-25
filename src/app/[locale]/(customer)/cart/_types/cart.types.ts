@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { OrderItem } from "../../../../../../generated/prisma/client";
+import type { Product } from "../../products/_types/product.types";
 
 // Same fields the order saves, so a cart item can become an OrderItem.
 // No prices here, they come from the menu so they are never out of date
@@ -18,9 +19,34 @@ export type NewCartItem = Omit<CartItem, "id">;
 export type CartContextValue = {
   items: CartItem[];
   count: number;
-  addItem: (item: NewCartItem) => void;
+  // False until the saved cart is read, so the page doesn't show "empty" by mistake
+  isLoaded: boolean;
+  // Pass editedId to replace that item instead of adding a new one
+  addItem: (item: NewCartItem, editedId?: string) => void;
   setQuantity: (id: string, quantity: number) => void;
   removeItem: (id: string) => void;
+};
+
+export type CartContentProps = {
+  products: Product[];
+};
+
+// A cart item with what the menu knows about it
+export type CartLine = {
+  item: CartItem;
+  product: Product;
+  unitPrice: number;
+};
+
+export type CartSummaryProps = {
+  lines: CartLine[];
+  children: ReactNode;
+};
+
+export type CartSheetProps = {
+  products: Product[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 };
 
 export type CartProviderProps = {

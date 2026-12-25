@@ -1,8 +1,10 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useContext, useState } from "react";
 import { Card } from "@/components/ui/card";
+import { CartContext } from "@/shared/providers/cart-provider";
 import type {
   ProductCustomizerProps,
   ProductOption,
@@ -13,11 +15,36 @@ import { ProductPhoto } from "./product-photo";
 // In grams, the same unit the order saves
 const weights = [250, 500, 1000, 1500] as const;
 
+export function ProductCustomizer(props: ProductCustomizerProps) {
+  return (
+    // The product shows right away, then the link is checked for an item to edit
+    <Suspense fallback={<ProductChoices {...props} />}>
+      <EditableProduct {...props} />
+    </Suspense>
+  );
+}
+
+function EditableProduct(props: ProductCustomizerProps) {
+  const edit = useSearchParams().get("edit");
+  const { items } = useContext(CartContext);
+
+  const item = edit === null ? undefined : items[Number(edit)];
+  const editedItem =
+    item?.productSlug === props.product.slug ? item : undefined;
+
+  // The key makes the form start again with the choices of that item
+  return (
+    <ProductChoices key={editedItem?.id} {...props} editedItem={editedItem} />
+  );
+}
+
 // Keeps the chosen option here, because the photo and the form both need it
-export function ProductCustomizer({
+function ProductChoices({
   product,
+  products,
   category,
   children,
+  editedItem,
 }: ProductCustomizerProps) {
   const t = useTranslations("ProductPage");
   const isEnglish = useLocale() === "en";
@@ -36,8 +63,10 @@ export function ProductCustomizer({
       }));
 
   const [selected, setSelected] = useState(
-    // The card shows the price of one kilo, so start with one kilo
-    isByWeight ? "1000" : options.find((option) => option.isAvailable)?.id,
+    editedItem?.variantId ??
+      editedItem?.weightGrams?.toString() ??
+      // The card shows the price of one kilo, so start with one kilo
+      (isByWeight ? "1000" : options.find((option) => option.isAvailable)?.id),
   );
 
   const option = options.find((option) => option.id === selected);
@@ -62,6 +91,8 @@ export function ProductCustomizer({
         {children}
         <ProductForm
           product={product}
+          products={products}
+          editedItem={editedItem}
           options={options}
           selected={selected}
           onSelectedChange={setSelected}

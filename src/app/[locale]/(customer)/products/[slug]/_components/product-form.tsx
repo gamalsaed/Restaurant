@@ -3,23 +3,28 @@
 import { CheckboxGroup } from "@base-ui/react/checkbox-group";
 import { Check, ShoppingBag, TriangleAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useId, useState } from "react";
+import { useContext, useId, useLayoutEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
+import { CartContext } from "@/shared/providers/cart-provider";
 import { cn } from "cn";
+import { QuantityInput } from "../../../_components/quantity-input";
+import { CartSheet } from "../../../cart/_components/cart-sheet";
+import { getUnitPrice } from "../../../cart/_components/cart-summary";
 import type { ProductFormProps } from "../../_types/product.types";
-import { QuantityInput } from "./quantity-input";
 
 const pillClass =
   "relative h-11 cursor-pointer rounded-lg border border-border bg-card px-4 text-sm has-focus-visible:border-ring has-focus-visible:inset-ring-1 has-focus-visible:inset-ring-ring has-data-checked:border-error-surface has-data-checked:bg-error-surface has-data-checked:text-secondary-foreground";
 
 export function ProductForm({
   product,
+  products,
+  editedItem,
   options,
   selected,
   onSelectedChange,
@@ -29,30 +34,38 @@ export function ProductForm({
   const id = useId();
 
   const isByWeight = product.pricingType === "WEIGHT";
-  const [extras, setExtras] = useState<string[]>([]);
-  const [quantity, setQuantity] = useState(1);
+  const [extras, setExtras] = useState<string[]>(editedItem?.extraSlugs ?? []);
+  const [notes, setNotes] = useState(editedItem?.customerNotes ?? "");
+  const [quantity, setQuantity] = useState(editedItem?.quantity ?? 1);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const { addItem } = useContext(CartContext);
+  const router = useRouter();
 
-  // A bread or size has its own price, everything else uses the product price
-  const variant = product.variants.find((variant) => variant.id === selected);
-  const unitPrice =
-    product.pricingType === "VARIANT"
-      ? variant?.priceVerified
-        ? variant.price
-        : null
-      : product.priceVerified
-        ? product.basePrice
-        : null;
+  // Next.js keeps this page when the customer leaves, so close the cart for next time
+  useLayoutEffect(() => {
+    return () => setIsCartOpen(false);
+  }, []);
 
-  const extrasPrice = product.extras
-    .filter((extra) => extras.includes(extra.slug))
-    .reduce((sum, extra) => sum + extra.price, 0);
+  const variantId = isByWeight ? null : (selected ?? null);
+  const weightGrams = isByWeight ? Number(selected) : null;
+  const unitPrice = getUnitPrice(product, variantId, weightGrams, extras);
+  const total = unitPrice === null ? null : unitPrice * quantity;
 
-  // Same formula as lineTotal in the OrderItem table
-  const weightInKilos = isByWeight ? Number(selected) / 1000 : 1;
-  const total =
-    unitPrice === null
-      ? null
-      : (unitPrice * weightInKilos + extrasPrice) * quantity;
+  function saveToCart() {
+    addItem(
+      {
+        productSlug: product.slug,
+        variantId,
+        weightGrams,
+        extraSlugs: extras,
+        customerNotes: notes,
+        quantity,
+      },
+      editedItem?.id,
+    );
+    if (editedItem) router.push("/cart");
+    else setIsCartOpen(true);
+  }
 
   return (
     <div className="mt-5 flex flex-col gap-5">
@@ -122,6 +135,8 @@ export function ProductForm({
         <Textarea
           id={`${id}-notes`}
           placeholder={t("notesPlaceholder")}
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
           className="mt-1.5 md:min-h-12 md:py-3"
         />
       </div>
@@ -151,11 +166,15 @@ export function ProductForm({
               onQuantityChange={setQuantity}
             />
           </div>
-          {/* Does nothing yet, it gets connected when we build the cart */}
-          <Button className="w-full">
-            {t("addToCart")}
+          <Button className="w-full" onClick={saveToCart}>
+            {t(editedItem ? "saveChanges" : "addToCart")}
             <ShoppingBag aria-hidden="true" className="size-4.5" />
           </Button>
+          <CartSheet
+            products={products}
+            open={isCartOpen}
+            onOpenChange={setIsCartOpen}
+          />
         </div>
       )}
     </div>
