@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 import { cn } from "cn";
-import type { ProductCardProps } from "../../_types/product.types";
+import type { ProductCardProps } from "../_types/home.types";
 
 export function ProductCard({ product }: ProductCardProps) {
     const t = useTranslations("HomePage.productCard");

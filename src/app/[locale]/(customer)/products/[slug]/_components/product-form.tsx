@@ -12,7 +12,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { Link } from "@/i18n/navigation";
 import { cn } from "cn";
-import type { ProductFormProps } from "../../../_types/product.types";
+import type { ProductFormProps } from "../../_types/product.types";
 import { QuantityInput } from "./quantity-input";
 
 const pillClass =

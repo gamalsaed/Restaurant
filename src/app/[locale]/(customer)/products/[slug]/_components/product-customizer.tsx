@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import type {
   ProductCustomizerProps,
   ProductOption,
-} from "../../../_types/product.types";
+} from "../../_types/product.types";
 import { ProductForm } from "./product-form";
 import { ProductPhoto } from "./product-photo";
 

@@ -1,7 +1,7 @@
 import { Minus, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import type { QuantityInputProps } from "../../../_types/product.types";
+import type { QuantityInputProps } from "../../_types/product.types";
 
 export function QuantityInput({ quantity, onQuantityChange }: QuantityInputProps) {
   const t = useTranslations("ProductPage");

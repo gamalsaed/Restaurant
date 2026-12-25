@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { cn } from "cn";
-import { products } from "../../_services/product.service";
+import { products } from "../_services/product.service";
 import { ProductDetails } from "./_components/product-details";
 import { ProductDetailsSkeleton } from "./_components/product-details-skeleton";
 
