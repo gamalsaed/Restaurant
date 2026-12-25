@@ -33,10 +33,43 @@
       "pricePending": "السعر قيد التحقق",
       "price": "{price, number} ج.م",
       "pricePerKilo": "{price, number} ج.م / كيلو",
+      "priceFrom": "يبدأ من {price, number} ج.م",
       "customize": "اختار وخصّص",
       "customizeShort": "خصّص",
       "customizeProduct": "اختار وخصّص {name}"
     }
+  },
+  "ProductPage": {
+    "metaTitle": "{name} | البيضا أبو شهد",
+    "backToMenu": "ارجع للمنيو",
+    "pendingNotice": "السعر والتوفّر والتفاصيل قيد التحقق.",
+    "choose": {
+      "BREAD": "اختار نوع العيش",
+      "SIZE": "اختار الحجم",
+      "WEIGHT": "اختار الوزن",
+      "OTHER": "اختار النوع"
+    },
+    "weights": {
+      "250": "ربع كيلو",
+      "500": "نص كيلو",
+      "1000": "كيلو",
+      "1500": "كيلو ونص"
+    },
+    "optionLabel": {
+      "BREAD": "عيش {name}",
+      "SIZE": "حجم {name}",
+      "OTHER": "{name}"
+    },
+    "unavailable": "{name} · مش متاح",
+    "extras": "الإضافات (اختياري)",
+    "extraPrice": "{price, number} ج.م",
+    "notes": "ملاحظات خاصة (اختياري)",
+    "notesPlaceholder": "مثال: من غير شطة",
+    "quantity": "الكمية",
+    "increase": "زوّد الكمية",
+    "decrease": "قلّل الكمية",
+    "total": "الإجمالي: {total, number} ج.م",
+    "addToCart": "ضيف للسلة"
   },
   "Navbar": {
     "label": "التنقل الرئيسي",

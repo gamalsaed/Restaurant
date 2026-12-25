@@ -12,7 +12,8 @@ import {
     EmptyMedia,
     EmptyTitle,
 } from "@/components/ui/empty";
-import type { MenuSectionProps, Product } from "../../_types/product.types";
+import type { Product } from "../../products/_types/product.types";
+import type { MenuSectionProps } from "../_types/home.types";
 import { ProductCard } from "./product-card";
 import { ProductFilters } from "./product-filters";
 
