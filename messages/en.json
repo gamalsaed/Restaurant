@@ -1,4 +1,8 @@
 {
+  "Metadata": {
+    "title": "El Beida Abu Shahd | Egyptian street food",
+    "description": "Order online from El Beida Abu Shahd: Alexandrian liver, hawawshi and Egyptian favorites."
+  },
   "HomePage": {
     "hero": {
       "eyebrow": "EL BEIDA ABU SHAHD  /  EGYPTIAN STREET FOOD",
@@ -25,6 +29,17 @@
     "tagline": "Egyptian street food • Online ordering",
     "pendingInfo": "Contact details, opening hours and social links pending confirmation.",
     "contact": "Contact"
+  },
+  "NotFound": {
+    "title": "Page not found",
+    "description": "The link may be wrong, or the page was removed.",
+    "backHome": "Back to home"
+  },
+  "ErrorPage": {
+    "title": "Something went wrong",
+    "description": "We couldn’t open this page. Try again, or come back in a little while.",
+    "retry": "Try again",
+    "backHome": "Back to home"
   },
   "Auth": {
     "customerAccount": "Customer account",
