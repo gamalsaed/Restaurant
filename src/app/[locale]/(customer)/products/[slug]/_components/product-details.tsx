@@ -1,7 +1,7 @@
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { categories, products } from "../../_services/product.service";
-import type { ProductDetailsProps } from "../../_types/product.types";
+import { categories, products } from "@/app/[locale]/(customer)/products/_services/product.service";
+import type { ProductDetailsProps } from "@/app/[locale]/(customer)/products/_types/product.types";
 import { ProductCustomizer } from "./product-customizer";
 
 export async function ProductDetails({ slug }: ProductDetailsProps) {

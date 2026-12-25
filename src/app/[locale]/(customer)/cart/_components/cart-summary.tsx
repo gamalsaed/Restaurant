@@ -1,7 +1,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import type { Product } from "../../products/_types/product.types";
+import type { Product } from "@/app/[locale]/(customer)/products/_types/product.types";
 import type { CartItem, CartLine, CartSummaryProps } from "../_types/cart.types";
 
 // Same formula as lineTotal in the OrderItem table, for one piece.

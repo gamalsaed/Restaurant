@@ -8,7 +8,7 @@ import { CartContext } from "@/shared/providers/cart-provider";
 import type {
   ProductCustomizerProps,
   ProductOption,
-} from "../../_types/product.types";
+} from "@/app/[locale]/(customer)/products/_types/product.types";
 import { ProductForm } from "./product-form";
 import { ProductPhoto } from "./product-photo";
 

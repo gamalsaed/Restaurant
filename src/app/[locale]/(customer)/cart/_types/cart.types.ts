@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import type { OrderItem } from "../../../../../../generated/prisma/client";
-import type { Product } from "../../products/_types/product.types";
+import type { OrderItem } from "@/generated/prisma/client";
+import type { Product } from "@/app/[locale]/(customer)/products/_types/product.types";
 
 // Same fields the order saves, so a cart item can become an OrderItem.
 // No prices here, they come from the menu so they are never out of date

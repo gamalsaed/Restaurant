@@ -6,7 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 import { CartContext } from "@/shared/providers/cart-provider";
-import { QuantityInput } from "../../_components/quantity-input";
+import { QuantityInput } from "@/app/[locale]/(customer)/_components/quantity-input";
 import type { CartLine } from "../_types/cart.types";
 
 export function CartItemCard({ item, product, unitPrice }: CartLine) {
