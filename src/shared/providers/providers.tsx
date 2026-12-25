@@ -1,5 +1,6 @@
 import { NextIntlClientProvider } from "next-intl";
 import { DirectionProvider } from "@/components/ui/direction";
+import { CartProvider } from "./cart-provider";
 import { QueryProvider } from "./query-provider";
 
 type ProvidersProps = {
@@ -12,7 +13,9 @@ export function Providers({ children, dir }: ProvidersProps) {
   return (
     <DirectionProvider direction={dir}>
       <NextIntlClientProvider>
-        <QueryProvider>{children}</QueryProvider>
+        <QueryProvider>
+          <CartProvider>{children}</CartProvider>
+        </QueryProvider>
       </NextIntlClientProvider>
     </DirectionProvider>
   );
