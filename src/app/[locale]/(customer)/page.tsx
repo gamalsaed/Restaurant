@@ -1,6 +1,5 @@
-import { useTranslations } from "next-intl";
-export default function Home() {
-  const t = useTranslations("HomePage");
+import { Hero } from "./_components/hero";
 
-  return <div></div>;
+export default function Home() {
+  return <Hero />;
 }

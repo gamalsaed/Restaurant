@@ -1,6 +1,12 @@
 {
   "HomePage": {
-    "title": "Welcome to our restaurant"
+    "hero": {
+      "eyebrow": "EL BEIDA ABU SHAHD  /  EGYPTIAN STREET FOOD",
+      "title": "Big flavor.\nStraight from Egypt.",
+      "description": "Alexandrian liver, hawawshi and Egyptian favorites. Pick your order and make it yours.",
+      "orderNow": "Order now",
+      "imageAlt": "Liver sandwiches, hawawshi and a bowl of pickles"
+    }
   },
   "Navbar": {
     "label": "Main navigation",
