@@ -37,7 +37,8 @@
       "description": "كمّل طلبك وتابع حالة الطلب من حسابك.",
       "submit": "دخول",
       "forgotPassword": "نسيت كلمة المرور؟",
-      "createAccount": "اعمل حساب"
+      "createAccount": "اعمل حساب",
+      "heroTagline": "الأكل اللي بتحبه، في كام خطوة."
     },
     "signUp": {
       "serverError": "مقدرناش نعمل حسابك. جرّب تاني.",
