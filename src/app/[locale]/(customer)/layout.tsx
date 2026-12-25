@@ -1,4 +1,4 @@
-import { Navbar } from "@/shared/components/navbar";
+import { Navbar } from "./_components/navbar";
 import { Footer } from "./_components/footer";
 
 export default function CustomerLayout({

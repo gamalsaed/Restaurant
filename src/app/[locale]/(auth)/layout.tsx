@@ -1,4 +1,4 @@
-import { Navbar } from "@/shared/components/navbar";
+import { Navbar } from "../(customer)/_components/navbar";
 import { SignInHero } from "./_components/sign-in-hero";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
