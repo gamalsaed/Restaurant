@@ -81,5 +81,14 @@
         "passwordMismatch": "Passwords do not match"
       }
     }
+  },
+  "OrderStatus": {
+    "PENDING": "Pending",
+    "IN_PROGRESS": "In progress",
+    "OUT_FOR_DELIVERY": "Out for delivery",
+    "DELIVERED": "Delivered",
+    "FAILED_DELIVERY": "Failed delivery",
+    "REJECTED": "Rejected",
+    "CANCELLED": "Cancelled"
   }
 }
