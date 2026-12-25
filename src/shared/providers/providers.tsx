@@ -1,11 +1,19 @@
 import { NextIntlClientProvider } from "next-intl";
+import { DirectionProvider } from "@/components/ui/direction";
 import { QueryProvider } from "./query-provider";
 
+type ProvidersProps = {
+  children: React.ReactNode;
+  dir: "rtl" | "ltr";
+};
+
 // Server component on purpose: NextIntlClientProvider picks up locale and messages from the server
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({ children, dir }: ProvidersProps) {
   return (
-    <NextIntlClientProvider>
-      <QueryProvider>{children}</QueryProvider>
-    </NextIntlClientProvider>
+    <DirectionProvider direction={dir}>
+      <NextIntlClientProvider>
+        <QueryProvider>{children}</QueryProvider>
+      </NextIntlClientProvider>
+    </DirectionProvider>
   );
 }
