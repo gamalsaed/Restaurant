@@ -33,10 +33,16 @@
       "pricePending": "السعر قيد التحقق",
       "price": "{price, number} ج.م",
       "pricePerKilo": "{price, number} ج.م / كيلو",
+      "priceFrom": "يبدأ من {price, number} ج.م",
       "customize": "اختار وخصّص",
       "customizeShort": "خصّص",
       "customizeProduct": "اختار وخصّص {name}"
     }
+  },
+  "ProductPage": {
+    "metaTitle": "{name} | البيضا أبو شهد",
+    "backToMenu": "ارجع للمنيو",
+    "pendingNotice": "السعر والتوفّر والتفاصيل قيد التحقق."
   },
   "Navbar": {
     "label": "التنقل الرئيسي",

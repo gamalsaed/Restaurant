@@ -1,4 +1,4 @@
-import type { Category, Product, SampleProduct } from "../_types/product.types";
+import type { Category, Product, ProductExtra, ProductVariant, SampleProduct } from "../_types/product.types";
 
 // Sample data, replace it once the menu comes from the database
 
@@ -12,9 +12,40 @@ export const categories: Category[] = [
     { slug: "sides", nameAr: "الإضافات", nameEn: "Sides" },
 ];
 
+const pending = { price: null, priceVerified: false, isAvailable: true };
+
+const breads: ProductVariant[] = [
+    { id: "fino", nameAr: "فينو", nameEn: "Fino", ...pending },
+    { id: "kaiser", nameAr: "كيزر", nameEn: "Kaiser", ...pending },
+    { id: "baladi", nameAr: "بلدي", nameEn: "Baladi", ...pending },
+];
+
+const sizes: ProductVariant[] = [
+    { id: "small", nameAr: "صغير", nameEn: "Small", ...pending },
+    { id: "medium", nameAr: "وسط", nameEn: "Medium", ...pending },
+    { id: "large", nameAr: "كبير", nameEn: "Large", ...pending },
+];
+
+const extras: ProductExtra[] = [
+    { slug: "tahini", nameAr: "طحينة", nameEn: "Tahini", price: 5 },
+    { slug: "pickles", nameAr: "مخلل", nameEn: "Pickles", price: 5 },
+];
+
+const breadChoice = { pricingType: "VARIANT", variantType: "BREAD", variants: breads } as const;
+const sizeChoice = { pricingType: "VARIANT", variantType: "SIZE", variants: sizes } as const;
+
+// Only kebda, pasta, kebab-kilo and fries have a price, and the prices are made up
 const sampleProducts: SampleProduct[] = [
     {
         slug: "kebda",
+        pricingType: "VARIANT",
+        variantType: "BREAD",
+        variants: [
+            { id: "fino", nameAr: "فينو", nameEn: "Fino", price: 55, priceVerified: true, isAvailable: true },
+            { id: "kaiser", nameAr: "كيزر", nameEn: "Kaiser", price: 60, priceVerified: true, isAvailable: true },
+            { id: "baladi", nameAr: "بلدي", nameEn: "Baladi", price: 50, priceVerified: true, isAvailable: false },
+        ],
+        extras,
         category: { slug: "kebda" },
         nameAr: "كبدة إسكندراني",
         nameEn: "Alexandrian liver",
@@ -24,6 +55,7 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "sogoq",
+        ...breadChoice,
         category: { slug: "sandwiches" },
         nameAr: "سجق",
         nameEn: "Egyptian sausage",
@@ -90,6 +122,7 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "kebab-sandwich",
+        ...breadChoice,
         category: { slug: "sandwiches" },
         nameAr: "ساندوتش كباب",
         nameEn: "Kebab sandwich",
@@ -122,6 +155,7 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "plate",
+        ...sizeChoice,
         category: { slug: "plates" },
         nameAr: "مشكل البيضا",
         nameEn: "El Beida mixed plate",
@@ -162,6 +196,13 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "pasta",
+        pricingType: "VARIANT",
+        variantType: "SIZE",
+        variants: [
+            { id: "small", nameAr: "صغير", nameEn: "Small", price: 60, priceVerified: true, isAvailable: true },
+            { id: "medium", nameAr: "وسط", nameEn: "Medium", price: 80, priceVerified: true, isAvailable: true },
+            { id: "large", nameAr: "كبير", nameEn: "Large", price: 100, priceVerified: true, isAvailable: true },
+        ],
         category: { slug: "pasta" },
         nameAr: "مكرونة بالصلصة",
         nameEn: "Pasta with tomato sauce",
@@ -170,6 +211,7 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "pasta-bechamel",
+        ...sizeChoice,
         category: { slug: "pasta" },
         nameAr: "مكرونة بالبشاميل",
         nameEn: "Bechamel pasta",
@@ -178,6 +220,7 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "pasta-chicken",
+        ...sizeChoice,
         category: { slug: "pasta" },
         nameAr: "مكرونة بالفراخ",
         nameEn: "Chicken pasta",
@@ -186,6 +229,7 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "pasta-sogoq",
+        ...sizeChoice,
         category: { slug: "pasta" },
         nameAr: "مكرونة بالسجق",
         nameEn: "Sausage pasta",
@@ -194,6 +238,8 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "kebab-kilo",
+        basePrice: 480,
+        priceVerified: true,
         category: { slug: "by-kilo" },
         nameAr: "كباب بالكيلو",
         nameEn: "Kebab by the kilo",
@@ -221,6 +267,8 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "fries",
+        basePrice: 30,
+        priceVerified: true,
         category: { slug: "sides" },
         nameAr: "بطاطس",
         nameEn: "French fries",
@@ -264,8 +312,11 @@ const sampleProducts: SampleProduct[] = [
 export const products: Product[] = sampleProducts.map((product) => ({
     imageUrl: `/images/products/${product.slug}.jpg`,
     pricingType: "FIXED",
+    variantType: null,
     priceVerified: false,
     basePrice: null,
+    variants: [],
+    extras: [],
     isFeatured: false,
     ...product,
 }));

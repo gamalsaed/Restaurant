@@ -33,10 +33,16 @@
       "pricePending": "Price pending",
       "price": "EGP {price, number}",
       "pricePerKilo": "EGP {price, number} / kg",
+      "priceFrom": "From EGP {price, number}",
       "customize": "Customize",
       "customizeShort": "Customize",
       "customizeProduct": "Customize {name}"
     }
+  },
+  "ProductPage": {
+    "metaTitle": "{name} | El Beida Abu Shahd",
+    "backToMenu": "Back to menu",
+    "pendingNotice": "Price, availability and details are still being confirmed."
   },
   "Navbar": {
     "label": "Main navigation",
