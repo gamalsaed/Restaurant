@@ -7,7 +7,7 @@ import {
     InputGroupButton,
     InputGroupInput,
 } from "@/components/ui/input-group";
-import type { ProductFiltersProps } from "../../_types/product.types";
+import type { ProductFiltersProps } from "../_types/home.types";
 
 export function ProductFilters({
     categories,

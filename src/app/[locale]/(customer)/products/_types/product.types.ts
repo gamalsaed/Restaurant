@@ -3,7 +3,7 @@ import type {
     Category as PrismaCategory,
     Product as PrismaProduct,
     ProductVariant as PrismaProductVariant,
-} from "../../../../../generated/prisma/client";
+} from "../../../../../../generated/prisma/client";
 
 // Fields come from Prisma, so a schema change shows up here as a type error
 export type Category = Pick<PrismaCategory, "slug" | "nameAr" | "nameEn">;
@@ -49,23 +49,6 @@ export type SampleProduct = Pick<
     "slug" | "category" | "nameAr" | "nameEn" | "descriptionAr" | "descriptionEn"
 > &
     Partial<Product>;
-
-export type ProductCardProps = {
-    product: Product;
-};
-
-export type MenuSectionProps = {
-    products: Product[];
-    categories: Category[];
-};
-
-export type ProductFiltersProps = {
-    categories: Category[];
-    category: string | null;
-    onCategoryChange: (slug: string | null) => void;
-    search: string;
-    onSearchChange: (search: string) => void;
-};
 
 export type ProductDetailsProps = {
     slug: string;
