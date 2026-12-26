@@ -74,10 +74,12 @@ export function CartContent({ products }: CartContentProps) {
         <div className="flex flex-col gap-3.5">
           <CartSummary lines={lines}>
             {/* Opens when the checkout page is built */}
-            <Button disabled className="w-full">
-              {t("checkout")}
-              <ArrowLeft aria-hidden="true" className="size-4.5 ltr:rotate-180" />
-            </Button>
+            <Link href="/checkout" >
+              <Button className="w-full">
+                {t("checkout")}
+                <ArrowLeft aria-hidden="true" className="size-4.5 ltr:rotate-180" />
+              </Button>
+            </Link>
           </CartSummary>
 
           <Link

@@ -1,0 +1,44 @@
+import { getCartLines } from "@/app/[locale]/(customer)/cart/_components/cart-summary";
+import type { CartItem } from "@/app/[locale]/(customer)/cart/_types/cart.types";
+import type { Product } from "@/app/[locale]/(customer)/products/_types/product.types";
+import type { CheckoutSchemaType } from "../_schema/checkout.schema";
+import type { CheckoutAddress, OrderSummaryLine } from "../_types/checkout.types";
+
+// Browser only. Nothing writes this key yet, it should hold the same items as the cart
+function getUnsignedUserItems(): CartItem[] {
+  return JSON.parse(localStorage.getItem("unSignedUserCart") ?? "[]");
+}
+
+export function getCheckoutItems(contextItems: CartItem[], serverItems: CartItem[]) {
+  if (contextItems.length > 0) return contextItems;
+  if (serverItems.length > 0) return serverItems;
+  return getUnsignedUserItems();
+}
+
+export function getSummaryLines(
+  items: CartItem[],
+  products: Product[],
+  isEnglish: boolean,
+): OrderSummaryLine[] {
+  return getCartLines(items, products).map(({ item, product, unitPrice }) => ({
+    id: item.id,
+    name: (isEnglish && product.nameEn) || product.nameAr,
+    quantity: item.quantity,
+    total: unitPrice * item.quantity,
+  }));
+}
+
+export function getOrderTotal(lines: OrderSummaryLine[], deliveryFee: number | null) {
+  return lines.reduce((sum, line) => sum + line.total, deliveryFee ?? 0);
+}
+
+export function getFormValues(address?: CheckoutAddress): CheckoutSchemaType {
+  return {
+    addressId: address?.id ?? "",
+    buildingNumber: address?.buildingNumber ?? "",
+    floor: address?.floor ?? "",
+    apartment: address?.apartment ?? "",
+    deliveryNotes: address?.deliveryNotes ?? "",
+    landmark: address?.landmark ?? "",
+  };
+}
