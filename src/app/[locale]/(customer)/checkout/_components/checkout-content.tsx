@@ -1,0 +1,48 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Link } from "@/i18n/navigation";
+import { ErrorBox } from "@/shared/components/error-box";
+import { useCheckout } from "../_hooks/use-checkout";
+import type { CheckoutContentProps } from "../_types/checkout.types";
+import { getSummaryLines } from "../_utils/checkout";
+import { CheckoutForm } from "./checkout-form";
+
+export function CheckoutContent({ products, userId }: CheckoutContentProps) {
+  const t = useTranslations("CheckoutPage");
+  const tEmpty = useTranslations("CartPage.empty");
+  const isEnglish = useLocale() === "en";
+  const { items, addresses, isLoading, isError } = useCheckout(userId);
+
+  if (isLoading) return <div className="min-h-dvh" />;
+  if (isError) return <ErrorBox error={t("loadError")} />;
+
+  const lines = getSummaryLines(items, products, isEnglish);
+
+  if (lines.length === 0) {
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{tEmpty("title")}</EmptyTitle>
+          <EmptyDescription>{tEmpty("description")}</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Link href="/#menu" className={buttonVariants()}>
+            {tEmpty("goToMenu")}
+          </Link>
+        </EmptyContent>
+      </Empty>
+    );
+  }
+
+  // The key starts the form again when a new address is added, so it gets picked
+  return <CheckoutForm key={addresses[0]?.id} lines={lines} addresses={addresses} />;
+}
