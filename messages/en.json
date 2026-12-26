@@ -211,6 +211,122 @@
       "total": "Total",
       "price": "EGP {price, number}",
       "sampleData": "Sample data and prices, for preview only"
+  "CheckoutPage": {
+    "metaTitle": "Checkout | El Beida Abu Shahd",
+    "title": "Checkout",
+    "description": "Check your address so your order reaches you.",
+    "address": {
+      "title": "Delivery address",
+      "pickOnMap": "Pick your location on the map",
+      "buildingNumber": "Building number",
+      "buildingNumberPlaceholder": "12",
+      "floor": "Floor",
+      "floorPlaceholder": "3",
+      "apartment": "Apartment",
+      "apartmentPlaceholder": "5",
+      "deliveryNotes": "Notes for the driver",
+      "deliveryNotesPlaceholder": "Call when you arrive",
+      "landmark": "Landmark",
+      "landmarkPlaceholder": "Near Hegaz Square"
+    },
+    "payment": {
+      "title": "Payment method",
+      "cash": "Cash on delivery",
+      "hint": "Other payment methods may be added later."
+    },
+    "summary": {
+      "title": "Order summary",
+      "item": "{quantity, number}× {name}",
+      "price": "EGP {price, number}",
+      "delivery": "Delivery fee",
+      "deliveryPending": "Depends on your area",
+      "total": "Total",
+      "totalBeforeDelivery": "Total before delivery",
+      "sampleData": "Sample data and prices, for preview only"
+    },
+    "loadError": "We couldn’t load your order details. Please try again.",
+    "confirm": "Confirm order",
+    "confirmHint": "Press once. Wait for the order confirmation before trying again.",
+    "validation": {
+      "addressRequired": "Choose a delivery address",
+      "buildingRequired": "Building number is required"
+    }
+  },
+  "AddressPage": {
+    "metaTitle": "New address | El Beida Abu Shahd",
+    "eyebrow": "DELIVERY ADDRESS",
+    "title": "Pick your location on the map",
+    "description": "Move the pin to the right place, or use your current location.",
+    "map": {
+      "hint": "Drag the pin to choose the place",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "missingKey": "The map isn’t available right now.",
+      "failed": "We couldn’t open the map. Refresh the page and try again."
+    },
+    "search": {
+      "label": "Search for an address",
+      "placeholder": "Search by street or area",
+      "loading": "Searching…",
+      "empty": "We couldn’t find this address. Try another name or pick it on the map.",
+      "error": "Search isn’t working right now. Try again or pick the place on the map."
+    },
+    "currentLocation": {
+      "button": "Use my current location",
+      "errors": {
+        "unsupported": "Your browser can’t share your location. Pick your place on the map.",
+        "denied": "Location access is blocked. Allow it in your browser settings or pick your place on the map.",
+        "unavailable": "We couldn’t find your location. Pick your place on the map.",
+        "timeout": "Finding your location took too long. Try again or use the map."
+      }
+    },
+    "selected": {
+      "title": "Selected address",
+      "empty": "You haven’t picked a place yet.",
+      "notFound": "We couldn’t find a name for this place. You can write the address after confirming.",
+      "error": "We couldn’t load the address. You can write it yourself after confirming.",
+      "retry": "Try again"
+    },
+    "delivery": {
+      "idle": "Pick your place to see if we deliver there.",
+      "loading": "Checking delivery…",
+      "available": "We deliver to {zone} • Delivery fee EGP {fee, number}",
+      "outside": "This place is outside our delivery area.",
+      "ambiguous": "We couldn’t tell which delivery area this place is in. Pick a nearby place or contact us.",
+      "unconfigured": "Delivery areas aren’t set up yet, so we can’t confirm your place right now.",
+      "error": "We couldn’t check the delivery area. Refresh the page and try again."
+    },
+    "confirm": "Confirm location",
+    "details": {
+      "title": "Address details",
+      "label": "Address name",
+      "labelPlaceholder": "Home",
+      "formattedAddress": "Address",
+      "formattedAddressPlaceholder": "Street, area and city",
+      "buildingNumber": "Building number (optional)",
+      "buildingNumberPlaceholder": "12",
+      "floor": "Floor (optional)",
+      "floorPlaceholder": "3",
+      "apartment": "Apartment (optional)",
+      "apartmentPlaceholder": "5",
+      "deliveryNotes": "Notes for the driver (optional)",
+      "deliveryNotesPlaceholder": "Call when you arrive",
+      "landmark": "Landmark (optional)",
+      "landmarkPlaceholder": "Near Hegaz Square",
+      "save": "Save address"
+    },
+    "validation": {
+      "addressRequired": "Address is required",
+      "labelRequired": "Address name is required",
+      "tooLong": "This text is too long"
+    },
+    "saveErrors": {
+      "unauthorized": "Sign in to save your address.",
+      "invalid": "Some details aren’t valid. Check them and try again.",
+      "server": "We couldn’t save the address. Please try again.",
+      "outside": "This place is outside our delivery area.",
+      "ambiguous": "We couldn’t tell which delivery area this place is in.",
+      "unconfigured": "Delivery areas aren’t set up yet."
     }
   },
   "Navbar": {
