@@ -1,18 +1,20 @@
+"use client";
+
 import { ShoppingBag } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useContext } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
+import { CartContext } from "@/shared/providers/cart-provider";
 import { cn } from "cn";
 import { LanguageSwitch } from "./language-switch";
 import { NavbarAccount } from "./navbar-account";
 import { NavbarMenu } from "./navbar-menu";
 
-// The cart isn't built yet, so it is always empty for now
-const cartCount = 0;
-
 export function Navbar() {
     const t = useTranslations("Navbar");
     const locale = useLocale();
+    const { count } = useContext(CartContext);
 
     return (
         <header className="border-b bg-card">
@@ -45,7 +47,7 @@ export function Navbar() {
                     <ShoppingBag aria-hidden="true" className="size-4.5" />
                     <span>
                         <span className="max-md:sr-only">{t("cart")} · </span>
-                        {cartCount}
+                        {count}
                     </span>
                 </Link>
             </nav>

@@ -33,10 +33,72 @@
       "pricePending": "السعر قيد التحقق",
       "price": "{price, number} ج.م",
       "pricePerKilo": "{price, number} ج.م / كيلو",
+      "priceFrom": "يبدأ من {price, number} ج.م",
       "customize": "اختار وخصّص",
       "customizeShort": "خصّص",
       "customizeProduct": "اختار وخصّص {name}"
     }
+  },
+  "ProductPage": {
+    "metaTitle": "{name} | البيضا أبو شهد",
+    "backToMenu": "ارجع للمنيو",
+    "pendingNotice": "السعر والتوفّر والتفاصيل قيد التحقق.",
+    "choose": {
+      "BREAD": "اختار نوع العيش",
+      "SIZE": "اختار الحجم",
+      "WEIGHT": "اختار الوزن",
+      "OTHER": "اختار النوع"
+    },
+    "weights": {
+      "250": "ربع كيلو",
+      "500": "نص كيلو",
+      "1000": "كيلو",
+      "1500": "كيلو ونص"
+    },
+    "optionLabel": {
+      "BREAD": "عيش {name}",
+      "SIZE": "حجم {name}",
+      "OTHER": "{name}"
+    },
+    "unavailable": "{name} · مش متاح",
+    "extras": "الإضافات (اختياري)",
+    "extraPrice": "{price, number} ج.م",
+    "notes": "ملاحظات خاصة (اختياري)",
+    "notesPlaceholder": "مثال: من غير شطة",
+    "quantity": "الكمية",
+    "increase": "زوّد الكمية",
+    "decrease": "قلّل الكمية",
+    "total": "الإجمالي: {total, number} ج.م",
+    "addToCart": "ضيف للسلة",
+    "saveChanges": "احفظ التعديل"
+  },
+  "CartPage": {
+    "metaTitle": "السلة | البيضا أبو شهد",
+    "eyebrow": "طلبك",
+    "title": "السلة",
+    "description": "راجع اختياراتك قبل ما تكمّل.",
+    "notes": "ملاحظات: {notes}",
+    "unitPrice": "{price, number} ج.م للوحدة",
+    "remove": "إزالة",
+    "removeProduct": "إزالة {name}",
+    "summary": "ملخص الطلب",
+    "summaryItem": "{quantity, number}× {name}",
+    "price": "{price, number} ج.م",
+    "delivery": "رسوم التوصيل",
+    "deliveryPending": "بتتحدد حسب المنطقة",
+    "total": "الإجمالي قبل التوصيل",
+    "sampleData": "بيانات وأسعار تجريبية للعرض فقط",
+    "checkout": "كمّل الطلب",
+    "continueShopping": "كمّل التسوّق",
+    "empty": {
+      "title": "السلة فاضية",
+      "description": "لسه ما ضفتش أي أكل. اختار أكلة من المنيو وابدأ طلبك.",
+      "goToMenu": "روح للمنيو"
+    },
+    "edit": "تعديل",
+    "editProduct": "تعديل {name}",
+    "close": "إغلاق",
+    "viewCart": "عرض السلة كاملة"
   },
   "Navbar": {
     "label": "التنقل الرئيسي",

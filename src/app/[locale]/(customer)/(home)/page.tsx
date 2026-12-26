@@ -1,4 +1,4 @@
-import { categories, products } from "../_services/product.service";
+import { categories, products } from "../products/_services/product.service";
 import { Hero } from "./_components/hero";
 import { MenuSection } from "./_components/menu-section";
 

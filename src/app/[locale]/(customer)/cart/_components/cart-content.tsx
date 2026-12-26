@@ -1,0 +1,94 @@
+"use client";
+
+import { ArrowLeft, ShoppingBag } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useContext } from "react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Link } from "@/i18n/navigation";
+import { CartContext } from "@/shared/providers/cart-provider";
+import type { CartContentProps } from "../_types/cart.types";
+import { CartItemCard } from "./cart-item-card";
+import { CartSummary, getCartLines } from "./cart-summary";
+
+export function CartContent({ products }: CartContentProps) {
+  const t = useTranslations("CartPage");
+  const { items, isLoaded } = useContext(CartContext);
+
+  const lines = getCartLines(items, products);
+
+  // Keeps the footer from jumping while the saved cart is read
+  if (!isLoaded) return <div className="min-h-dvh" />;
+
+  if (lines.length === 0) {
+    return (
+      <div className="mx-auto max-w-188 px-4 py-6 md:py-10">
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <ShoppingBag aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>
+              <h1>{t("empty.title")}</h1>
+            </EmptyTitle>
+            <EmptyDescription>{t("empty.description")}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Link href="/#menu" className={buttonVariants()}>
+              {t("empty.goToMenu")}
+            </Link>
+          </EmptyContent>
+        </Empty>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4.5 px-4 py-6 md:gap-6 md:px-7 md:py-10 xl:px-18">
+      <p className="text-xs leading-4.25 font-bold text-primary">
+        {t("eyebrow")}
+      </p>
+      <h1 className="text-[28px] leading-10.25 font-bold md:text-[40px] md:leading-14.5">
+        {t("title")}
+      </h1>
+      <p className="text-[15px] leading-5.5 text-muted-foreground">
+        {t("description")}
+      </p>
+
+      <div className="grid items-start gap-4.5 md:gap-6 lg:grid-cols-[1fr_minmax(0,25rem)]">
+        <ul className="flex min-w-0 flex-col gap-4.5">
+          {lines.map((line) => (
+            <li key={line.item.id}>
+              <CartItemCard {...line} />
+            </li>
+          ))}
+        </ul>
+
+        <div className="flex flex-col gap-3.5">
+          <CartSummary lines={lines}>
+            {/* Opens when the checkout page is built */}
+            <Button disabled className="w-full">
+              {t("checkout")}
+              <ArrowLeft aria-hidden="true" className="size-4.5 ltr:rotate-180" />
+            </Button>
+          </CartSummary>
+
+          <Link
+            href="/#menu"
+            className={buttonVariants({ variant: "link", className: "self-center" })}
+          >
+            {t("continueShopping")}
+            <ArrowLeft aria-hidden="true" className="size-4.5 ltr:hidden" />
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
