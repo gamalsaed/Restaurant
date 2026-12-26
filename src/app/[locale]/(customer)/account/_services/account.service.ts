@@ -8,6 +8,6 @@ export async function getUser() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return redirect({ href: "/sign-in", locale: await getLocale() });
 
-  const { name, email, phoneNumber } = session.user;
-  return { name, email, phoneNumber: phoneNumber ?? null };
+  const { id, name, email, phoneNumber } = session.user;
+  return { id, name, email, phoneNumber: phoneNumber ?? null };
 }

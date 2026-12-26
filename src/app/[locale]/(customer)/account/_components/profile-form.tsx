@@ -23,16 +23,13 @@ export function ProfileForm({ user }: ProfileFormProps) {
     defaultValues: { name: user.name, phoneNumber: user.phoneNumber ?? "" },
   });
 
-  const { mutate, isPending, error } = useMutation({
+  const { mutate, isPending, isSuccess, error } = useMutation({
     mutationFn: async (data: ProfileSchemaType) => {
       const { error } = await authClient.updateUser(data);
       if (error) throw new Error(t("edit.error"));
     },
-    onSuccess: () => {
-      router.push("/account");
-      // The profile page is rendered on the server, so ask for the new data
-      router.refresh();
-    },
+    // The page is rendered on the server, so ask for the new data
+    onSuccess: () => router.refresh(),
   });
 
   return (
@@ -63,6 +60,7 @@ export function ProfileForm({ user }: ProfileFormProps) {
           type="tel"
           autoComplete="tel"
           placeholder="01000001284"
+          className="rtl:text-right"
           dir="ltr"
         />
         <ErrorField id="phoneNumber-error" error={errors.phoneNumber} />
@@ -78,13 +76,16 @@ export function ProfileForm({ user }: ProfileFormProps) {
           value={user.email}
           readOnly
           aria-describedby="email-hint"
-          className="bg-disabled"
+          className="bg-disabled rtl:text-right"
           dir="ltr"
         />
         <p id="email-hint" className="text-xs text-muted-foreground">{t("edit.emailHint")}</p>
       </div>
 
       <ErrorBox error={error?.message} />
+      {isSuccess && (
+        <p role="status" className="text-sm font-bold text-success">{t("edit.success")}</p>
+      )}
 
       <Button type="submit" loading={isPending} disabled={isPending} className="self-end">
         {t("edit.submit")}

@@ -102,27 +102,24 @@
   },
   "AccountPage": {
     "metaTitle": "{page} | البيضا أبو شهد",
-    "title": "حسابي",
-    "welcome": "أهلًا يا {name}",
-    "name": "الاسم",
+    "title": "البيانات الشخصية",
     "phone": "رقم الموبايل",
-    "noPhone": "لسه ما ضفتش رقم",
     "email": "البريد الإلكتروني",
     "signOut": "تسجيل الخروج",
     "signOutError": "مقدرناش نسجّل خروجك. جرّب تاني.",
     "nav": {
       "label": "صفحات الحساب",
-      "profile": "الملف الشخصي",
-      "edit": "البيانات الشخصية",
-      "password": "تغيير كلمة المرور"
+      "profile": "البيانات الشخصية",
+      "password": "تغيير كلمة المرور",
+      "addresses": "العناوين المحفوظة",
+      "orders": "طلباتي"
     },
     "edit": {
-      "title": "عدّل بياناتك",
-      "link": "عدّل بياناتك",
       "contact": "بيانات التواصل",
       "name": "الاسم بالكامل",
       "emailHint": "ده الإيميل اللي بتسجّل بيه الدخول، ومش بيتغيّر من هنا.",
       "submit": "احفظ التعديلات",
+      "success": "بياناتك اتحفظت.",
       "error": "مقدرناش نحفظ التعديلات. جرّب تاني."
     },
     "password": {
@@ -148,6 +145,72 @@
       "passwordTooLong": "كلمة المرور لازم متزيدش عن ١٢٨ حرف",
       "confirmPasswordRequired": "اكتب كلمة المرور تاني",
       "passwordMismatch": "كلمة المرور وتأكيدها مش متطابقين"
+    },
+    "addresses": {
+      "title": "العناوين المحفوظة",
+      "add": "ضيف عنوان جديد",
+      "editTitle": "عدّل العنوان",
+      "edit": "تعديل",
+      "editOf": "تعديل {label}",
+      "emptyTitle": "لسه مفيش عناوين",
+      "emptyDescription": "ضيف عنوانك مرة واحدة، وهتلاقيه جاهز مع كل طلب.",
+      "buildingValue": "عمارة {value}",
+      "floorValue": "الدور {value}",
+      "apartmentValue": "شقة {value}",
+      "label": "اسم العنوان",
+      "labelPlaceholder": "البيت، الشغل…",
+      "useLocation": "استخدم موقعي الحالي",
+      "locationHint": "اضغط وانت في المكان اللي عايز الطلب يوصل له.",
+      "locationSet": "المكان اتحدد",
+      "locationInaccurate": "المتصفح حدد مكانك بالتقريب، والغلط ممكن يوصل لـ {meters, number} متر. افتح الموقع من موبايلك وشغّل الـ GPS، واضغط الزرار تاني.",
+      "locationBlocked": "اسمح للموقع من إعدادات المتصفح، وجرّب تاني.",
+      "locationError": "مش قادرين نجيب موقعك. جرّب تاني.",
+      "address": "العنوان بالتفصيل",
+      "addressPlaceholder": "شارع الحجاز، مصر الجديدة، القاهرة",
+      "streetNote": "العنوان ده اتكتب تلقائي وممكن ميكونش مظبوط 100%. راجعه وعدّله لو محتاج.",
+      "streetError": "معرفناش نجيب العنوان من مكانك. اكتبه بنفسك.",
+      "buildingNumber": "رقم العمارة",
+      "floor": "الدور",
+      "apartment": "الشقة",
+      "landmark": "علامة مميّزة (اختياري)",
+      "landmarkPlaceholder": "قريب من ميدان الحجاز",
+      "notes": "تعليمات للمندوب (اختياري)",
+      "notesPlaceholder": "اتصل لما توصل",
+      "save": "احفظ العنوان",
+      "saveError": "مقدرناش نحفظ العنوان. جرّب تاني.",
+      "delete": "امسح",
+      "deleteOf": "امسح عنوان {label}",
+      "deleteDescription": "العنوان هيتمسح من حسابك، ومش هينفع ترجّعه.",
+      "cancel": "إلغاء",
+      "deleteError": "مقدرناش نمسح العنوان. جرّب تاني.",
+      "validation": {
+        "labelRequired": "اكتب اسم للعنوان",
+        "locationRequired": "حدّد مكانك الأول",
+        "addressTooShort": "اكتب العنوان بالتفصيل",
+        "tooLong": "النص لازم ميزيدش عن {max, number} حرف"
+      }
+    },
+    "orders": {
+      "title": "طلباتي",
+      "detailsTitle": "تفاصيل الطلب",
+      "number": "#B-{number}",
+      "orderNumber": "طلب <bdi>#B-{number}</bdi>",
+      "details": "التفاصيل",
+      "detailsOf": "تفاصيل الطلب #B-{number}",
+      "orderAgain": "اطلب تاني",
+      "date": "تاريخ الطلب",
+      "address": "العنوان",
+      "payment": "الدفع",
+      "paymentMethod": {
+        "CASH_ON_DELIVERY": "كاش عند الاستلام"
+      },
+      "summary": "ملخص الطلب",
+      "item": "{name} × {quantity, number}",
+      "weight": "{grams, number} جم",
+      "delivery": "رسوم التوصيل",
+      "total": "الإجمالي",
+      "price": "{price, number} ج.م",
+      "sampleData": "بيانات وأسعار تجريبية للعرض فقط"
     }
   },
   "Navbar": {
@@ -157,10 +220,44 @@
     "menu": "المنيو",
     "signIn": "تسجيل الدخول",
     "account": "حسابي",
-    "notifications": "الإشعارات",
     "cart": "السلة",
     "otherLanguage": "English",
     "openMenu": "افتح القايمة"
+  },
+  "Notifications": {
+    "title": "الإشعارات",
+    "new": "جديد",
+    "sampleData": "معاينة لإشعارات الطلب؛ كل البيانات تجريبية.",
+    "types": {
+      "NEW_ORDER": {
+        "title": "طلبك اتبعت",
+        "description": "هنبلغك أول ما المطعم يرد."
+      },
+      "ORDER_ACCEPTED": {
+        "title": "المطعم أكّد طلبك",
+        "description": "طلب <bdi>#B-{number}</bdi> دلوقتي بيتحضّر."
+      },
+      "ORDER_REJECTED": {
+        "title": "المطعم اعتذر عن طلبك",
+        "description": "طلب <bdi>#B-{number}</bdi> مش هيتحضّر."
+      },
+      "ORDER_CANCELLED": {
+        "title": "طلبك اتلغى",
+        "description": "طلب <bdi>#B-{number}</bdi> اتلغى."
+      },
+      "ORDER_OUT_FOR_DELIVERY": {
+        "title": "طلبك في الطريق",
+        "description": "المندوب استلم الطلب <bdi>#B-{number}</bdi>."
+      },
+      "ORDER_DELIVERED": {
+        "title": "طلبك وصل",
+        "description": "طلب <bdi>#B-{number}</bdi> اتسلّم. بالهنا والشفا."
+      },
+      "DELIVERY_FAILED": {
+        "title": "مقدرناش نوصّل طلبك",
+        "description": "المندوب ماقدرش يسلّم الطلب <bdi>#B-{number}</bdi>."
+      }
+    }
   },
   "Footer": {
     "label": "روابط أسفل الصفحة",

@@ -102,27 +102,24 @@
   },
   "AccountPage": {
     "metaTitle": "{page} | El Beida Abu Shahd",
-    "title": "My account",
-    "welcome": "Hello, {name}",
-    "name": "Name",
+    "title": "Personal details",
     "phone": "Mobile number",
-    "noPhone": "Not added yet",
     "email": "Email",
     "signOut": "Sign out",
     "signOutError": "We couldn't sign you out. Try again.",
     "nav": {
       "label": "Account pages",
-      "profile": "Profile",
-      "edit": "Personal details",
-      "password": "Change password"
+      "profile": "Personal details",
+      "password": "Change password",
+      "addresses": "Saved addresses",
+      "orders": "My orders"
     },
     "edit": {
-      "title": "Edit your details",
-      "link": "Edit your details",
       "contact": "Contact details",
       "name": "Full name",
       "emailHint": "You sign in with this email, so it can't be changed here.",
       "submit": "Save changes",
+      "success": "Your details were saved.",
       "error": "We couldn't save your changes. Try again."
     },
     "password": {
@@ -148,6 +145,72 @@
       "passwordTooLong": "The password can't be longer than 128 characters",
       "confirmPasswordRequired": "Type the password again",
       "passwordMismatch": "The passwords don't match"
+    },
+    "addresses": {
+      "title": "Saved addresses",
+      "add": "Add a new address",
+      "editTitle": "Edit address",
+      "edit": "Edit",
+      "editOf": "Edit {label}",
+      "emptyTitle": "No addresses yet",
+      "emptyDescription": "Add your address once, and it will be ready for every order.",
+      "buildingValue": "Building {value}",
+      "floorValue": "Floor {value}",
+      "apartmentValue": "Apartment {value}",
+      "label": "Address name",
+      "labelPlaceholder": "Home, Work…",
+      "useLocation": "Use my current location",
+      "locationHint": "Press it while you're at the place you want the order delivered to.",
+      "locationSet": "Location set",
+      "locationInaccurate": "Your browser only has a rough location, it can be off by up to {meters, number} meters. Open the site on your phone with GPS on, then press the button again.",
+      "locationBlocked": "Allow location in your browser settings, then try again.",
+      "locationError": "We couldn't get your location. Try again.",
+      "address": "Full address",
+      "addressPlaceholder": "El Hegaz St, Heliopolis, Cairo",
+      "streetNote": "This address was filled in automatically and may not be 100% accurate. Check it and edit it if needed.",
+      "streetError": "We couldn't find the address of your location. Please type it.",
+      "buildingNumber": "Building",
+      "floor": "Floor",
+      "apartment": "Apartment",
+      "landmark": "Landmark (optional)",
+      "landmarkPlaceholder": "Near El Hegaz Square",
+      "notes": "Notes for the driver (optional)",
+      "notesPlaceholder": "Call when you arrive",
+      "save": "Save address",
+      "saveError": "We couldn't save the address. Try again.",
+      "delete": "Delete",
+      "deleteOf": "Delete address {label}",
+      "deleteDescription": "The address will be removed from your account, and you can't get it back.",
+      "cancel": "Cancel",
+      "deleteError": "We couldn't delete the address. Try again.",
+      "validation": {
+        "labelRequired": "Enter a name for the address",
+        "locationRequired": "Set your location first",
+        "addressTooShort": "Enter the full address",
+        "tooLong": "This must be {max, number} characters or fewer"
+      }
+    },
+    "orders": {
+      "title": "My orders",
+      "detailsTitle": "Order details",
+      "number": "#B-{number}",
+      "orderNumber": "Order <bdi>#B-{number}</bdi>",
+      "details": "Details",
+      "detailsOf": "Details of order #B-{number}",
+      "orderAgain": "Order again",
+      "date": "Order date",
+      "address": "Address",
+      "payment": "Payment",
+      "paymentMethod": {
+        "CASH_ON_DELIVERY": "Cash on delivery"
+      },
+      "summary": "Order summary",
+      "item": "{name} × {quantity, number}",
+      "weight": "{grams, number} g",
+      "delivery": "Delivery fee",
+      "total": "Total",
+      "price": "EGP {price, number}",
+      "sampleData": "Sample data and prices, for preview only"
     }
   },
   "Navbar": {
@@ -157,10 +220,44 @@
     "menu": "Menu",
     "signIn": "Sign in",
     "account": "My account",
-    "notifications": "Notifications",
     "cart": "Cart",
     "otherLanguage": "العربية",
     "openMenu": "Open menu"
+  },
+  "Notifications": {
+    "title": "Notifications",
+    "new": "New",
+    "sampleData": "A preview of order notifications; all data is sample data.",
+    "types": {
+      "NEW_ORDER": {
+        "title": "Your order was sent",
+        "description": "We'll tell you as soon as the restaurant replies."
+      },
+      "ORDER_ACCEPTED": {
+        "title": "The restaurant confirmed your order",
+        "description": "Order <bdi>#B-{number}</bdi> is being prepared now."
+      },
+      "ORDER_REJECTED": {
+        "title": "The restaurant couldn't take your order",
+        "description": "Order <bdi>#B-{number}</bdi> won't be prepared."
+      },
+      "ORDER_CANCELLED": {
+        "title": "Your order was cancelled",
+        "description": "Order <bdi>#B-{number}</bdi> was cancelled."
+      },
+      "ORDER_OUT_FOR_DELIVERY": {
+        "title": "Your order is on the way",
+        "description": "The driver picked up order <bdi>#B-{number}</bdi>."
+      },
+      "ORDER_DELIVERED": {
+        "title": "Your order arrived",
+        "description": "Order <bdi>#B-{number}</bdi> was delivered. Enjoy your meal."
+      },
+      "DELIVERY_FAILED": {
+        "title": "We couldn't deliver your order",
+        "description": "The driver couldn't hand over order <bdi>#B-{number}</bdi>."
+      }
+    }
   },
   "Footer": {
     "label": "Footer navigation",

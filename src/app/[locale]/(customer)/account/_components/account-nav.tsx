@@ -17,14 +17,19 @@ import { ErrorBox } from "@/shared/components/error-box";
 
 const links = [
   { href: "/account", label: "profile" },
-  { href: "/account/edit", label: "edit" },
   { href: "/account/password", label: "password" },
+  { href: "/account/addresses", label: "addresses" },
+  { href: "/account/orders", label: "orders" },
 ] as const;
 
 export function AccountNav() {
   const t = useTranslations("AccountPage");
   const pathname = usePathname();
   const router = useRouter();
+
+  // The order details page keeps "orders" selected
+  const isCurrent = (href: string) =>
+    href === "/account" ? pathname === href : pathname.startsWith(href);
 
   const { mutate: signOut, isPending, error } = useMutation({
     mutationFn: async () => {
@@ -49,11 +54,11 @@ export function AccountNav() {
             {links.map(({ href, label }) => (
               <SidebarMenuItem key={href}>
                 <SidebarMenuButton
-                  isActive={pathname === href}
+                  isActive={isCurrent(href)}
                   render={
                     <Link
                       href={href}
-                      aria-current={pathname === href ? "page" : undefined}
+                      aria-current={isCurrent(href) ? "page" : undefined}
                     />
                   }
                 >

@@ -8,8 +8,14 @@ import { AccountNav } from "./account-nav";
 export function AccountShell({ title, children }: AccountShellProps) {
   return (
     // The sidebar comes first for phones, row-reverse puts it at the far side
-    <SidebarProvider className="min-h-0 flex-col md:flex-row-reverse">
-      <AccountNav />
+    // flex-1 makes it reach the footer
+    <SidebarProvider className="min-h-0 flex-1 flex-col md:flex-row-reverse">
+      {/* It reads the URL, which isn't known at build time on the order details page */}
+      <Suspense
+        fallback={<Skeleton className="h-71.5 w-full shrink-0 rounded-none md:h-auto md:w-64 lg:w-79" />}
+      >
+        <AccountNav />
+      </Suspense>
 
       {/* Same side spaces as the home page */}
       <div className="min-w-0 flex-1 px-4 py-6 md:px-7 md:py-10 xl:px-14">
