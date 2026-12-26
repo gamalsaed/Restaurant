@@ -12,6 +12,13 @@ export const auth = betterAuth({
 
     baseURL: process.env.BETTER_AUTH_URL,
 
+    // Columns we added to the User table ourselves
+    user: {
+        additionalFields: {
+            phoneNumber: { type: "string", required: false },
+        },
+    },
+
     emailAndPassword: {
         enabled: true,
 

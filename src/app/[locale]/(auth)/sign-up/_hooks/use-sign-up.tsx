@@ -11,8 +11,8 @@ export function useSignUp() {
     const t = useTranslations("Auth.signUp");
     // Mutation
     const { isPending, isError, mutate, error } = useMutation({
-        mutationFn: async ({ email, password, name }: RegisterSchemaType) => {
-            const { error } = await authClient.signUp.email({ email, password, name });
+        mutationFn: async ({ email, password, name, phone }: RegisterSchemaType) => {
+            const { error } = await authClient.signUp.email({ email, password, name, phoneNumber: phone });
             if (error) throw new Error(error.message?.trim() || t("serverError"));
         },
         // Success Case

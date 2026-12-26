@@ -10,7 +10,8 @@ export default function CustomerLayout({
     // flex-1 pushes the footer to the bottom on short pages
     <div className="flex min-h-dvh flex-col">
       <Navbar />
-      <main className="flex-1">{children}</main>
+      {/* A page with a sidebar fills the height, so the sidebar reaches the footer */}
+      <main className="flex-1 has-data-[slot=sidebar-wrapper]:flex">{children}</main>
       <Footer />
     </div>
   );

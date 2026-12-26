@@ -100,6 +100,56 @@
     "close": "Close",
     "viewCart": "View full cart"
   },
+  "AccountPage": {
+    "metaTitle": "{page} | El Beida Abu Shahd",
+    "title": "My account",
+    "welcome": "Hello, {name}",
+    "name": "Name",
+    "phone": "Mobile number",
+    "noPhone": "Not added yet",
+    "email": "Email",
+    "signOut": "Sign out",
+    "signOutError": "We couldn't sign you out. Try again.",
+    "nav": {
+      "label": "Account pages",
+      "profile": "Profile",
+      "edit": "Personal details",
+      "password": "Change password"
+    },
+    "edit": {
+      "title": "Edit your details",
+      "link": "Edit your details",
+      "contact": "Contact details",
+      "name": "Full name",
+      "emailHint": "You sign in with this email, so it can't be changed here.",
+      "submit": "Save changes",
+      "error": "We couldn't save your changes. Try again."
+    },
+    "password": {
+      "title": "Change your password",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm new password",
+      "placeholders": {
+        "currentPassword": "••••••••",
+        "newPassword": "At least 8 characters",
+        "confirmPassword": "Type the password again"
+      },
+      "submit": "Save password",
+      "success": "Your password was changed, and other devices were signed out.",
+      "wrongPassword": "The current password is wrong.",
+      "error": "We couldn't change your password. Try again."
+    },
+    "validation": {
+      "nameTooShort": "The name must be at least 3 characters",
+      "phoneInvalid": "Enter a valid Egyptian mobile number",
+      "currentPasswordRequired": "Enter your current password",
+      "passwordTooShort": "The password must be at least 8 characters",
+      "passwordTooLong": "The password can't be longer than 128 characters",
+      "confirmPasswordRequired": "Type the password again",
+      "passwordMismatch": "The passwords don't match"
+    }
+  },
   "Navbar": {
     "label": "Main navigation",
     "brand": "El Beida Abu Shahd",
