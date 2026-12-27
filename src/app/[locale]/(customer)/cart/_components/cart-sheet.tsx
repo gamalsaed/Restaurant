@@ -54,7 +54,7 @@ export function CartSheet({ products, open, onOpenChange }: CartSheetProps) {
           )}
 
           <Link
-            href="/#menu"
+            href="/menu"
             className={buttonVariants({ variant: "link", className: "self-center" })}
           >
             {t("continueShopping")}

@@ -35,7 +35,7 @@ export function CheckoutContent({ products, userId }: CheckoutContentProps) {
           <EmptyDescription>{tEmpty("description")}</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Link href="/#menu" className={buttonVariants()}>
+          <Link href="/menu" className={buttonVariants()}>
             {tEmpty("goToMenu")}
           </Link>
         </EmptyContent>

@@ -1,4 +1,5 @@
 import type { Product } from "@/app/[locale]/(customer)/products/_types/product.types";
+import { applyDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import type { CartItem, CartLine, NewCartItem } from "../_types/cart.types";
 
 // Same formula as lineTotal in the OrderItem table, for one piece.
@@ -19,12 +20,13 @@ export function getUnitPrice(
       : { price: product.basePrice, priceVerified: product.priceVerified };
   if (!priceVerified || price === null) return null;
 
+  const finalPrice = applyDiscount(price, product.discountPercent);
   const extrasPrice = product.extras
     .filter((extra) => extraSlugs.includes(extra.slug))
     .reduce((sum, extra) => sum + extra.price, 0);
 
   return (
-    (weightGrams === null ? price : (price * weightGrams) / 1000) + extrasPrice
+    (weightGrams === null ? finalPrice : (finalPrice * weightGrams) / 1000) + extrasPrice
   );
 }
 

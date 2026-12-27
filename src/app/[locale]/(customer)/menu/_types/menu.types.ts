@@ -1,0 +1,18 @@
+import type { Category, Product } from "@/app/[locale]/(customer)/products/_types/product.types";
+
+export type MenuSectionProps = {
+    products: Product[];
+    categories: Category[];
+};
+
+export type MenuProps = MenuSectionProps & {
+    category: string | null;
+};
+
+export type ProductFiltersProps = {
+    categories: Category[];
+    category: string | null;
+    onCategoryChange: (slug: string | null) => void;
+    search: string;
+    onSearchChange: (search: string) => void;
+};
