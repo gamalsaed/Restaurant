@@ -390,11 +390,30 @@
       }
     }
   },
+  "ContactPage": {
+    "metaTitle": "Contact | El Beida Abu Shahd",
+    "metaDescription": "Phone number, address and opening hours of El Beida Abu Shahd.",
+    "title": "Contact us",
+    "description": "Call us or send a WhatsApp message, and we'll reply during opening hours.",
+    "phone": "Phone and WhatsApp",
+    "call": "Call us",
+    "whatsapp": "WhatsApp",
+    "address": "Address",
+    "openMap": "Open map",
+    "hours": "Opening hours",
+    "orderHelp": "Problem with an order?",
+    "orderHelpText": "Have your order number ready before you call. You'll find it in My orders.",
+    "myOrders": "My orders"
+  },
   "Footer": {
     "label": "Footer navigation",
     "tagline": "Egyptian street food • Online ordering",
-    "pendingInfo": "Contact details, opening hours and social links pending confirmation.",
-    "contact": "Contact"
+    "hours": "Every day, 12 PM to 2 AM",
+    "call": "Call us",
+    "whatsapp": "Message us on WhatsApp",
+    "openMap": "Open our location on the map",
+    "contact": "Contact",
+    "sampleData": "Sample contact details and hours, for preview only"
   },
   "NotFound": {
     "title": "Page not found",
