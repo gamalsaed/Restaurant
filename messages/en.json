@@ -423,6 +423,11 @@
     "description": "The link may be wrong, or the page was removed.",
     "backHome": "Back to home"
   },
+  "OfflinePage": {
+    "title": "Connection problem",
+    "description": "Check your internet connection and try again.",
+    "retry": "Try again"
+  },
   "ErrorPage": {
     "title": "Something went wrong",
     "description": "We couldn’t open this page. Try again, or come back in a little while.",
