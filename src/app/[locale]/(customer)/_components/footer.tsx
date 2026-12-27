@@ -24,16 +24,16 @@ export function Footer() {
             <nav aria-label={t("label")} className="flex flex-wrap gap-2 py-1">
                 {/* On phones the icons get their own row, so the links stay together */}
                 <div className="flex w-full gap-2 sm:w-auto">
-                    <a
+                    <Link
                         href={`tel:${contact.phoneNumber}`}
                         aria-label={t("call")}
                         title={t("call")}
                         className={iconClass}
                     >
                         <Phone aria-hidden="true" className="size-5" />
-                    </a>
+                    </Link>
                     {/* WhatsApp needs the country code, and 2 + 010... makes 2010... */}
-                    <a
+                    <Link
                         href={`https://wa.me/2${contact.phoneNumber}`}
                         target="_blank"
                         rel="noreferrer"
@@ -42,8 +42,8 @@ export function Footer() {
                         className={iconClass}
                     >
                         <WhatsAppIcon />
-                    </a>
-                    <a
+                    </Link>
+                    <Link
                         href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
                         target="_blank"
                         rel="noreferrer"
@@ -52,7 +52,7 @@ export function Footer() {
                         className={iconClass}
                     >
                         <MapPin aria-hidden="true" className="size-5" />
-                    </a>
+                    </Link>
                 </div>
                 <Link href="/contact" className={linkClass}>
                     {t("contact")}
