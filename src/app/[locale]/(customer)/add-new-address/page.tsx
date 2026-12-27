@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import { getLocale, getTranslations } from "next-intl/server";
-import { headers } from "next/headers";
+import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
-import { redirect } from "@/i18n/navigation";
-import { auth } from "@/lib/auth";
+import { getUser } from "@/app/[locale]/(customer)/account/_services/account.service";
 import { AddAddress } from "./_components/add-address";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,8 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // An address belongs to an account, so guests sign in first
 async function SignedInAddAddress() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect({ href: "/sign-in", locale: await getLocale() });
+  await getUser();
 
   return <AddAddress />;
 }

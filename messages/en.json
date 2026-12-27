@@ -407,6 +407,19 @@
     "retry": "Try again",
     "backHome": "Back to home"
   },
+  "SessionExpired": {
+    "metaTitle": "Session ended | El Beida Abu Shahd",
+    "title": "Your session has ended",
+    "description": "Sign in again to continue. Your cart is still saved.",
+    "signIn": "Sign in"
+  },
+  "NotAllowed": {
+    "metaTitle": "Page not available | El Beida Abu Shahd",
+    "title": "This page isn't available for this account",
+    "description": "You can find your orders and addresses in your own account.",
+    "switchAccount": "Sign in again",
+    "error": "We couldn't sign you out. Try again."
+  },
   "Auth": {
     "customerAccount": "Customer account",
     "phone": "Mobile number",
