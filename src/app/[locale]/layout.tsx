@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Cairo, Geist_Mono, Inter } from "next/font/google";
 import { locale } from "next/root-params";
 import { routing } from "@/i18n/routing";
+import { ServiceWorker } from "@/shared/components/service-worker";
 import { Providers } from "@/shared/providers/providers";
 import "../globals.css";
 
@@ -47,6 +48,7 @@ export default async function RootLayout({
     >
       <body>
         <Providers dir={dir}>{children}</Providers>
+        <ServiceWorker />
       </body>
     </html>
   );

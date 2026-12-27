@@ -12,6 +12,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { DiscountContext } from "@/app/[locale]/(customer)/_components/discount-provider";
+import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import { Link } from "@/i18n/navigation";
 import { CartContext } from "@/shared/providers/cart-provider";
 import type { CartContentProps } from "../_types/cart.types";
@@ -23,7 +25,8 @@ export function CartContent({ products }: CartContentProps) {
   const t = useTranslations("CartPage");
   const { items, isLoaded } = useContext(CartContext);
 
-  const lines = getCartLines(items, products);
+  const now = useContext(DiscountContext);
+  const lines = getCartLines(items, products.map((product) => checkDiscount(product, now)));
 
   // Keeps the footer from jumping while the saved cart is read
   if (!isLoaded) return <div className="min-h-dvh" />;

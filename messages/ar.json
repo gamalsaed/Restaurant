@@ -14,6 +14,7 @@
     "combos": {
       "title": "وجبات كومبو",
       "saving": "وفّر {percent, number}%",
+      "upcoming": "قريبًا خصم {percent, number}%",
       "order": "اطلب الكومبو"
     },
     "discounts": "خصومات",
@@ -50,6 +51,8 @@
     "customizeShort": "خصّص",
     "customizeProduct": "اختار وخصّص {name}",
     "discount": "خصم {percent, number}%",
+    "upcoming": "قريبًا خصم {percent, number}%",
+    "afterDiscount": "بعد الخصم: {price}",
     "oldPrice": "السعر قبل الخصم"
   },
   "ProductPage": {
@@ -419,6 +422,11 @@
     "title": "الصفحة مش موجودة",
     "description": "ممكن يكون اللينك غلط، أو الصفحة اتشالت.",
     "backHome": "ارجع للرئيسية"
+  },
+  "OfflinePage": {
+    "title": "مشكلة في الاتصال",
+    "description": "اتأكد من اتصال الإنترنت وحاول تاني.",
+    "retry": "حاول تاني"
   },
   "ErrorPage": {
     "title": "حصلت مشكلة",

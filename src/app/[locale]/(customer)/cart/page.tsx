@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { products } from "../products/_services/product.service";
+import { getProducts } from "../products/_services/product.service";
 import { CartContent } from "./_components/cart-content";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -8,6 +8,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("metaTitle") };
 }
 
-export default function CartPage() {
-  return <CartContent products={products} />;
+export default async function CartPage() {
+  return <CartContent products={await getProducts()} />;
 }

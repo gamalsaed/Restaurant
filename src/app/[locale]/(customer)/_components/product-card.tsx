@@ -1,15 +1,21 @@
-import { Plus, UtensilsCrossed } from "lucide-react";
+"use client";
+
+import { Clock, Plus, UtensilsCrossed } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
+import { useContext } from "react";
 import type { ProductCardProps } from "@/app/[locale]/(customer)/products/_types/product.types";
+import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 import { cn } from "cn";
+import { DiscountContext } from "./discount-provider";
 import { ProductPrice } from "./product-price";
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard(props: ProductCardProps) {
+    const product = checkDiscount(props.product, useContext(DiscountContext));
     const t = useTranslations("ProductCard");
     const isEnglish = useLocale() === "en";
 
@@ -36,6 +42,12 @@ export function ProductCard({ product }: ProductCardProps) {
                 {product.discountPercent !== null && (
                     <Badge className="absolute start-2.5 top-2.5">
                         {t("discount", { percent: product.discountPercent })}
+                    </Badge>
+                )}
+                {product.upcomingDiscountPercent !== null && (
+                    <Badge className="absolute start-2.5 top-2.5 bg-warning">
+                        <Clock aria-hidden="true" />
+                        {t("upcoming", { percent: product.upcomingDiscountPercent })}
                     </Badge>
                 )}
             </div>

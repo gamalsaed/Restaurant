@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
 import { Suspense } from "react";
-import { products } from "@/app/[locale]/(customer)/products/_services/product.service";
+import { getProducts } from "@/app/[locale]/(customer)/products/_services/product.service";
 import { auth } from "@/lib/auth";
 import { CheckoutContent } from "./_components/checkout-content";
 
@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 async function CheckoutSession() {
     const session = await auth.api.getSession({ headers: await headers() });
 
-    return <CheckoutContent products={products} userId={session?.user.id} />;
+    return <CheckoutContent products={await getProducts()} userId={session?.user.id} />;
 }
 
 export default async function CheckoutPage() {

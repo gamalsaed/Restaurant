@@ -9,6 +9,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DiscountContext } from "@/app/[locale]/(customer)/_components/discount-provider";
+import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import { Link } from "@/i18n/navigation";
 import { CartContext } from "@/shared/providers/cart-provider";
 import type { CartSheetProps } from "../_types/cart.types";
@@ -21,7 +23,8 @@ export function CartSheet({ products, open, onOpenChange }: CartSheetProps) {
   const t = useTranslations("CartPage");
   const isEnglish = useLocale() === "en";
   const { items } = useContext(CartContext);
-  const lines = getCartLines(items, products);
+  const now = useContext(DiscountContext);
+  const lines = getCartLines(items, products.map((product) => checkDiscount(product, now)));
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
