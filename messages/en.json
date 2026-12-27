@@ -404,7 +404,7 @@
     "metaTitle": "Page not available | El Beida Abu Shahd",
     "title": "This page isn't available for this account",
     "description": "You can find your orders and addresses in your own account.",
-    "switchAccount": "Sign in with another account",
+    "switchAccount": "Sign in again",
     "error": "We couldn't sign you out. Try again."
   },
   "Auth": {
