@@ -1,7 +1,8 @@
 import { cacheLife } from "next/cache";
 import prisma from "@/lib/prisma";
 import { getUser } from "@/app/[locale]/(customer)/account/_services/account.service";
-import type { Address, StreetResponse } from "../_types/address.types";
+import { formatStreet } from "@/app/[locale]/(customer)/account/_utils/address.utils";
+import type { Address } from "../_types/address.types";
 
 export async function getAddresses(): Promise<Address[]> {
   const { id: customerId } = await getUser();
@@ -50,12 +51,8 @@ export async function getStreet(latitude: string, longitude: string, locale: str
   });
   if (!response.ok) throw new Error(`Address lookup failed: ${response.status}`);
 
-  const { address = {} }: StreetResponse = await response.json();
-  const city = address.city ?? address.town ?? address.village ?? address.state;
-  // In Alexandria the district comes as "hamlet"
-  const district = address.suburb ?? address.hamlet;
-  const parts = [address.road, address.neighbourhood, district, city].filter(Boolean);
-  if (parts.length === 0) throw new Error("No address at this location");
+  const street = formatStreet(await response.json(), locale);
+  if (!street) throw new Error("No address at this location");
 
-  return parts.join(locale === "ar" ? "، " : ", ");
+  return street;
 }

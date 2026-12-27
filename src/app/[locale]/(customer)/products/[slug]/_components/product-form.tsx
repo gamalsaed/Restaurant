@@ -15,7 +15,7 @@ import { CartContext } from "@/shared/providers/cart-provider";
 import { cn } from "cn";
 import { QuantityInput } from "@/app/[locale]/(customer)/_components/quantity-input";
 import { CartSheet } from "@/app/[locale]/(customer)/cart/_components/cart-sheet";
-import { getUnitPrice } from "@/app/[locale]/(customer)/cart/_components/cart-summary";
+import { getUnitPrice } from "@/app/[locale]/(customer)/cart/_utils/cart.utils";
 import type { ProductFormProps } from "@/app/[locale]/(customer)/products/_types/product.types";
 
 const pillClass =

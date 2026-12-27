@@ -1,0 +1,81 @@
+import type { Product } from "@/app/[locale]/(customer)/products/_types/product.types";
+import type { CartItem, CartLine, NewCartItem } from "../_types/cart.types";
+
+// Same formula as lineTotal in the OrderItem table, for one piece.
+// The product page uses it too, so both always show the same price
+export function getUnitPrice(
+  product: Product,
+  variantId: string | null,
+  weightGrams: number | null,
+  extraSlugs: string[],
+) {
+  // A bread or size has its own price, everything else uses the product price
+  const { price, priceVerified } =
+    product.pricingType === "VARIANT"
+      ? (product.variants.find((variant) => variant.id === variantId) ?? {
+          price: null,
+          priceVerified: false,
+        })
+      : { price: product.basePrice, priceVerified: product.priceVerified };
+  if (!priceVerified || price === null) return null;
+
+  const extrasPrice = product.extras
+    .filter((extra) => extraSlugs.includes(extra.slug))
+    .reduce((sum, extra) => sum + extra.price, 0);
+
+  return (
+    (weightGrams === null ? price : (price * weightGrams) / 1000) + extrasPrice
+  );
+}
+
+// The cart only saves the choices, so get the name and price from the menu
+export function getCartLines(items: CartItem[], products: Product[]): CartLine[] {
+  return items.flatMap((item) => {
+    const product = products.find(({ slug }) => slug === item.productSlug);
+    if (!product) return [];
+
+    const { variantId, weightGrams, extraSlugs } = item;
+    const unitPrice = getUnitPrice(product, variantId, weightGrams, extraSlugs);
+    return unitPrice === null ? [] : [{ item, product, unitPrice }];
+  });
+}
+
+export function getCartTotal(lines: CartLine[]) {
+  return lines.reduce((sum, { item, unitPrice }) => sum + unitPrice * item.quantity, 0);
+}
+
+export function getCartCount(items: CartItem[]) {
+  return items.reduce((sum, item) => sum + item.quantity, 0);
+}
+
+export function changeQuantity(items: CartItem[], id: string, quantity: number) {
+  return items.map((item) => (item.id === id ? { ...item, quantity } : item));
+}
+
+export function removeFromCart(items: CartItem[], id: string) {
+  return items.filter((item) => item.id !== id);
+}
+
+// Pass editedId to replace that item instead of adding a new one
+export function addToCart(items: CartItem[], newItem: NewCartItem, editedId?: string): CartItem[] {
+  const extraSlugs = [...newItem.extraSlugs].sort();
+  const customerNotes = newItem.customerNotes?.trim() || null;
+  const id = JSON.stringify([
+    newItem.productSlug,
+    newItem.variantId,
+    newItem.weightGrams,
+    extraSlugs,
+    customerNotes,
+  ]);
+
+  const existing = items.find((item) => item.id === id && id !== editedId);
+  if (existing) {
+    // Same choices are already in the cart, so only the quantity grows
+    const quantity = existing.quantity + newItem.quantity;
+    return changeQuantity(items.filter((item) => item.id !== editedId), id, quantity);
+  }
+
+  const cartItem = { ...newItem, id, extraSlugs, customerNotes };
+  if (editedId) return items.map((item) => (item.id === editedId ? cartItem : item));
+  return [...items, cartItem];
+}

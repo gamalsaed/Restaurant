@@ -12,8 +12,9 @@ import {
 import { Link } from "@/i18n/navigation";
 import { CartContext } from "@/shared/providers/cart-provider";
 import type { CartSheetProps } from "../_types/cart.types";
+import { getCartLines } from "../_utils/cart.utils";
 import { CartItemCard } from "./cart-item-card";
-import { CartSummary, getCartLines } from "./cart-summary";
+import { CartSummary } from "./cart-summary";
 
 // Opens after adding a product, so the customer sees it went in
 export function CartSheet({ products, open, onOpenChange }: CartSheetProps) {

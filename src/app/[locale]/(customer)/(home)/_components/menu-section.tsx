@@ -12,29 +12,10 @@ import {
     EmptyMedia,
     EmptyTitle,
 } from "@/components/ui/empty";
-import type { Product } from "@/app/[locale]/(customer)/products/_types/product.types";
 import type { MenuSectionProps } from "../_types/home.types";
+import { filterProducts } from "../_utils/menu.utils";
 import { ProductCard } from "./product-card";
 import { ProductFilters } from "./product-filters";
-
-// People type "كبده" for "كبدة" and "الحواوشى" for "حواوشي", so treat them as the same
-function normalize(text: string) {
-    return text
-        .toLowerCase()
-        .replace(/[\u064B-\u0652\u0640]/g, "") // tashkeel and tatweel
-        .replace(/[أإآ]/g, "ا")
-        .replace(/ة/g, "ه")
-        .replace(/ى/g, "ي");
-}
-
-function matchesSearch(product: Product, search: string) {
-    const text = normalize(
-        [product.nameAr, product.nameEn, product.descriptionAr, product.descriptionEn].join(" "),
-    );
-    const words = normalize(search).split(/\s+/).filter(Boolean);
-
-    return words.every((word) => text.includes(word.replace(/^ال(?=..)/, "")));
-}
 
 export function MenuSection({ products, categories }: MenuSectionProps) {
     const t = useTranslations("HomePage.menu");
@@ -43,11 +24,7 @@ export function MenuSection({ products, categories }: MenuSectionProps) {
     const [search, setSearch] = useState("");
 
     const isFiltering = category !== null || search.trim() !== "";
-    const results = products.filter(
-        (product) =>
-            (category === null || product.category.slug === category) &&
-            matchesSearch(product, search),
-    );
+    const results = filterProducts(products, category, search);
 
     const activeCategory = categories.find(({ slug }) => slug === category);
     const groups = isFiltering

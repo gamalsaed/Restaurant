@@ -7,6 +7,12 @@ import type {
   CartProviderProps,
   NewCartItem,
 } from "@/app/[locale]/(customer)/cart/_types/cart.types";
+import {
+  addToCart,
+  changeQuantity,
+  getCartCount,
+  removeFromCart,
+} from "@/app/[locale]/(customer)/cart/_utils/cart.utils";
 
 export const CartContext = createContext({} as CartContextValue);
 
@@ -27,50 +33,21 @@ export function CartProvider({ children }: CartProviderProps) {
   }, [items, isLoaded]);
 
   function setQuantity(id: string, quantity: number) {
-    setItems((items) =>
-      items.map((item) => (item.id === id ? { ...item, quantity } : item)),
-    );
+    setItems((items) => changeQuantity(items, id, quantity));
   }
 
   function removeItem(id: string) {
-    setItems((items) => items.filter((item) => item.id !== id));
+    setItems((items) => removeFromCart(items, id));
   }
 
+  // Starts from the latest items, so "order again" can add many in a row
   function addItem(newItem: NewCartItem, editedId?: string) {
-    const extraSlugs = [...newItem.extraSlugs].sort();
-    const customerNotes = newItem.customerNotes?.trim() || null;
-    const id = JSON.stringify([
-      newItem.productSlug,
-      newItem.variantId,
-      newItem.weightGrams,
-      extraSlugs,
-      customerNotes,
-    ]);
-
-    const cartItem = { ...newItem, id, extraSlugs, customerNotes };
-
-    // Starts from the latest items, so "order again" can add many in a row
-    setItems((items) => {
-      const existing = items.find((item) => item.id === id && id !== editedId);
-      if (existing) {
-        // Same choices are already in the cart, so only the quantity grows
-        const quantity = existing.quantity + newItem.quantity;
-        return items
-          .filter((item) => item.id !== editedId)
-          .map((item) => (item.id === id ? { ...item, quantity } : item));
-      }
-      if (editedId) {
-        return items.map((item) => (item.id === editedId ? cartItem : item));
-      }
-      return [...items, cartItem];
-    });
+    setItems((items) => addToCart(items, newItem, editedId));
   }
-
-  const count = items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
     <CartContext
-      value={{ items, count, isLoaded, addItem, setQuantity, removeItem }}
+      value={{ items, count: getCartCount(items), isLoaded, addItem, setQuantity, removeItem }}
     >
       {children}
     </CartContext>
