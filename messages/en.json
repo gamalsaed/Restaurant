@@ -211,6 +211,8 @@
       "total": "Total",
       "price": "EGP {price, number}",
       "sampleData": "Sample data and prices, for preview only"
+    }
+  },
   "CheckoutPage": {
     "metaTitle": "Checkout | El Beida Abu Shahd",
     "title": "Checkout",

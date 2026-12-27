@@ -15,8 +15,9 @@ import {
 import { Link } from "@/i18n/navigation";
 import { CartContext } from "@/shared/providers/cart-provider";
 import type { CartContentProps } from "../_types/cart.types";
+import { getCartLines } from "../_utils/cart.utils";
 import { CartItemCard } from "./cart-item-card";
-import { CartSummary, getCartLines } from "./cart-summary";
+import { CartSummary } from "./cart-summary";
 
 export function CartContent({ products }: CartContentProps) {
   const t = useTranslations("CartPage");

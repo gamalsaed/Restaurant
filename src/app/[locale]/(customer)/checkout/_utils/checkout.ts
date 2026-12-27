@@ -1,4 +1,4 @@
-import { getCartLines } from "@/app/[locale]/(customer)/cart/_components/cart-summary";
+import { getCartLines } from "@/app/[locale]/(customer)/cart/_utils/cart.utils";
 import type { CartItem } from "@/app/[locale]/(customer)/cart/_types/cart.types";
 import type { Product } from "@/app/[locale]/(customer)/products/_types/product.types";
 import type { CheckoutSchemaType } from "../_schema/checkout.schema";

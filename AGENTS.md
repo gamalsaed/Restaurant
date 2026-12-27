@@ -80,12 +80,16 @@ products/
 ├── _actions/
 │   └── product.actions.ts
 │
-└── _services/
-    └── product.service.ts
+├── _services/
+│   └── product.service.ts
+│
+└── _utils/
+    └── product.utils.ts
 ```
  
-- Don't add new folder types (`_utils`, `_helpers`, `_lib`, ...) or move files elsewhere. If something doesn't fit, ask first.
-- Use the same naming: kebab-case files, with `.types.ts`, `.schema.ts`, `.actions.ts` and `.service.ts` endings.
+- Don't add new folder types (`_helpers`, `_lib`, ...) or move files elsewhere. If something doesn't fit, ask first.
+- Use the same naming: kebab-case files, with `.types.ts`, `.schema.ts`, `.actions.ts`, `.service.ts` and `.utils.ts` endings.
+- `_utils` is for plain functions like prices, search and formatting. No React, Next.js or translations in them, so they work in any framework.
 - Only create the files the feature needs. No empty files just to complete the structure.
  
 ## 3. Comments

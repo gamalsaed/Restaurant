@@ -211,6 +211,8 @@
       "total": "الإجمالي",
       "price": "{price, number} ج.م",
       "sampleData": "بيانات وأسعار تجريبية للعرض فقط"
+    }
+  },
   "CheckoutPage": {
     "metaTitle": "إتمام الطلب | البيضا أبو شهد",
     "title": "إتمام الطلب",

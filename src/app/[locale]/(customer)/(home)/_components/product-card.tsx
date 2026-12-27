@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 import { cn } from "cn";
 import type { ProductCardProps } from "../_types/home.types";
+import { getCardPrice } from "../_utils/menu.utils";
 
 export function ProductCard({ product }: ProductCardProps) {
     const t = useTranslations("HomePage.productCard");
@@ -16,18 +17,7 @@ export function ProductCard({ product }: ProductCardProps) {
     const name = (isEnglish && product.nameEn) || product.nameAr;
     const description = (isEnglish && product.descriptionEn) || product.descriptionAr;
 
-    let price = product.priceVerified ? product.basePrice : null;
-    let priceLabel: "price" | "pricePerKilo" | "priceFrom" =
-        product.pricingType === "WEIGHT" ? "pricePerKilo" : "price";
-
-    // These products have no price of their own, so show the cheapest choice
-    if (product.pricingType === "VARIANT") {
-        const prices = product.variants.flatMap((variant) =>
-            variant.isAvailable && variant.priceVerified && variant.price !== null ? [variant.price] : [],
-        );
-        price = prices.length > 0 ? Math.min(...prices) : null;
-        if (new Set(prices).size > 1) priceLabel = "priceFrom";
-    }
+    const { price, label } = getCardPrice(product);
 
     return (
         <Card className="h-full gap-0 py-0">
@@ -56,7 +46,7 @@ export function ProductCard({ product }: ProductCardProps) {
                 {/* mt-auto lines the buttons up when descriptions differ in length */}
                 <div className="mt-auto flex flex-wrap items-center gap-1.5 text-xs leading-4 font-bold text-secondary-foreground md:min-h-6.25 md:text-[13px]">
                     {price !== null ? (
-                        t(priceLabel, { price })
+                        t(label, { price })
                     ) : (
                         <>
                             <Badge variant="neutral" className="hidden h-6.25 rounded-md px-2.5 md:inline-flex">

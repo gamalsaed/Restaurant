@@ -14,39 +14,14 @@ import { useRouter } from "@/i18n/navigation";
 import { ErrorBox } from "@/shared/components/error-box";
 import { ErrorField } from "@/shared/components/error-field";
 import { findStreet, saveAddress } from "../_actions/address.actions";
+import {
+  getBestPosition,
+  maxAccuracyMeters,
+} from "@/app/[locale]/(customer)/account/_utils/address.utils";
 import { createAddressSchema, type AddressSchemaType } from "../_schemas/address.schema";
 import type { AddressFormProps } from "../_types/address.types";
 
-// A computer without GPS can be wrong by kilometers
-const maxAccuracyMeters = 200;
-
 const buildingFields = ["buildingNumber", "floor", "apartment"] as const;
-
-// The first reading is often the worst, so wait 5 seconds after it for a better one
-function getBestPosition() {
-  return new Promise<GeolocationPosition>((resolve, reject) => {
-    let best: GeolocationPosition | undefined;
-
-    const watchId = navigator.geolocation.watchPosition(
-      (position) => {
-        if (!best) {
-          setTimeout(() => {
-            navigator.geolocation.clearWatch(watchId);
-            resolve(best ?? position);
-          }, 5_000);
-        }
-        if (!best || position.coords.accuracy < best.coords.accuracy) best = position;
-      },
-      (error) => {
-        // An error after a good reading doesn't matter
-        if (best) return;
-        navigator.geolocation.clearWatch(watchId);
-        reject(error);
-      },
-      { enableHighAccuracy: true, timeout: 15_000 },
-    );
-  });
-}
 
 export function AddressForm({ address }: AddressFormProps) {
   const t = useTranslations("AccountPage.addresses");
