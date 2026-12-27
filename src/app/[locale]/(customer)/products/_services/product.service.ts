@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import type { Category, Product, ProductExtra, ProductVariant, SampleProduct } from "../_types/product.types";
 
 // Sample data, replace it once the menu comes from the database
@@ -72,8 +73,10 @@ const sampleProducts: SampleProduct[] = [
         descriptionAr: "2 حواوشي عادي + بطاطس وسط",
         descriptionEn: "2 regular hawawshi + medium fries",
         imageUrl: "/images/products/hawawshi.jpg",
-        basePrice: 160,
+        basePrice: 200,
         discountPercent: 20,
+        // 3:08 pm Egypt time
+        discountStartsAt: new Date("2026-12-27T15:08:00+02:00"),
         extras: [extras.tahini, extras.pickles, extras.cheese],
     },
     {
@@ -449,13 +452,15 @@ const optionPhotos = [
     "burger-single",
 ];
 
-export const products: Product[] = sampleProducts.map((product) => ({
+const products: Product[] = sampleProducts.map((product) => ({
     imageUrl: `/images/products/${product.slug}.jpg`,
     pricingType: "FIXED",
     variantType: null,
     priceVerified: true,
     basePrice: null,
     discountPercent: null,
+    discountStartsAt: null,
+    discountEndsAt: null,
     extras: [],
     isFeatured: false,
     ...product,
@@ -464,3 +469,15 @@ export const products: Product[] = sampleProducts.map((product) => ({
         return optionPhotos.includes(photo) ? { ...variant, imageUrl: `/images/products/${photo}.jpg` } : variant;
     }),
 }));
+
+export async function getProducts(): Promise<Product[]> {
+    return products;
+}
+
+// Cached for about a minute, the browser moves it forward by itself
+export async function getServerTime() {
+    "use cache";
+    cacheLife("minutes");
+
+    return Date.now();
+}

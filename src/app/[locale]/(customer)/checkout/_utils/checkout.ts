@@ -1,6 +1,6 @@
 import { getCartLines } from "@/app/[locale]/(customer)/cart/_utils/cart.utils";
 import type { CartItem } from "@/app/[locale]/(customer)/cart/_types/cart.types";
-import type { Product } from "@/app/[locale]/(customer)/products/_types/product.types";
+import type { DiscountedProduct } from "@/app/[locale]/(customer)/products/_types/product.types";
 import type { CheckoutSchemaType } from "../_schema/checkout.schema";
 import type { CheckoutAddress, OrderSummaryLine } from "../_types/checkout.types";
 
@@ -17,7 +17,7 @@ export function getCheckoutItems(contextItems: CartItem[], serverItems: CartItem
 
 export function getSummaryLines(
   items: CartItem[],
-  products: Product[],
+  products: DiscountedProduct[],
   isEnglish: boolean,
 ): OrderSummaryLine[] {
   return getCartLines(items, products).map(({ item, product, unitPrice }) => ({

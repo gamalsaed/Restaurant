@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { categories, products } from "../products/_services/product.service";
+import { categories, getProducts } from "../products/_services/product.service";
 import { MenuSection } from "./_components/menu-section";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -8,6 +8,6 @@ export async function generateMetadata(): Promise<Metadata> {
     return { title: t("metaTitle"), description: t("description") };
 }
 
-export default function MenuPage() {
-    return <MenuSection products={products} categories={categories} />;
+export default async function MenuPage() {
+    return <MenuSection products={await getProducts()} categories={categories} />;
 }

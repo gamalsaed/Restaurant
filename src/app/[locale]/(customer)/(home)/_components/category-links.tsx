@@ -1,10 +1,11 @@
-import { useLocale } from "next-intl";
+import { getLocale } from "next-intl/server";
 import Image from "next/image";
-import { categories, products } from "@/app/[locale]/(customer)/products/_services/product.service";
+import { categories, getProducts } from "@/app/[locale]/(customer)/products/_services/product.service";
 import { Link } from "@/i18n/navigation";
 
-export function CategoryLinks() {
-    const isEnglish = useLocale() === "en";
+export async function CategoryLinks() {
+    const isEnglish = (await getLocale()) === "en";
+    const products = await getProducts();
 
     return (
         <ul className="grid grid-cols-4 gap-x-2.5 gap-y-4 lg:grid-cols-8 lg:gap-4">

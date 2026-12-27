@@ -1,11 +1,11 @@
-import type { Product } from "@/app/[locale]/(customer)/products/_types/product.types";
+import type { DiscountedProduct } from "@/app/[locale]/(customer)/products/_types/product.types";
 import { applyDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import type { CartItem, CartLine, NewCartItem } from "../_types/cart.types";
 
 // Same formula as lineTotal in the OrderItem table, for one piece.
 // The product page uses it too, so both always show the same price
 export function getUnitPrice(
-  product: Product,
+  product: DiscountedProduct,
   variantId: string | null,
   weightGrams: number | null,
   extraSlugs: string[],
@@ -31,7 +31,7 @@ export function getUnitPrice(
 }
 
 // The cart only saves the choices, so get the name and price from the menu
-export function getCartLines(items: CartItem[], products: Product[]): CartLine[] {
+export function getCartLines(items: CartItem[], products: DiscountedProduct[]): CartLine[] {
   return items.flatMap((item) => {
     const product = products.find(({ slug }) => slug === item.productSlug);
     if (!product) return [];
