@@ -11,33 +11,46 @@
       "orderNow": "اطلب الآن",
       "imageAlt": "سندوتشات كبدة وحواوشي وطبق مخلل"
     },
-    "menu": {
-      "eyebrow": "المنيو",
-      "title": "هتاكل إيه النهاردة؟",
-      "description": "اختار القسم أو دوّر على الأكلة اللي بتحبها.",
-      "searchPlaceholder": "دوّر في المنيو…",
-      "searchLabel": "دوّر في المنيو",
-      "clearSearch": "امسح البحث",
-      "categories": "أقسام المنيو",
-      "all": "الكل",
-      "featured": "اختيارات البيضا",
-      "rest": "باقي المنيو",
-      "results": "نتايج البحث",
-      "count": "{count, plural, zero {مفيش أصناف} one {صنف واحد} two {صنفين} few {# أصناف} other {# صنف}}",
-      "emptyTitle": "ملقيناش الأكلة دي",
-      "emptyDescription": "جرّب اسم تاني أو اختار قسم مختلف.",
-      "showAll": "اعرض المنيو كله"
+    "combos": {
+      "title": "وجبات كومبو",
+      "saving": "وفّر {percent, number}%",
+      "order": "اطلب الكومبو"
     },
-    "productCard": {
-      "menuPreview": "عرض المنيو",
-      "pricePending": "السعر قيد التحقق",
-      "price": "{price, number} ج.م",
-      "pricePerKilo": "{price, number} ج.م / كيلو",
-      "priceFrom": "يبدأ من {price, number} ج.م",
-      "customize": "اختار وخصّص",
-      "customizeShort": "خصّص",
-      "customizeProduct": "اختار وخصّص {name}"
-    }
+    "discounts": "خصومات",
+    "categories": "اختار القسم",
+    "featured": "اختيارات البيضا",
+    "fullMenu": "شوف المنيو كله",
+    "sampleData": "بيانات وأسعار تجريبية للعرض فقط"
+  },
+  "MenuPage": {
+    "metaTitle": "المنيو | البيضا أبو شهد",
+    "eyebrow": "المنيو",
+    "title": "هتاكل إيه النهاردة؟",
+    "description": "اختار القسم أو دوّر على الأكلة اللي بتحبها.",
+    "searchPlaceholder": "دوّر في المنيو…",
+    "searchLabel": "دوّر في المنيو",
+    "clearSearch": "امسح البحث",
+    "categories": "أقسام المنيو",
+    "all": "الكل",
+    "featured": "اختيارات البيضا",
+    "rest": "باقي المنيو",
+    "results": "نتايج البحث",
+    "count": "{count, plural, zero {مفيش أصناف} one {صنف واحد} two {صنفين} few {# أصناف} other {# صنف}}",
+    "emptyTitle": "ملقيناش الأكلة دي",
+    "emptyDescription": "جرّب اسم تاني أو اختار قسم مختلف.",
+    "showAll": "اعرض المنيو كله"
+  },
+  "ProductCard": {
+    "menuPreview": "عرض المنيو",
+    "pricePending": "السعر قيد التحقق",
+    "price": "{price, number} ج.م",
+    "pricePerKilo": "{price, number} ج.م / كيلو",
+    "priceFrom": "يبدأ من {price, number} ج.م",
+    "customize": "اختار وخصّص",
+    "customizeShort": "خصّص",
+    "customizeProduct": "اختار وخصّص {name}",
+    "discount": "خصم {percent, number}%",
+    "oldPrice": "السعر قبل الخصم"
   },
   "ProductPage": {
     "metaTitle": "{name} | البيضا أبو شهد",

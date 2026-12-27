@@ -3,6 +3,7 @@ import type { Category, Product, ProductExtra, ProductVariant, SampleProduct } f
 // Sample data, replace it once the menu comes from the database
 
 export const categories: Category[] = [
+    { slug: "combos", nameAr: "وجبات كومبو", nameEn: "Combos" },
     { slug: "kebda", nameAr: "الكبدة", nameEn: "Liver" },
     { slug: "hawawshi", nameAr: "الحواوشي", nameEn: "Hawawshi" },
     { slug: "sandwiches", nameAr: "السندوتشات", nameEn: "Sandwiches" },
@@ -62,6 +63,55 @@ function otherOptions(...variants: ProductVariant[]) {
 }
 
 const sampleProducts: SampleProduct[] = [
+    // A combo is a normal product. Its price is the total of what's inside before the discount
+    {
+        slug: "combo-hawawshi",
+        category: { slug: "combos" },
+        nameAr: "كومبو الحواوشي",
+        nameEn: "Hawawshi combo",
+        descriptionAr: "2 حواوشي عادي + بطاطس وسط",
+        descriptionEn: "2 regular hawawshi + medium fries",
+        imageUrl: "/images/products/hawawshi.jpg",
+        basePrice: 160,
+        discountPercent: 20,
+        extras: [extras.tahini, extras.pickles, extras.cheese],
+    },
+    {
+        slug: "combo-family",
+        category: { slug: "combos" },
+        nameAr: "كومبو العيلة",
+        nameEn: "Family combo",
+        descriptionAr: "مشكل البيضا كبير + 2 سلطة خضرا + حمص بالطحينة",
+        descriptionEn: "Large mixed plate + 2 green salads + hummus",
+        imageUrl: "/images/products/plate.jpg",
+        basePrice: 450,
+        discountPercent: 20,
+        extras: [extras.tahini, extras.pickles, extras.bread],
+    },
+    {
+        slug: "combo-burger",
+        category: { slug: "combos" },
+        nameAr: "كومبو البرجر",
+        nameEn: "Burger combo",
+        descriptionAr: "2 برجر قطعة لحمة + بطاطس وسط + حلقات بصل",
+        descriptionEn: "2 single burgers + medium fries + onion rings",
+        imageUrl: "/images/products/burger-single.jpg",
+        basePrice: 265,
+        discountPercent: 15,
+        extras: [extras.cheese, extras.pickles, extras.bbqSauce],
+    },
+    {
+        slug: "combo-grill",
+        category: { slug: "combos" },
+        nameAr: "كومبو المشاوي",
+        nameEn: "Grill combo",
+        descriptionAr: "طبق كباب وسط + شيش طاووق وسط + سلطة خضرا",
+        descriptionEn: "Medium kebab plate + medium shish tawook + green salad",
+        imageUrl: "/images/products/kebab-plate.jpg",
+        basePrice: 445,
+        discountPercent: 20,
+        extras: [extras.tahini, extras.garlicSauce, extras.bread],
+    },
     {
         slug: "kebda",
         category: { slug: "kebda" },
@@ -97,6 +147,7 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "kebda-onion",
+        discountPercent: 20,
         category: { slug: "kebda" },
         nameAr: "كبدة بالبصل",
         nameEn: "Liver with onions",
@@ -157,6 +208,7 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "kebab-sandwich",
+        discountPercent: 15,
         category: { slug: "sandwiches" },
         nameAr: "ساندوتش كباب",
         nameEn: "Kebab sandwich",
@@ -167,6 +219,7 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "shawarma-chicken",
+        discountPercent: 15,
         category: { slug: "sandwiches" },
         nameAr: "شاورما فراخ",
         nameEn: "Chicken shawarma",
@@ -177,6 +230,7 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "burger",
+        discountPercent: 10,
         category: { slug: "sandwiches" },
         nameAr: "برجر لحمة",
         nameEn: "Beef burger",
@@ -220,6 +274,7 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "grilled-chicken",
+        discountPercent: 10,
         category: { slug: "plates" },
         nameAr: "فراخ مشوية",
         nameEn: "Grilled chicken",
@@ -243,6 +298,7 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "koshary",
+        discountPercent: 20,
         category: { slug: "plates" },
         nameAr: "كشري",
         nameEn: "Koshary",
@@ -263,6 +319,7 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "pasta-bechamel",
+        discountPercent: 20,
         category: { slug: "pasta" },
         nameAr: "مكرونة بالبشاميل",
         nameEn: "Bechamel pasta",
@@ -293,6 +350,7 @@ const sampleProducts: SampleProduct[] = [
     },
     {
         slug: "kebab-kilo",
+        discountPercent: 10,
         category: { slug: "by-kilo" },
         nameAr: "كباب بالكيلو",
         nameEn: "Kebab by the kilo",
@@ -397,6 +455,7 @@ export const products: Product[] = sampleProducts.map((product) => ({
     variantType: null,
     priceVerified: true,
     basePrice: null,
+    discountPercent: null,
     extras: [],
     isFeatured: false,
     ...product,

@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Link, useRouter } from "@/i18n/navigation";
 import { CartContext } from "@/shared/providers/cart-provider";
 import { cn } from "cn";
+import { OldPrice } from "@/app/[locale]/(customer)/_components/old-price";
 import { QuantityInput } from "@/app/[locale]/(customer)/_components/quantity-input";
 import { CartSheet } from "@/app/[locale]/(customer)/cart/_components/cart-sheet";
 import { getUnitPrice } from "@/app/[locale]/(customer)/cart/_utils/cart.utils";
@@ -50,6 +51,10 @@ export function ProductForm({
   const weightGrams = isByWeight ? Number(selected) : null;
   const unitPrice = getUnitPrice(product, variantId, weightGrams, extras);
   const total = unitPrice === null ? null : unitPrice * quantity;
+  const oldUnitPrice =
+    product.discountPercent === null
+      ? null
+      : getUnitPrice({ ...product, discountPercent: null }, variantId, weightGrams, extras);
 
   function saveToCart() {
     addItem(
@@ -148,19 +153,24 @@ export function ProductForm({
             <TriangleAlert aria-hidden="true" className="text-primary" />
             <AlertDescription>{t("pendingNotice")}</AlertDescription>
           </Alert>
-          <Link href="/#menu" className={cn(buttonVariants(), "w-full")}>
+          <Link href="/menu" className={cn(buttonVariants(), "w-full")}>
             {t("backToMenu")}
           </Link>
         </div>
       ) : (
         <div className="flex flex-col gap-4 border-t pt-4">
           <div className="flex items-center justify-between gap-3">
-            <p
-              role="status"
-              className="text-base font-bold text-secondary-foreground"
-            >
-              {t("total", { total })}
-            </p>
+            <div className="flex flex-wrap items-center gap-x-2">
+              <p
+                role="status"
+                className="text-base font-bold text-secondary-foreground"
+              >
+                {t("total", { total })}
+              </p>
+              {oldUnitPrice !== null && (
+                <OldPrice price={oldUnitPrice * quantity} />
+              )}
+            </div>
             <QuantityInput
               quantity={quantity}
               onQuantityChange={setQuantity}

@@ -36,6 +36,7 @@ export type Product = Pick<
     | "variantType"
     | "priceVerified"
     | "isFeatured"
+    | "discountPercent"
 > & {
     // Prisma returns a Decimal, which can't be passed to client components
     basePrice: number | null;
@@ -50,6 +51,14 @@ export type SampleProduct = Pick<
     "slug" | "category" | "nameAr" | "nameEn" | "descriptionAr" | "descriptionEn"
 > &
     Partial<Product>;
+
+export type ProductCardProps = {
+    product: Product;
+};
+
+export type OldPriceProps = {
+    price: number;
+};
 
 export type ProductDetailsProps = {
     slug: string;

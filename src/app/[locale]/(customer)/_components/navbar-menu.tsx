@@ -21,11 +21,11 @@ export function NavbarMenu() {
 
     const links = session
         ? [
-              { href: "/", label: t("menu"), Icon: Utensils },
+              { href: "/menu", label: t("menu"), Icon: Utensils },
               { href: "/account", label: t("account"), Icon: User },
           ]
         : [
-              { href: "/", label: t("menu"), Icon: Utensils },
+              { href: "/menu", label: t("menu"), Icon: Utensils },
               { href: "/sign-in", label: t("signIn"), Icon: LogIn },
           ];
 

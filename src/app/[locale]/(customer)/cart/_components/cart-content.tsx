@@ -42,7 +42,7 @@ export function CartContent({ products }: CartContentProps) {
             <EmptyDescription>{t("empty.description")}</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Link href="/#menu" className={buttonVariants()}>
+            <Link href="/menu" className={buttonVariants()}>
               {t("empty.goToMenu")}
             </Link>
           </EmptyContent>
@@ -84,7 +84,7 @@ export function CartContent({ products }: CartContentProps) {
           </CartSummary>
 
           <Link
-            href="/#menu"
+            href="/menu"
             className={buttonVariants({ variant: "link", className: "self-center" })}
           >
             {t("continueShopping")}

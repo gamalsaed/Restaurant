@@ -35,7 +35,7 @@ export function Navbar() {
                 </Link>
 
                 <Link
-                    href="/"
+                    href="/menu"
                     className={cn(buttonVariants({ variant: "ghost" }), "hidden min-w-0 text-primary lg:inline-flex")}
                 >
                     {t("menu")}

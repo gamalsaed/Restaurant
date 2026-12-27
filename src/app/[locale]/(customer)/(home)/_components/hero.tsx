@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { buttonVariants } from "@/components/ui/button";
+import { Link } from "@/i18n/navigation";
 
 export function Hero() {
     const t = useTranslations("HomePage.hero");
@@ -26,10 +27,10 @@ export function Hero() {
                     {t("title")}
                 </h1>
                 <p className="text-sm md:text-base md:leading-5.75">{t("description")}</p>
-                <a href="#menu" className={buttonVariants({ variant: "outline" })}>
+                <Link href="/menu" className={buttonVariants({ variant: "outline" })}>
                     {t("orderNow")}
                     <ArrowLeft aria-hidden="true" className="size-4.5 ltr:hidden" />
-                </a>
+                </Link>
             </div>
         </section>
     );

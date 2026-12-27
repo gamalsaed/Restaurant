@@ -7,7 +7,7 @@ import {
     InputGroupButton,
     InputGroupInput,
 } from "@/components/ui/input-group";
-import type { ProductFiltersProps } from "../_types/home.types";
+import type { ProductFiltersProps } from "../_types/menu.types";
 
 export function ProductFilters({
     categories,
@@ -16,7 +16,7 @@ export function ProductFilters({
     search,
     onSearchChange,
 }: ProductFiltersProps) {
-    const t = useTranslations("HomePage.menu");
+    const t = useTranslations("MenuPage");
     const isEnglish = useLocale() === "en";
 
     const options = [
@@ -32,9 +32,9 @@ export function ProductFilters({
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
                 <div>
                     <p className="text-xs leading-4.25 font-bold text-primary">{t("eyebrow")}</p>
-                    <h2 className="mt-1 text-[28px] leading-10.25 font-bold md:text-[40px] md:leading-14.5">
+                    <h1 className="mt-1 text-[28px] leading-10.25 font-bold md:text-[40px] md:leading-14.5">
                         {t("title")}
-                    </h2>
+                    </h1>
                     <p className="mt-1 text-[15px] leading-5.5 text-muted-foreground">
                         {t("description")}
                     </p>

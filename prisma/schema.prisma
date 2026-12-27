@@ -181,9 +181,17 @@ model Product {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
+  // Whole percent off the base or variant price, not off extras. Null: no discount.
+  // Without dates the discount is always on.
+  discountPercent  Int?
+  discountStartsAt DateTime?
+  discountEndsAt   DateTime?
+
   variants      ProductVariant[]
   allowedExtras ProductExtra[]   @relation("ProductAllowedExtras")
   extraFor      ProductExtra[]   @relation("ExtraProduct")
+  comboItems    ComboItem[]      @relation("ComboContents")
+  inCombos      ComboItem[]      @relation("ComboProduct")
   orderItems    OrderItem[]
   orderExtras   OrderItemExtra[]
 
@@ -207,6 +215,7 @@ model ProductVariant {
   updatedAt     DateTime  @updatedAt
 
   orderItems OrderItem[]
+  comboItems ComboItem[]
 
   @@unique([productId, nameAr])
   @@index([productId, isAvailable, displayOrder])
@@ -223,6 +232,23 @@ model ProductExtra {
 
   @@id([productId, extraId])
   @@index([extraId])
+}
+
+// What is inside a combo meal. The combo itself is a fixed-price Product,
+// so carts and orders treat it like any other product.
+model ComboItem {
+  id           String          @id @default(cuid())
+  comboId      String
+  combo        Product         @relation("ComboContents", fields: [comboId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product         @relation("ComboProduct", fields: [productId], references: [id], onDelete: Restrict)
+  variantId    String?
+  variant      ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  quantity     Int             @default(1)
+  displayOrder Int             @default(0)
+
+  @@index([comboId])
+  @@index([productId])
 }
 
 // ---------- Customer addresses ----------

@@ -1,23 +1,21 @@
 import { Plus, UtensilsCrossed } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
+import type { ProductCardProps } from "@/app/[locale]/(customer)/products/_types/product.types";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 import { cn } from "cn";
-import type { ProductCardProps } from "../_types/home.types";
-import { getCardPrice } from "../_utils/menu.utils";
+import { ProductPrice } from "./product-price";
 
 export function ProductCard({ product }: ProductCardProps) {
-    const t = useTranslations("HomePage.productCard");
+    const t = useTranslations("ProductCard");
     const isEnglish = useLocale() === "en";
 
     // English text is optional in the database, so fall back to Arabic
     const name = (isEnglish && product.nameEn) || product.nameAr;
     const description = (isEnglish && product.descriptionEn) || product.descriptionAr;
-
-    const { price, label } = getCardPrice(product);
 
     return (
         <Card className="h-full gap-0 py-0">
@@ -35,26 +33,22 @@ export function ProductCard({ product }: ProductCardProps) {
                         <UtensilsCrossed aria-hidden="true" className="size-8" />
                     </div>
                 )}
+                {product.discountPercent !== null && (
+                    <Badge className="absolute start-2.5 top-2.5">
+                        {t("discount", { percent: product.discountPercent })}
+                    </Badge>
+                )}
             </div>
 
             <div className="flex flex-1 flex-col gap-1.5 p-2.5 md:p-3.5">
-                <h4 className="text-base leading-5.75 font-bold md:text-xl md:leading-7.25">{name}</h4>
+                <h3 className="text-base leading-5.75 font-bold md:text-xl md:leading-7.25">{name}</h3>
                 <p className="text-xs leading-4 text-muted-foreground md:text-[13px] md:leading-4.75">
                     {description}
                 </p>
 
                 {/* mt-auto lines the buttons up when descriptions differ in length */}
                 <div className="mt-auto flex flex-wrap items-center gap-1.5 text-xs leading-4 font-bold text-secondary-foreground md:min-h-6.25 md:text-[13px]">
-                    {price !== null ? (
-                        t(label, { price })
-                    ) : (
-                        <>
-                            <Badge variant="neutral" className="hidden h-6.25 rounded-md px-2.5 md:inline-flex">
-                                {t("menuPreview")}
-                            </Badge>
-                            {t("pricePending")}
-                        </>
-                    )}
+                    <ProductPrice product={product} />
                 </div>
 
                 <Link

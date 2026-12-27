@@ -27,21 +27,3 @@ export function filterProducts(products: Product[], category: string | null, sea
             matchesSearch(product, search),
     );
 }
-
-// The price on the product card, null when it isn't confirmed yet
-export function getCardPrice(product: Product) {
-    let price = product.priceVerified ? product.basePrice : null;
-    let label: "price" | "pricePerKilo" | "priceFrom" =
-        product.pricingType === "WEIGHT" ? "pricePerKilo" : "price";
-
-    // These products have no price of their own, so show the cheapest choice
-    if (product.pricingType === "VARIANT") {
-        const prices = product.variants.flatMap((variant) =>
-            variant.isAvailable && variant.priceVerified && variant.price !== null ? [variant.price] : [],
-        );
-        price = prices.length > 0 ? Math.min(...prices) : null;
-        if (new Set(prices).size > 1) label = "priceFrom";
-    }
-
-    return { price, label };
-}

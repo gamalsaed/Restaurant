@@ -1,12 +1,67 @@
-import { categories, products } from "../products/_services/product.service";
+import { useTranslations } from "next-intl";
+import { ProductCard } from "@/app/[locale]/(customer)/_components/product-card";
+import { buttonVariants } from "@/components/ui/button";
+import { Link } from "@/i18n/navigation";
+import { cn } from "cn";
+import { products } from "../products/_services/product.service";
+import { CategoryLinks } from "./_components/category-links";
+import { ComboCard } from "./_components/combo-card";
 import { Hero } from "./_components/hero";
-import { MenuSection } from "./_components/menu-section";
+import { HomeSection } from "./_components/home-section";
+
+const combos = products.filter(({ category }) => category.slug === "combos");
+const discounts = products.filter(
+  ({ category, discountPercent }) => category.slug !== "combos" && discountPercent !== null,
+);
+const featured = products.filter(({ isFeatured }) => isFeatured);
 
 export default function Home() {
+  const t = useTranslations("HomePage");
+
   return (
     <>
       <Hero />
-      <MenuSection products={products} categories={categories} />
+
+      <div className="flex flex-col gap-8 px-4 py-6 md:gap-12 md:px-7 md:py-10 xl:px-14">
+        <HomeSection title={t("combos.title")}>
+          <ul className="grid gap-3 md:gap-4 lg:grid-cols-2">
+            {combos.map((product) => (
+              <li key={product.slug}>
+                <ComboCard product={product} />
+              </li>
+            ))}
+          </ul>
+        </HomeSection>
+
+        <HomeSection title={t("discounts")}>
+          <ul className="grid grid-cols-2 gap-2.5 md:gap-4 lg:grid-cols-4">
+            {discounts.map((product) => (
+              <li key={product.slug}>
+                <ProductCard product={product} />
+              </li>
+            ))}
+          </ul>
+        </HomeSection>
+
+        <HomeSection title={t("categories")}>
+          <CategoryLinks />
+        </HomeSection>
+
+        <HomeSection title={t("featured")}>
+          <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-4">
+            {featured.map((product) => (
+              <li key={product.slug}>
+                <ProductCard product={product} />
+              </li>
+            ))}
+          </ul>
+          <Link href="/menu" className={cn(buttonVariants(), "mt-5 w-full sm:w-fit")}>
+            {t("fullMenu")}
+          </Link>
+        </HomeSection>
+
+        <p className="text-[13px] text-muted-foreground">{t("sampleData")}</p>
+      </div>
     </>
   );
 }

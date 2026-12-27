@@ -35,7 +35,7 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
 
     return (
         <div className="px-4 py-4 md:px-7 md:py-8 xl:px-14">
-            <Link href="/#menu" className={cn(buttonVariants({ variant: "link" }), "px-0")}>
+            <Link href="/menu" className={cn(buttonVariants({ variant: "link" }), "px-0")}>
                 <ArrowRight aria-hidden="true" className="size-4.5 ltr:rotate-180" />
                 {t("backToMenu")}
             </Link>
