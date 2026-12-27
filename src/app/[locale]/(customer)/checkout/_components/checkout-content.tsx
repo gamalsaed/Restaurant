@@ -1,6 +1,9 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { useContext } from "react";
+import { DiscountContext } from "@/app/[locale]/(customer)/_components/discount-provider";
+import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Empty,
@@ -20,12 +23,17 @@ export function CheckoutContent({ products, userId }: CheckoutContentProps) {
   const t = useTranslations("CheckoutPage");
   const tEmpty = useTranslations("CartPage.empty");
   const isEnglish = useLocale() === "en";
+  const now = useContext(DiscountContext);
   const { items, addresses, isLoading, isError } = useCheckout(userId);
 
   if (isLoading) return <div className="min-h-dvh" />;
   if (isError) return <ErrorBox error={t("loadError")} />;
 
-  const lines = getSummaryLines(items, products, isEnglish);
+  const lines = getSummaryLines(
+    items,
+    products.map((product) => checkDiscount(product, now)),
+    isEnglish,
+  );
 
   if (lines.length === 0) {
     return (

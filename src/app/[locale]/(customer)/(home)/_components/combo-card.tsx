@@ -1,14 +1,21 @@
+"use client";
+
+import { Clock } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
+import { useContext } from "react";
+import { DiscountContext } from "@/app/[locale]/(customer)/_components/discount-provider";
 import { ProductPrice } from "@/app/[locale]/(customer)/_components/product-price";
 import type { ProductCardProps } from "@/app/[locale]/(customer)/products/_types/product.types";
+import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 import { cn } from "cn";
 
-export function ComboCard({ product }: ProductCardProps) {
+export function ComboCard(props: ProductCardProps) {
+    const product = checkDiscount(props.product, useContext(DiscountContext));
     const t = useTranslations("HomePage.combos");
     const isEnglish = useLocale() === "en";
 
@@ -29,6 +36,12 @@ export function ComboCard({ product }: ProductCardProps) {
             <div className="flex flex-col items-start justify-center gap-2 p-4 md:p-6">
                 {product.discountPercent !== null && (
                     <Badge>{t("saving", { percent: product.discountPercent })}</Badge>
+                )}
+                {product.upcomingDiscountPercent !== null && (
+                    <Badge className="bg-warning">
+                        <Clock aria-hidden="true" />
+                        {t("upcoming", { percent: product.upcomingDiscountPercent })}
+                    </Badge>
                 )}
                 <h3 className="text-xl leading-7.25 font-bold md:text-2xl md:leading-9">
                     {(isEnglish && product.nameEn) || product.nameAr}

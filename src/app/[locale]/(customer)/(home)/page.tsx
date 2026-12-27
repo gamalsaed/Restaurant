@@ -6,6 +6,7 @@ import { cn } from "cn";
 import { getProducts } from "../products/_services/product.service";
 import { CategoryLinks } from "./_components/category-links";
 import { ComboCard } from "./_components/combo-card";
+import { DiscountsSection } from "./_components/discounts-section";
 import { Hero } from "./_components/hero";
 import { HomeSection } from "./_components/home-section";
 
@@ -34,17 +35,7 @@ export default async function Home() {
           </ul>
         </HomeSection>
 
-        {discounts.length > 0 && (
-          <HomeSection title={t("discounts")}>
-            <ul className="grid grid-cols-2 gap-2.5 md:gap-4 lg:grid-cols-4">
-              {discounts.map((product) => (
-                <li key={product.slug}>
-                  <ProductCard product={product} />
-                </li>
-              ))}
-            </ul>
-          </HomeSection>
-        )}
+        <DiscountsSection products={discounts} />
 
         <HomeSection title={t("categories")}>
           <CategoryLinks />

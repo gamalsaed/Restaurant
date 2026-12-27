@@ -13,17 +13,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { Link, useRouter } from "@/i18n/navigation";
 import { CartContext } from "@/shared/providers/cart-provider";
 import { cn } from "cn";
+import { DiscountContext } from "@/app/[locale]/(customer)/_components/discount-provider";
 import { OldPrice } from "@/app/[locale]/(customer)/_components/old-price";
 import { QuantityInput } from "@/app/[locale]/(customer)/_components/quantity-input";
 import { CartSheet } from "@/app/[locale]/(customer)/cart/_components/cart-sheet";
 import { getUnitPrice } from "@/app/[locale]/(customer)/cart/_utils/cart.utils";
+import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import type { ProductFormProps } from "@/app/[locale]/(customer)/products/_types/product.types";
 
 const pillClass =
   "relative h-11 cursor-pointer rounded-lg border border-border bg-card px-4 text-sm has-focus-visible:border-ring has-focus-visible:inset-ring-1 has-focus-visible:inset-ring-ring has-data-checked:border-error-surface has-data-checked:bg-error-surface has-data-checked:text-secondary-foreground";
 
 export function ProductForm({
-  product,
+  product: menuProduct,
   products,
   editedItem,
   options,
@@ -33,6 +35,7 @@ export function ProductForm({
   const t = useTranslations("ProductPage");
   const isEnglish = useLocale() === "en";
   const id = useId();
+  const product = checkDiscount(menuProduct, useContext(DiscountContext));
 
   const isByWeight = product.pricingType === "WEIGHT";
   const [extras, setExtras] = useState<string[]>(editedItem?.extraSlugs ?? []);

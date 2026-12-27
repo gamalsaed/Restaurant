@@ -47,6 +47,12 @@ export type Product = Pick<
     extras: ProductExtra[];
 };
 
+// A product after checking its discount dates: discountPercent is only set while the discount is on
+export type DiscountedProduct = Product & {
+    // A discount that hasn't started yet, null when there is none
+    upcomingDiscountPercent: number | null;
+};
+
 // Goes away with the sample data in product.service.ts
 export type SampleProduct = Pick<
     Product,
@@ -56,6 +62,17 @@ export type SampleProduct = Pick<
 
 export type ProductCardProps = {
     product: Product;
+};
+
+export type ProductPriceProps = {
+    product: DiscountedProduct;
+};
+
+export type DiscountProviderProps = {
+    // Both in milliseconds. Changes are the times discounts start or end, the closest first
+    serverTime: number;
+    changes: number[];
+    children: ReactNode;
 };
 
 export type OldPriceProps = {

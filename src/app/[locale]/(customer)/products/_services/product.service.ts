@@ -1,6 +1,5 @@
 import { cacheLife } from "next/cache";
 import type { Category, Product, ProductExtra, ProductVariant, SampleProduct } from "../_types/product.types";
-import { getDiscountStatus } from "../_utils/product.utils";
 
 // Sample data, replace it once the menu comes from the database
 
@@ -74,8 +73,10 @@ const sampleProducts: SampleProduct[] = [
         descriptionAr: "2 حواوشي عادي + بطاطس وسط",
         descriptionEn: "2 regular hawawshi + medium fries",
         imageUrl: "/images/products/hawawshi.jpg",
-        basePrice: 160,
+        basePrice: 200,
         discountPercent: 20,
+        // 3:08 pm Egypt time
+        discountStartsAt: new Date("2026-12-27T15:08:00+02:00"),
         extras: [extras.tahini, extras.pickles, extras.cheese],
     },
     {
@@ -469,14 +470,14 @@ const products: Product[] = sampleProducts.map((product) => ({
     }),
 }));
 
-// The menu with only the discounts that are on right now, so no page has to check the dates.
-// Cached for about a minute, so a discount can start or end a little late
 export async function getProducts(): Promise<Product[]> {
+    return products;
+}
+
+// Cached for about a minute, the browser moves it forward by itself
+export async function getServerTime() {
     "use cache";
     cacheLife("minutes");
 
-    return products.map((product) => {
-        const status = getDiscountStatus(product.discountStartsAt, product.discountEndsAt);
-        return status === "ACTIVE" ? product : { ...product, discountPercent: null };
-    });
+    return Date.now();
 }
