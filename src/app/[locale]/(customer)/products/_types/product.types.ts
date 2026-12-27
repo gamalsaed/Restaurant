@@ -37,6 +37,8 @@ export type Product = Pick<
     | "priceVerified"
     | "isFeatured"
     | "discountPercent"
+    | "discountStartsAt"
+    | "discountEndsAt"
 > & {
     // Prisma returns a Decimal, which can't be passed to client components
     basePrice: number | null;

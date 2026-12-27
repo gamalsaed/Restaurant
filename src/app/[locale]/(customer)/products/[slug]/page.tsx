@@ -5,20 +5,20 @@ import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { cn } from "cn";
-import { products } from "../_services/product.service";
+import { getProducts } from "../_services/product.service";
 import { ProductDetails } from "./_components/product-details";
 import { ProductDetailsSkeleton } from "./_components/product-details-skeleton";
 
 // Builds the known product pages ahead of time so they open fast
-export function generateStaticParams() {
-    return products.map(({ slug }) => ({ slug }));
+export async function generateStaticParams() {
+    return (await getProducts()).map(({ slug }) => ({ slug }));
 }
 
 export async function generateMetadata({
     params,
 }: PageProps<"/[locale]/products/[slug]">): Promise<Metadata> {
     const { slug } = await params;
-    const product = products.find((product) => product.slug === slug);
+    const product = (await getProducts()).find((product) => product.slug === slug);
     if (!product) return {};
 
     const t = await getTranslations("ProductPage");

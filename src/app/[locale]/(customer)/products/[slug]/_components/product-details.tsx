@@ -1,10 +1,11 @@
 import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { categories, products } from "@/app/[locale]/(customer)/products/_services/product.service";
+import { categories, getProducts } from "@/app/[locale]/(customer)/products/_services/product.service";
 import type { ProductDetailsProps } from "@/app/[locale]/(customer)/products/_types/product.types";
 import { ProductCustomizer } from "./product-customizer";
 
 export async function ProductDetails({ slug }: ProductDetailsProps) {
+    const products = await getProducts();
     const product = products.find((product) => product.slug === slug);
     if (!product) notFound();
 

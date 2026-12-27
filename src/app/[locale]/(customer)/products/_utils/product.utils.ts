@@ -5,6 +5,20 @@ export function applyDiscount(price: number, discountPercent: number | null) {
     return Math.round((price * (100 - (discountPercent ?? 0))) / 100);
 }
 
+// No start date means it already started, no end date means it never ends
+export function getDiscountStatus(
+    discountStartsAt: Date | null,
+    discountEndsAt: Date | null,
+) {
+    const now = Date.now();
+
+    if (discountStartsAt && discountStartsAt.getTime() > now) return "UPCOMING";
+
+    if (discountEndsAt && discountEndsAt.getTime() <= now) return "EXPIRED";
+
+    return "ACTIVE";
+}
+
 // The price on the product card, null when it isn't confirmed yet
 export function getCardPrice(product: Product) {
     let price = product.priceVerified ? product.basePrice : null;
