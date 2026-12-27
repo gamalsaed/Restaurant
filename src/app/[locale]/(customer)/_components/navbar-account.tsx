@@ -27,8 +27,14 @@ export function NavbarAccount() {
     }
 
     return (
-        // hidden while loading, so signed-in users don't see "sign in" flash
-        <Link href="/sign-in" className={cn(linkClass, "md:inline-flex", isPending && "invisible")}>
+        // hidden while loading, so signed-in users don't see "sign in" flash.
+        // No prefetch: signed-in users get sent home from this page, and the browser
+        // would remember that and send them home again after their session ends
+        <Link
+            href="/sign-in"
+            prefetch={false}
+            className={cn(linkClass, "md:inline-flex", isPending && "invisible")}
+        >
             {t("signIn")}
         </Link>
     );

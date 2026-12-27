@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
-import { notFound } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { redirect } from "@/i18n/navigation";
 import { OrderStatusBadge } from "@/shared/components/order-status-badge";
 import { AccountShell } from "../../_components/account-shell";
 import { getUser } from "../../_services/account.service";
@@ -32,7 +32,7 @@ export default async function OrderPage({
 async function OrderDetails({ number }: OrderDetailsProps) {
   await getUser();
   const order = orders.find((order) => String(order.number) === number);
-  if (!order) notFound();
+  if (!order) return redirect({ href: "/not-allowed", locale: await getLocale() });
 
   const t = await getTranslations("AccountPage.orders");
   const format = await getFormatter();

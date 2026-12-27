@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
-import { notFound } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { AccountShell } from "@/app/[locale]/(customer)/account/_components/account-shell";
+import { redirect } from "@/i18n/navigation";
 import { AddressForm } from "../_components/address-form";
 import { getAddresses } from "../_services/address.service";
 import type { EditAddressProps } from "../_types/address.types";
@@ -26,9 +26,9 @@ export default async function EditAddressPage({
 }
 
 async function EditAddress({ id }: EditAddressProps) {
-  // Looks only in the customer's own addresses
+  // Looks only in the customer's own addresses, so we never say if someone else has this one
   const address = (await getAddresses()).find((address) => address.id === id);
-  if (!address) notFound();
+  if (!address) return redirect({ href: "/not-allowed", locale: await getLocale() });
 
   return <AddressForm address={address} />;
 }
