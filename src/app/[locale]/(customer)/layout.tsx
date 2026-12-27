@@ -10,7 +10,8 @@ export default function CustomerLayout({
     // flex-1 pushes the footer to the bottom on short pages
     <div className="flex min-h-dvh flex-col">
       <Navbar />
-      <main className="flex-1">{children}</main>
+      {/* flex-col lets a page fill the height with flex-1, like the account pages */}
+      <main className="flex flex-1 flex-col *:w-full">{children}</main>
       <Footer />
     </div>
   );

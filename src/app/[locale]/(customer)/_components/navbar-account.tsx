@@ -1,11 +1,12 @@
 "use client";
 
-import { Bell, User } from "lucide-react";
+import { User } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-clinet";
 import { cn } from "cn";
+import { NavbarNotifications } from "./navbar-notifications";
 
 const linkClass = cn(buttonVariants({ variant: "ghost" }), "hidden min-w-0 text-primary");
 
@@ -16,10 +17,7 @@ export function NavbarAccount() {
     if (session) {
         return (
             <>
-                <Link href="/notifications" className={cn(linkClass, "lg:inline-flex")}>
-                    <Bell aria-hidden="true" className="size-4.5" />
-                    {t("notifications")}
-                </Link>
+                <NavbarNotifications />
                 <Link href="/account" className={cn(linkClass, "md:inline-flex")}>
                     <User aria-hidden="true" className="size-4.5" />
                     {t("account")}

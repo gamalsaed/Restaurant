@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Globe, LogIn, Menu, User, Utensils } from "lucide-react";
+import { Globe, LogIn, Menu, User, Utensils } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,7 +22,6 @@ export function NavbarMenu() {
     const links = session
         ? [
               { href: "/", label: t("menu"), Icon: Utensils },
-              { href: "/notifications", label: t("notifications"), Icon: Bell },
               { href: "/account", label: t("account"), Icon: User },
           ]
         : [

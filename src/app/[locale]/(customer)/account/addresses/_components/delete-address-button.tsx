@@ -1,0 +1,55 @@
+"use client";
+
+import { useMutation } from "@tanstack/react-query";
+import { Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { ErrorBox } from "@/shared/components/error-box";
+import { deleteAddress } from "../_actions/address.actions";
+import type { DeleteAddressButtonProps } from "../_types/address.types";
+
+export function DeleteAddressButton({ id, label }: DeleteAddressButtonProps) {
+  const t = useTranslations("AccountPage.addresses");
+  // The dialog goes away with its address when the list refreshes
+  const { mutate, isPending, isError } = useMutation({ mutationFn: () => deleteAddress(id) });
+
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger
+        render={<Button variant="ghost" size="icon" aria-label={t("deleteOf", { label })} />}
+      >
+        <Trash2 aria-hidden="true" />
+      </AlertDialogTrigger>
+
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("deleteOf", { label })}</AlertDialogTitle>
+          <AlertDialogDescription>{t("deleteDescription")}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <ErrorBox error={isError ? t("deleteError") : undefined} />
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            loading={isPending}
+            disabled={isPending}
+            onClick={() => mutate()}
+          >
+            {t("delete")}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}

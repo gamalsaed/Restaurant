@@ -13,6 +13,8 @@ export default getRequestConfig(async ({ locale }) => {
 
   return {
     locale,
+    // The server can be in another country, the restaurant's time is what matters
+    timeZone: "Africa/Cairo",
     messages: (await import(`../../messages/${locale}.json`)).default,
   };
 });

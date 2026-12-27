@@ -22,17 +22,18 @@ export function CartProvider({ children }: CartProviderProps) {
     setIsLoaded(true);
   }, []);
 
-  function save(newItems: CartItem[]) {
-    setItems(newItems);
-    localStorage.setItem("cart", JSON.stringify(newItems));
-  }
+  useEffect(() => {
+    if (isLoaded) localStorage.setItem("cart", JSON.stringify(items));
+  }, [items, isLoaded]);
 
   function setQuantity(id: string, quantity: number) {
-    save(items.map((item) => (item.id === id ? { ...item, quantity } : item)));
+    setItems((items) =>
+      items.map((item) => (item.id === id ? { ...item, quantity } : item)),
+    );
   }
 
   function removeItem(id: string) {
-    save(items.filter((item) => item.id !== id));
+    setItems((items) => items.filter((item) => item.id !== id));
   }
 
   function addItem(newItem: NewCartItem, editedId?: string) {
@@ -48,20 +49,21 @@ export function CartProvider({ children }: CartProviderProps) {
 
     const cartItem = { ...newItem, id, extraSlugs, customerNotes };
 
-    const existing = items.find((item) => item.id === id && id !== editedId);
-    if (existing) {
-      // Same choices are already in the cart, so only the quantity grows
-      const quantity = existing.quantity + newItem.quantity;
-      save(
-        items
+    // Starts from the latest items, so "order again" can add many in a row
+    setItems((items) => {
+      const existing = items.find((item) => item.id === id && id !== editedId);
+      if (existing) {
+        // Same choices are already in the cart, so only the quantity grows
+        const quantity = existing.quantity + newItem.quantity;
+        return items
           .filter((item) => item.id !== editedId)
-          .map((item) => (item.id === id ? { ...item, quantity } : item)),
-      );
-    } else if (editedId) {
-      save(items.map((item) => (item.id === editedId ? cartItem : item)));
-    } else {
-      save([...items, cartItem]);
-    }
+          .map((item) => (item.id === id ? { ...item, quantity } : item));
+      }
+      if (editedId) {
+        return items.map((item) => (item.id === editedId ? cartItem : item));
+      }
+      return [...items, cartItem];
+    });
   }
 
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
