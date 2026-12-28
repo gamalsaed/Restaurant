@@ -540,5 +540,29 @@
     "FAILED_DELIVERY": "تعذر التسليم",
     "REJECTED": "مرفوض",
     "CANCELLED": "ملغي"
+  },
+  "Admin": {
+    "Sidebar": {
+      "brand": "البيضا أبو شهد",
+      "tagline": "نظام تشغيل المطعم",
+      "section": "مساحة الإدارة",
+      "open": "افتح قائمة الإدارة",
+      "close": "اقفل القائمة",
+      "nav": {
+        "overview": "نظرة عامة",
+        "orders": "الطلبات",
+        "menu": "إدارة المنيو",
+        "categories": "الأقسام",
+        "customers": "العملاء",
+        "delivery": "مندوبو التوصيل",
+        "reports": "التقارير",
+        "notifications": "الإشعارات",
+        "settings": "الإعدادات"
+      },
+      "environment": {
+        "title": "بيئة عرض تجريبية",
+        "description": "جميع الأرقام التشغيلية عينة"
+      }
+    }
   }
 }
