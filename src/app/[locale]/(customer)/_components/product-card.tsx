@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
 import { useContext } from "react";
 import type { ProductCardProps } from "@/app/[locale]/(customer)/products/_types/product.types";
-import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
+import { checkDiscount, openProduct } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -65,6 +65,11 @@ export function ProductCard(props: ProductCardProps) {
 
                 <Link
                     href={`/products/${product.slug}`}
+                    // Still a real link, so a new tab gets the full page
+                    onNavigate={(event) => {
+                        event.preventDefault();
+                        openProduct(product.slug);
+                    }}
                     aria-label={t("customizeProduct", { name })}
                     className={cn(buttonVariants({ variant: "outline" }), "w-full min-w-0")}
                 >

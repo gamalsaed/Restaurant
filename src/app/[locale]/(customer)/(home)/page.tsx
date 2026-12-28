@@ -3,7 +3,8 @@ import { ProductCard } from "@/app/[locale]/(customer)/_components/product-card"
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { cn } from "cn";
-import { getProducts } from "../products/_services/product.service";
+import { ProductOverlay } from "../products/_components/product-overlay";
+import { categories, getProducts } from "../products/_services/product.service";
 import { CategoryLinks } from "./_components/category-links";
 import { ComboCard } from "./_components/combo-card";
 import { DiscountsSection } from "./_components/discounts-section";
@@ -56,6 +57,8 @@ export default async function Home() {
 
         <p className="text-[13px] text-muted-foreground">{t("sampleData")}</p>
       </div>
+
+      <ProductOverlay products={products} categories={categories} />
     </>
   );
 }

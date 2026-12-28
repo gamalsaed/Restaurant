@@ -19,7 +19,7 @@ import { CartItemCard } from "./cart-item-card";
 import { CartSummary } from "./cart-summary";
 
 // Opens after adding a product, so the customer sees it went in
-export function CartSheet({ products, open, onOpenChange }: CartSheetProps) {
+export function CartSheet({ products, open, onOpenChange, staysOnPage }: CartSheetProps) {
   const t = useTranslations("CartPage");
   const isEnglish = useLocale() === "en";
   const { items } = useContext(CartContext);
@@ -58,6 +58,11 @@ export function CartSheet({ products, open, onOpenChange }: CartSheetProps) {
 
           <Link
             href="/menu"
+            onNavigate={(event) => {
+              if (!staysOnPage) return;
+              event.preventDefault();
+              onOpenChange(false);
+            }}
             className={buttonVariants({ variant: "link", className: "self-center" })}
           >
             {t("continueShopping")}

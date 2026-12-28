@@ -7,7 +7,7 @@ import { useContext } from "react";
 import { DiscountContext } from "@/app/[locale]/(customer)/_components/discount-provider";
 import { ProductPrice } from "@/app/[locale]/(customer)/_components/product-price";
 import type { ProductCardProps } from "@/app/[locale]/(customer)/products/_types/product.types";
-import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
+import { checkDiscount, openProduct } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -52,7 +52,14 @@ export function ComboCard(props: ProductCardProps) {
                 <div className="flex flex-wrap items-center gap-2 text-lg font-bold text-secondary-foreground">
                     <ProductPrice product={product} />
                 </div>
-                <Link href={`/products/${product.slug}`} className={cn(buttonVariants(), "mt-1")}>
+                <Link
+                    href={`/products/${product.slug}`}
+                    onNavigate={(event) => {
+                        event.preventDefault();
+                        openProduct(product.slug);
+                    }}
+                    className={cn(buttonVariants(), "mt-1")}
+                >
                     {t("order")}
                 </Link>
             </div>

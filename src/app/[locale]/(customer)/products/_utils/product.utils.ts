@@ -66,3 +66,25 @@ export function getCardPrice(product: DiscountedProduct) {
         label,
     };
 }
+
+// Opens the product over the current page. It's in the link, so the back button closes it
+export function openProduct(slug: string, editKey?: string) {
+    const params = new URLSearchParams(window.location.search);
+    params.set("product", slug);
+    if (editKey) params.set("edit", editKey);
+    else params.delete("edit");
+    window.history.pushState({ isProductOpen: true }, "", `?${params}`);
+}
+
+export function closeProduct() {
+    // Go back only if we opened it, someone who came from a shared link would leave the site
+    if (window.history.state?.isProductOpen) {
+        window.history.back();
+        return;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    params.delete("product");
+    params.delete("edit");
+    window.history.replaceState(null, "", params.size > 0 ? `?${params}` : window.location.pathname);
+}

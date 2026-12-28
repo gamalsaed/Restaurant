@@ -10,6 +10,7 @@ export function ProductPhoto({
   category,
   imageUrl,
   optionLabel,
+  isOverlay,
 }: ProductPhotoProps) {
   const isEnglish = useLocale() === "en";
 
@@ -21,14 +22,19 @@ export function ProductPhoto({
 
   return (
     <Card className="gap-0 overflow-hidden p-0 md:rtl:order-last">
-      <div className="relative h-44 md:h-80 xl:h-110">
+      <div
+        className={cn(
+          "relative",
+          isOverlay ? "h-25 md:h-80 lg:h-107.5" : "h-44 md:h-80 xl:h-110",
+        )}
+      >
         {imageUrl ? (
           <Image
             src={imageUrl}
             alt={optionLabel ? `${name} - ${optionLabel}` : name}
             fill
-            preload
-            sizes="(min-width: 768px) 43vw, 100vw"
+            preload={!isOverlay}
+            sizes={`${isOverlay ? "(min-width: 1024px) 404px, " : ""}(min-width: 768px) 43vw, 100vw`}
             className="object-cover"
           />
         ) : (
@@ -42,7 +48,7 @@ export function ProductPhoto({
       <div
         className={cn(
           "px-4 py-2.5 text-[13px] leading-5 text-muted-foreground md:p-5",
-          !optionLabel && "max-md:hidden",
+          (isOverlay || !optionLabel) && "max-md:hidden",
         )}
       >
         <p className="text-[22px] leading-8 font-bold text-foreground max-md:hidden">
