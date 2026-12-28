@@ -3,20 +3,19 @@
 import { CheckboxGroup } from "@base-ui/react/checkbox-group";
 import { Check, ShoppingBag, TriangleAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useContext, useId, useLayoutEffect, useState } from "react";
+import { useContext, useId, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
-import { Link, useRouter } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
 import { CartContext } from "@/shared/providers/cart-provider";
 import { cn } from "cn";
 import { DiscountContext } from "@/app/[locale]/(customer)/_components/discount-provider";
 import { OldPrice } from "@/app/[locale]/(customer)/_components/old-price";
 import { QuantityInput } from "@/app/[locale]/(customer)/_components/quantity-input";
-import { CartSheet } from "@/app/[locale]/(customer)/cart/_components/cart-sheet";
 import { getUnitPrice } from "@/app/[locale]/(customer)/cart/_utils/cart.utils";
 import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import type { ProductFormProps } from "@/app/[locale]/(customer)/products/_types/product.types";
@@ -26,11 +25,12 @@ const pillClass =
 
 export function ProductForm({
   product: menuProduct,
-  products,
   editedItem,
   options,
   selected,
   onSelectedChange,
+  isOverlay,
+  onSaved,
 }: ProductFormProps) {
   const t = useTranslations("ProductPage");
   const isEnglish = useLocale() === "en";
@@ -38,17 +38,20 @@ export function ProductForm({
   const product = checkDiscount(menuProduct, useContext(DiscountContext));
 
   const isByWeight = product.pricingType === "WEIGHT";
-  const [extras, setExtras] = useState<string[]>(editedItem?.extraSlugs ?? []);
+  const [extras, setExtras] = useState<string[]>(
+    // Drops extras the menu doesn't have any more, the customer couldn't see them to remove them
+    product.extras
+      .map(({ slug }) => slug)
+      .filter((slug) => editedItem?.extraSlugs.includes(slug)),
+  );
   const [notes, setNotes] = useState(editedItem?.customerNotes ?? "");
   const [quantity, setQuantity] = useState(editedItem?.quantity ?? 1);
-  const [isCartOpen, setIsCartOpen] = useState(false);
   const { addItem } = useContext(CartContext);
-  const router = useRouter();
 
-  // Next.js keeps this page when the customer leaves, so close the cart for next time
-  useLayoutEffect(() => {
-    return () => setIsCartOpen(false);
-  }, []);
+  // An item from the cart can have a choice that ran out since it was added
+  const isUnavailable = options.some(
+    (option) => option.id === selected && !option.isAvailable,
+  );
 
   const variantId = isByWeight ? null : (selected ?? null);
   const weightGrams = isByWeight ? Number(selected) : null;
@@ -71,8 +74,7 @@ export function ProductForm({
       },
       editedItem?.id,
     );
-    if (editedItem) router.push("/cart");
-    else setIsCartOpen(true);
+    onSaved();
   }
 
   return (
@@ -156,9 +158,11 @@ export function ProductForm({
             <TriangleAlert aria-hidden="true" className="text-primary" />
             <AlertDescription>{t("pendingNotice")}</AlertDescription>
           </Alert>
-          <Link href="/menu" className={cn(buttonVariants(), "w-full")}>
-            {t("backToMenu")}
-          </Link>
+          {!isOverlay && (
+            <Link href="/menu" className={cn(buttonVariants(), "w-full")}>
+              {t("backToMenu")}
+            </Link>
+          )}
         </div>
       ) : (
         <div className="flex flex-col gap-4 border-t pt-4">
@@ -179,15 +183,21 @@ export function ProductForm({
               onQuantityChange={setQuantity}
             />
           </div>
-          <Button className="w-full" onClick={saveToCart}>
+          {isUnavailable && (
+            <Alert role="note" id={`${id}-unavailable`}>
+              <TriangleAlert aria-hidden="true" className="text-primary" />
+              <AlertDescription>{t("chooseAnother")}</AlertDescription>
+            </Alert>
+          )}
+          <Button
+            className="w-full"
+            disabled={isUnavailable}
+            aria-describedby={isUnavailable ? `${id}-unavailable` : undefined}
+            onClick={saveToCart}
+          >
             {t(editedItem ? "saveChanges" : "addToCart")}
             <ShoppingBag aria-hidden="true" className="size-4.5" />
           </Button>
-          <CartSheet
-            products={products}
-            open={isCartOpen}
-            onOpenChange={setIsCartOpen}
-          />
         </div>
       )}
     </div>

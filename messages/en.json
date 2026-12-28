@@ -57,6 +57,9 @@
   },
   "ProductPage": {
     "metaTitle": "{name} | El Beida Abu Shahd",
+    "customizeTitle": "Customize your order",
+    "close": "Close",
+    "chooseAnother": "This choice isn’t available right now. Pick another one to continue.",
     "backToMenu": "Back to menu",
     "pendingNotice": "Price, availability and details are still being confirmed.",
     "choose": {

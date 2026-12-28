@@ -7,13 +7,15 @@ import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 import { CartContext } from "@/shared/providers/cart-provider";
 import { QuantityInput } from "@/app/[locale]/(customer)/_components/quantity-input";
-import type { CartLine } from "../_types/cart.types";
+import { openProduct } from "@/app/[locale]/(customer)/products/_utils/product.utils";
+import type { CartItemCardProps } from "../_types/cart.types";
+import { getItemKey } from "../_utils/cart.utils";
 
-export function CartItemCard({ item, product, unitPrice }: CartLine) {
+export function CartItemCard({ item, product, unitPrice, editsOnPage }: CartItemCardProps) {
   const t = useTranslations("CartPage");
   const tProduct = useTranslations("ProductPage");
   const isEnglish = useLocale() === "en";
-  const { items, setQuantity, removeItem } = useContext(CartContext);
+  const { setQuantity, removeItem } = useContext(CartContext);
 
   const name = (isEnglish && product.nameEn) || product.nameAr;
   const variant = product.variants.find(({ id }) => id === item.variantId);
@@ -77,7 +79,12 @@ export function CartItemCard({ item, product, unitPrice }: CartLine) {
           {t("remove")}
         </Button>
         <Link
-          href={`/products/${product.slug}?edit=${items.indexOf(item)}`}
+          href={`/products/${product.slug}?edit=${getItemKey(item)}`}
+          onNavigate={(event) => {
+            if (!editsOnPage) return;
+            event.preventDefault();
+            openProduct(product.slug, getItemKey(item));
+          }}
           aria-label={t("editProduct", { name })}
           className={cn(buttonVariants({ variant: "link" }))}
         >

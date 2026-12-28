@@ -95,9 +95,24 @@ export type ProductCustomizerProps = {
     // The whole menu, the cart needs it to show its products
     products: Product[];
     category: Category | undefined;
-    children: ReactNode;
     // Set when the customer came from "edit" in the cart
     editedItem?: CartItem;
+};
+
+export type ProductChoicesProps = Omit<ProductCustomizerProps, "products"> & {
+    // True in the window over the menu, false on the product page
+    isOverlay?: boolean;
+    onSaved: () => void;
+};
+
+export type ProductOverlayProps = {
+    products: Product[];
+    categories: Category[];
+};
+
+export type ShownProduct = {
+    product: Product;
+    editedItem: CartItem | undefined;
 };
 
 export type ProductPhotoProps = {
@@ -105,15 +120,17 @@ export type ProductPhotoProps = {
     category: Category | undefined;
     imageUrl: string | null;
     optionLabel: string | undefined;
+    isOverlay: boolean;
 };
 
 export type ProductFormProps = {
     product: Product;
-    products: Product[];
     editedItem?: CartItem;
     options: ProductOption[];
     selected: string | undefined;
     onSelectedChange: (id: string) => void;
+    isOverlay: boolean;
+    onSaved: () => void;
 };
 
 export type QuantityInputProps = {

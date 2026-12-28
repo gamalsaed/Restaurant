@@ -68,9 +68,10 @@ export function CartContent({ products }: CartContentProps) {
 
       <div className="grid items-start gap-4.5 md:gap-6 lg:grid-cols-[1fr_minmax(0,25rem)]">
         <ul className="flex min-w-0 flex-col gap-4.5">
-          {lines.map((line) => (
-            <li key={line.item.id}>
-              <CartItemCard {...line} />
+          {lines.map((line, index) => (
+            // Not the id: it changes after an edit, and the focus would be lost with the old card
+            <li key={index}>
+              <CartItemCard {...line} editsOnPage />
             </li>
           ))}
         </ul>

@@ -38,6 +38,11 @@ export type CartLine = {
   unitPrice: number;
 };
 
+export type CartItemCardProps = CartLine & {
+  // Opens "edit" over the cart page instead of going to the product page
+  editsOnPage?: boolean;
+};
+
 export type CartSummaryProps = {
   lines: CartLine[];
   children: ReactNode;
@@ -47,6 +52,8 @@ export type CartSheetProps = {
   products: Product[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  // "Continue shopping" only closes the cart, because the customer is still in the menu
+  staysOnPage?: boolean;
 };
 
 export type CartProviderProps = {

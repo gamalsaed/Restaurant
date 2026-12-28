@@ -57,6 +57,9 @@
   },
   "ProductPage": {
     "metaTitle": "{name} | البيضا أبو شهد",
+    "customizeTitle": "خصّص طلبك",
+    "close": "إغلاق",
+    "chooseAnother": "الاختيار ده مش متاح دلوقتي. اختار غيره عشان تكمّل.",
     "backToMenu": "ارجع للمنيو",
     "pendingNotice": "السعر والتوفّر والتفاصيل قيد التحقق.",
     "choose": {

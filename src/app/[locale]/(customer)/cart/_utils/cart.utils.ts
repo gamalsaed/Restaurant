@@ -81,3 +81,15 @@ export function addToCart(items: CartItem[], newItem: NewCartItem, editedId?: st
   if (editedId) return items.map((item) => (item.id === editedId ? cartItem : item));
   return [...items, cartItem];
 }
+
+// A short name for an item in links, because its place in the cart changes and its id has the notes
+export function getItemKey({ id }: CartItem) {
+  let hash = 0;
+  for (const letter of id) hash = (hash * 31 + letter.codePointAt(0)!) | 0;
+  return (hash >>> 0).toString(36);
+}
+
+// Nothing when the item was removed or changed since the link was made
+export function findEditedItem(items: CartItem[], productSlug: string, key: string | null) {
+  return items.find((item) => item.productSlug === productSlug && getItemKey(item) === key);
+}

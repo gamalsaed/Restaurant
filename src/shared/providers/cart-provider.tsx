@@ -16,33 +16,48 @@ import {
 
 export const CartContext = createContext({} as CartContextValue);
 
+function readCart(): CartItem[] {
+  return JSON.parse(localStorage.getItem("cart") ?? "[]");
+}
+
 export function CartProvider({ children }: CartProviderProps) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
   // The server can't see localStorage, so read it after the page opens
   useEffect(() => {
-    const saved = localStorage.getItem("cart");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- runs once, when the page opens
-    if (saved) setItems(JSON.parse(saved));
+    setItems(readCart());
     setIsLoaded(true);
+
+    // The browser sends this only when another tab changes the cart
+    function showOtherTabChange(event: StorageEvent) {
+      // The key is null when everything saved was cleared
+      if (event.key === "cart" || event.key === null) setItems(readCart());
+    }
+
+    window.addEventListener("storage", showOtherTabChange);
+    return () => window.removeEventListener("storage", showOtherTabChange);
   }, []);
 
-  useEffect(() => {
-    if (isLoaded) localStorage.setItem("cart", JSON.stringify(items));
-  }, [items, isLoaded]);
+  // Starts from the saved cart, not from what this tab shows, so two tabs don't erase each other.
+  // It also lets "order again" add many in a row
+  function updateCart(change: (items: CartItem[]) => CartItem[]) {
+    const items = change(readCart());
+    localStorage.setItem("cart", JSON.stringify(items));
+    setItems(items);
+  }
 
   function setQuantity(id: string, quantity: number) {
-    setItems((items) => changeQuantity(items, id, quantity));
+    updateCart((items) => changeQuantity(items, id, quantity));
   }
 
   function removeItem(id: string) {
-    setItems((items) => removeFromCart(items, id));
+    updateCart((items) => removeFromCart(items, id));
   }
 
-  // Starts from the latest items, so "order again" can add many in a row
   function addItem(newItem: NewCartItem, editedId?: string) {
-    setItems((items) => addToCart(items, newItem, editedId));
+    updateCart((items) => addToCart(items, newItem, editedId));
   }
 
   return (
