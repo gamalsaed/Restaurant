@@ -364,6 +364,9 @@
     "showMore": "Show more",
     "emptyTitle": "No notifications yet",
     "emptyDescription": "Updates about your orders will appear here.",
+    "unavailable": "Admin notifications aren't available yet.",
+    "mute": "Mute notification sound",
+    "unmute": "Turn on notification sound",
     "loadError": "We couldn't load your notifications. Try again.",
     "markError": "We couldn't mark this notification as read, so it will stay new.",
     "types": {
@@ -542,6 +545,10 @@
     "CANCELLED": "Cancelled"
   },
   "Admin": {
+    "Header": {
+      "breadcrumb": "Breadcrumb",
+      "root": "Admin panel"
+    },
     "Sidebar": {
       "brand": "El Beida Abu Shahd",
       "tagline": "Restaurant operating system",

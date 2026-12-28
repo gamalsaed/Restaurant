@@ -4,9 +4,9 @@ import { User } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
+import { NotificationsPopover } from "@/features/notifications/_components/notifications-popover";
 import { authClient } from "@/lib/auth-clinet";
 import { cn } from "cn";
-import { NavbarNotifications } from "./navbar-notifications";
 
 const linkClass = cn(buttonVariants({ variant: "ghost" }), "hidden min-w-0 text-primary");
 
@@ -17,7 +17,14 @@ export function NavbarAccount() {
     if (session) {
         return (
             <>
-                <NavbarNotifications key={session.user.id} userId={session.user.id} />
+                <NotificationsPopover
+                    key={session.user.id}
+                    userId={session.user.id}
+                    audience="customer"
+                    variant="customer"
+                    viewAllHref="/account/notifications"
+                    ordersHref="/account/orders"
+                />
                 <Link href="/account" className={cn(linkClass, "md:inline-flex")}>
                     <User aria-hidden="true" className="size-4.5" />
                     {t("account")}

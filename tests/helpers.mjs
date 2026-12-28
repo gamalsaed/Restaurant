@@ -10,7 +10,7 @@ const customer = "app/[locale]/(customer)";
 export const accountActions = await load(`${customer}/account/addresses/_actions/address.actions.ts`);
 export const addressService = await load("shared/_services/address.service.ts");
 export const addressActions = await load("shared/_actions/address.actions.ts");
-export const notificationActions = await load(`${customer}/_actions/notification.actions.ts`);
+export const notificationActions = await load("features/notifications/_actions/notification.actions.ts");
 export const checkoutActions = await load(`${customer}/checkout/_actions/checkout.actions.ts`);
 
 export const password = "test-password-1";

@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { cn } from "cn";
 import { Bell } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -9,22 +10,52 @@ import { ItemGroup } from "@/components/ui/item";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link, usePathname } from "@/i18n/navigation";
+import { useNotificationSound } from "../_hooks/use-notification-sound";
 import { useNotifications } from "../_hooks/use-notifications";
-import type { NotificationsProps } from "../_types/notification.types";
+import type { NotificationsPopoverProps } from "../_types/notification.types";
 import { NotificationItem } from "./notification-item";
+import { NotificationSoundToggle } from "./notification-sound-toggle";
 import { NotificationsError } from "./notifications-error";
 
 const recentCount = 5;
+const pollInterval = 10 * 1000;
 
-export function NavbarNotifications({ userId }: NotificationsProps) {
+const triggerStyles = {
+    customer: {
+        button: "ghost",
+        className: "min-w-11 px-0 text-primary lg:px-4",
+        icon: "size-4.5",
+        label: "max-lg:sr-only",
+    },
+    admin: {
+        button: "outline",
+        className: "h-9 min-w-9 px-0 text-xs md:min-w-0 md:px-3",
+        icon: "size-3.5",
+        label: "max-md:sr-only",
+    },
+} as const;
+
+export function NotificationsPopover({
+    userId,
+    audience,
+    variant = "customer",
+    viewAllHref,
+    ordersHref,
+    className,
+}: NotificationsPopoverProps) {
     const t = useTranslations("Notifications");
     const pathname = usePathname();
     const queryClient = useQueryClient();
-    const { data, error, isPending, refetch } = useNotifications(userId);
-    // The navbar stays when the page changes, so opening an order has to close the popover
+    const { data, error, isPending, isEnabled, refetch } = useNotifications(
+        audience,
+        userId,
+        pollInterval,
+    );
+    useNotificationSound(audience, userId, data?.pages[0].notifications);
+    // The header stays when the page changes, so opening an order has to close the popover
     const [open, setOpen] = useState(false);
 
-    // For the same reason nothing else would load it again while the customer moves around
+    // For the same reason nothing else would load it again while the user moves around
     useEffect(() => {
         queryClient.refetchQueries(
             { queryKey: ["notifications"], type: "active", stale: true },
@@ -34,19 +65,20 @@ export function NavbarNotifications({ userId }: NotificationsProps) {
 
     const recent = data?.pages[0].notifications.slice(0, recentCount) ?? [];
     const unreadCount = data?.pages[0].unreadCount ?? 0;
+    const styles = triggerStyles[variant];
 
     function changeOpen(isOpen: boolean) {
         setOpen(isOpen);
-        if (isOpen) refetch({ cancelRefetch: false });
+        if (isOpen && isEnabled) refetch({ cancelRefetch: false });
     }
 
     return (
         <Popover open={open} onOpenChange={changeOpen}>
             <PopoverTrigger
-                render={<Button variant="ghost" className="min-w-11 px-0 text-primary lg:px-4" />}
+                render={<Button variant={styles.button} className={cn(styles.className, className)} />}
             >
                 <span className="relative">
-                    <Bell aria-hidden="true" className="size-4.5" />
+                    <Bell aria-hidden="true" className={styles.icon} />
                     {unreadCount > 0 && (
                         <span
                             aria-hidden="true"
@@ -56,7 +88,7 @@ export function NavbarNotifications({ userId }: NotificationsProps) {
                         </span>
                     )}
                 </span>
-                <span className="max-lg:sr-only">{t("title")}</span>
+                <span className={styles.label}>{t("title")}</span>
                 {unreadCount > 0 && (
                     <span className="sr-only">{t("unread", { count: String(unreadCount) })}</span>
                 )}
@@ -66,8 +98,14 @@ export function NavbarNotifications({ userId }: NotificationsProps) {
                 align="end"
                 className="max-h-(--available-height) w-90 max-w-(--available-width) overflow-y-auto p-3.5"
             >
-                <PopoverTitle className="text-lg font-bold">{t("title")}</PopoverTitle>
-                {isPending && <Skeleton className="h-48 w-full" />}
+                <div className="flex items-center justify-between">
+                    <PopoverTitle className="text-lg font-bold">{t("title")}</PopoverTitle>
+                    <NotificationSoundToggle userId={userId} />
+                </div>
+                {!isEnabled && (
+                    <p className="py-4 text-center text-muted-foreground">{t("unavailable")}</p>
+                )}
+                {isEnabled && isPending && <Skeleton className="h-48 w-full" />}
                 {data && !error && recent.length === 0 && (
                     <p className="py-4 text-center text-muted-foreground">{t("emptyDescription")}</p>
                 )}
@@ -78,6 +116,7 @@ export function NavbarNotifications({ userId }: NotificationsProps) {
                                 key={notification.id}
                                 notification={notification}
                                 userId={userId}
+                                ordersHref={ordersHref}
                                 onOpen={() => setOpen(false)}
                             />
                         ))}
@@ -85,7 +124,7 @@ export function NavbarNotifications({ userId }: NotificationsProps) {
                 )}
                 {error && <NotificationsError error={error} onRetry={() => refetch()} />}
                 <Link
-                    href="/account/notifications"
+                    href={viewAllHref}
                     onClick={() => setOpen(false)}
                     className={buttonVariants({ variant: "outline" })}
                 >

@@ -13,7 +13,12 @@ import { Link } from "@/i18n/navigation";
 import { useMarkAsRead } from "../_hooks/use-notifications";
 import type { NotificationItemProps } from "../_types/notification.types";
 
-export function NotificationItem({ notification, userId, onOpen }: NotificationItemProps) {
+export function NotificationItem({
+  notification,
+  userId,
+  ordersHref,
+  onOpen,
+}: NotificationItemProps) {
   const t = useTranslations("Notifications");
   const { mutate: markAsRead } = useMarkAsRead(userId);
   const { id, type, orderNumber, isRead } = notification;
@@ -29,7 +34,7 @@ export function NotificationItem({ notification, userId, onOpen }: NotificationI
         variant="outline"
         size="sm"
         className={cn("flex-nowrap", isRead ? "bg-background" : "bg-error-surface")}
-        render={<Link href={`/account/orders/${orderNumber}`} onClick={open} />}
+        render={<Link href={`${ordersHref}/${orderNumber}`} onClick={open} />}
       >
         <ItemMedia variant="icon" className="text-primary">
           <Bell aria-hidden="true" className="size-4.5" />
