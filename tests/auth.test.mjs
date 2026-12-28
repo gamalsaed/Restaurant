@@ -9,6 +9,8 @@ import {
     authApi,
     checkoutActions,
     details,
+    notificationActions,
+    notifications,
     password,
     place,
     prisma,
@@ -27,8 +29,10 @@ async function expectAllRefused(headers, status) {
         await address("POST", "", { headers, body: place }),
         await address("PATCH", "?id=any", { headers, body }),
         await address("DELETE", "?id=any", { headers }),
+        await notifications("GET", "", { headers }),
+        await notifications("PATCH", "?id=any", { headers }),
     ];
-    assert.deepEqual(results.map((result) => result.status), Array(4).fill(status));
+    assert.deepEqual(results.map((result) => result.status), Array(results.length).fill(status));
 }
 
 const accountService = await load("app/[locale]/(customer)/account/_services/account.service.ts");
@@ -43,6 +47,7 @@ async function expectActionsRefused(headers, { href, error, status }) {
     }
     assert.deepEqual(await run(headers, () => addressActions.updateAddress("any", values)), { error });
     await assert.rejects(run(headers, () => checkoutActions.getSavedAddresses()), { status });
+    assert.deepEqual(await run(headers, () => notificationActions.markAsRead("any")), { error: "failed" });
 }
 
 before(() => addZone(0, 10, 20));

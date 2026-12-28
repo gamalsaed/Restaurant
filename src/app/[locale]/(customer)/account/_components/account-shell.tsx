@@ -12,7 +12,7 @@ export function AccountShell({ title, children }: AccountShellProps) {
     <SidebarProvider className="min-h-0 flex-1 flex-col md:flex-row-reverse">
       {/* It reads the URL, which isn't known at build time on the order details page */}
       <Suspense
-        fallback={<Skeleton className="h-84.5 w-full shrink-0 rounded-none md:h-auto md:w-64 lg:w-79" />}
+        fallback={<Skeleton className="h-97.5 w-full shrink-0 rounded-none md:h-auto md:w-64 lg:w-79" />}
       >
         <AccountNav />
       </Suspense>
