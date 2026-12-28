@@ -20,8 +20,9 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { Link } from "@/i18n/navigation";
+import { getCustomerAddresses } from "@/shared/_services/address.service";
+import { getUser } from "../_services/account.service";
 import { DeleteAddressButton } from "./_components/delete-address-button";
-import { getAddresses } from "./_services/address.service";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("AccountPage");
@@ -39,7 +40,8 @@ export default async function AddressesPage() {
 }
 
 async function Addresses() {
-  const addresses = await getAddresses();
+  const { id: customerId } = await getUser();
+  const addresses = await getCustomerAddresses(customerId, "oldest");
   const t = await getTranslations("AccountPage.addresses");
   const comma = (await getLocale()) === "ar" ? "، " : ", ";
 

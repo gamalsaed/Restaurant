@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { NextRequest } from "next/server.js";
+import { load, requestHeaders } from "./setup.mjs";
+
+export const { default: prisma } = await load("lib/prisma.ts");
+const authRoute = await load("app/api/auth/[...all]/route.ts");
+const addressRoute = await load("app/api/address/route.ts");
+const customer = "app/[locale]/(customer)";
+export const accountActions = await load(`${customer}/account/addresses/_actions/address.actions.ts`);
+export const addressService = await load("shared/_services/address.service.ts");
+export const addressActions = await load("shared/_actions/address.actions.ts");
+export const checkoutActions = await load(`${customer}/checkout/_actions/checkout.actions.ts`);
+
+export const password = "test-password-1";
+export const place = { label: "Home", formattedAddress: "12 Test Street", latitude: 5, longitude: 5 };
+export const details = { buildingNumber: "", floor: "", apartment: "", landmark: "", deliveryNotes: "" };
+let count = 0;
+
+async function send(route, method, url, { headers = {}, body } = {}) {
+    const request = new NextRequest(`http://localhost:3000/api${url}`, {
+        method,
+        headers: { ...(body && { "content-type": "application/json" }), ...headers },
+        body: body && JSON.stringify(body),
+    });
+    const response = await requestHeaders.run(request.headers, () => route[method](request));
+    // Better Auth answers unknown paths with plain text
+    const data = await response.json().catch(() => null);
+    return { status: response.status, headers: response.headers, data };
+}
+
+export const address = (method, query, options) => send(addressRoute, method, `/address${query}`, options);
+export const authApi = (method, path, options) => send(authRoute, method, `/auth${path}`, options);
+export const run = (headers, action) => requestHeaders.run(new Headers(headers), action);
+
+export const readSession = ({ headers, data }) => ({
+    id: data.user.id,
+    email: data.user.email,
+    rawToken: data.token,
+    // A web page sends its origin with the cookie, a mobile app sends only the token
+    cookie: { cookie: headers.getSetCookie()[0].split(";")[0], origin: "http://localhost:3000" },
+    bearer: { authorization: `Bearer ${headers.get("set-auth-token")}` },
+});
+
+export async function signUp(data) {
+    const email = `test${++count}@example.com`;
+    const result = await authApi("POST", "/sign-up/email", { body: { email, password, name: "Test User" } });
+    assert.equal(result.status, 200);
+    const user = readSession(result);
+    if (data) await prisma.user.update({ where: { id: user.id }, data });
+    return user;
+}
+
+export const signIn = (email) => authApi("POST", "/sign-in/email", { body: { email, password } });
+
+export async function addAddress(user) {
+    const { status, data } = await address("POST", "", { headers: user.bearer, body: place });
+    assert.equal(status, 201);
+    return data.address.id;
+}
+
+// A square zone. Every place used by the tests is inside or outside one of these
+const square = (from, to) => ({
+    type: "Polygon",
+    coordinates: [[[from, from], [to, from], [to, to], [from, to], [from, from]]],
+});
+
+export const addZone = (from, to, deliveryFee, isActive = true) =>
+    prisma.deliveryZone.create({
+        data: { nameAr: "Test", isActive, deliveryFee, boundary: square(from, to) },
+    });

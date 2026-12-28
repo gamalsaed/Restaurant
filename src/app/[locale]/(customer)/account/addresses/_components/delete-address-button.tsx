@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
@@ -21,8 +21,16 @@ import type { DeleteAddressButtonProps } from "../_types/address.types";
 
 export function DeleteAddressButton({ id, label }: DeleteAddressButtonProps) {
   const t = useTranslations("AccountPage.addresses");
+  const queryClient = useQueryClient();
   // The dialog goes away with its address when the list refreshes
-  const { mutate, isPending, isError } = useMutation({ mutationFn: () => deleteAddress(id) });
+  const { mutate, isPending, isError } = useMutation({
+    mutationFn: async () => {
+      const { error } = await deleteAddress(id);
+      if (error) throw new Error(error);
+    },
+    // Checkout must not offer an address that is gone
+    onSuccess: () => queryClient.resetQueries({ queryKey: ["addresses"] }),
+  });
 
   return (
     <AlertDialog>

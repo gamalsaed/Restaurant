@@ -173,38 +173,15 @@
       "buildingValue": "Building {value}",
       "floorValue": "Floor {value}",
       "apartmentValue": "Apartment {value}",
-      "label": "Address name",
-      "labelPlaceholder": "Home, Work…",
-      "useLocation": "Use my current location",
-      "locationHint": "Press it while you're at the place you want the order delivered to.",
-      "locationSet": "Location set",
-      "locationInaccurate": "Your browser only has a rough location, it can be off by up to {meters, number} meters. Open the site on your phone with GPS on, then press the button again.",
-      "locationBlocked": "Allow location in your browser settings, then try again.",
-      "locationError": "We couldn't get your location. Try again.",
-      "address": "Full address",
-      "addressPlaceholder": "El Hegaz St, Heliopolis, Cairo",
-      "streetNote": "This address was filled in automatically and may not be 100% accurate. Check it and edit it if needed.",
-      "streetError": "We couldn't find the address of your location. Please type it.",
-      "buildingNumber": "Building",
-      "floor": "Floor",
-      "apartment": "Apartment",
-      "landmark": "Landmark (optional)",
-      "landmarkPlaceholder": "Near El Hegaz Square",
-      "notes": "Notes for the driver (optional)",
-      "notesPlaceholder": "Call when you arrive",
-      "save": "Save address",
-      "saveError": "We couldn't save the address. Try again.",
       "delete": "Delete",
       "deleteOf": "Delete address {label}",
       "deleteDescription": "The address will be removed from your account, and you can't get it back.",
       "cancel": "Cancel",
       "deleteError": "We couldn't delete the address. Try again.",
-      "validation": {
-        "labelRequired": "Enter a name for the address",
-        "locationRequired": "Set your location first",
-        "addressTooShort": "Enter the full address",
-        "tooLong": "This must be {max, number} characters or fewer"
-      }
+      "editDescription": "Change the details below, or move the pin to a new place.",
+      "notFoundTitle": "Address not found",
+      "notFoundDescription": "It may have been deleted. Pick another one from your saved addresses.",
+      "backToList": "Saved addresses"
     },
     "orders": {
       "title": "My orders",
@@ -312,7 +289,8 @@
       "outside": "This place is outside our delivery area.",
       "ambiguous": "We couldn’t tell which delivery area this place is in. Pick a nearby place or contact us.",
       "unconfigured": "Delivery areas aren’t set up yet, so we can’t confirm your place right now.",
-      "error": "We couldn’t check the delivery area. Refresh the page and try again."
+      "error": "We couldn’t check the delivery area. Refresh the page and try again.",
+      "canStillSave": "You can still save it to your account, but we can’t deliver to it right now."
     },
     "confirm": "Confirm location",
     "details": {
@@ -331,7 +309,8 @@
       "deliveryNotesPlaceholder": "Call when you arrive",
       "landmark": "Landmark (optional)",
       "landmarkPlaceholder": "Near Hegaz Square",
-      "save": "Save address"
+      "save": "Save address",
+      "update": "Update address"
     },
     "validation": {
       "addressRequired": "Address is required",
@@ -340,11 +319,19 @@
     },
     "saveErrors": {
       "unauthorized": "Sign in to save your address.",
+      "forbidden": "This account can’t save addresses.",
       "invalid": "Some details aren’t valid. Check them and try again.",
       "server": "We couldn’t save the address. Please try again.",
       "outside": "This place is outside our delivery area.",
       "ambiguous": "We couldn’t tell which delivery area this place is in.",
-      "unconfigured": "Delivery areas aren’t set up yet."
+      "unconfigured": "Delivery areas aren’t set up yet.",
+      "not-found": "Address not found.",
+      "updateFailed": "We couldn’t update the address. Please try again."
+    },
+    "cancel": "Cancel",
+    "saved": {
+      "created": "Address created successfully",
+      "updated": "Address updated successfully"
     }
   },
   "Navbar": {
