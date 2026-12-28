@@ -1,4 +1,5 @@
 import { DiscountProvider } from "./_components/discount-provider";
+import { Toaster } from "@/components/ui/sonner";
 import { Navbar } from "./_components/navbar";
 import { Footer } from "./_components/footer";
 import { getProducts, getServerTime } from "./products/_services/product.service";
@@ -22,6 +23,7 @@ export default async function CustomerLayout({
         </DiscountProvider>
       </main>
       <Footer />
+      <Toaster position="top-center" />
     </div>
   );
 }

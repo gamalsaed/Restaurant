@@ -1,8 +1,9 @@
 import { getCartLines } from "@/app/[locale]/(customer)/cart/_utils/cart.utils";
 import type { CartItem } from "@/app/[locale]/(customer)/cart/_types/cart.types";
 import type { DiscountedProduct } from "@/app/[locale]/(customer)/products/_types/product.types";
+import type { Address } from "@/shared/_types/address.types";
 import type { CheckoutSchemaType } from "../_schema/checkout.schema";
-import type { CheckoutAddress, OrderSummaryLine } from "../_types/checkout.types";
+import type { OrderSummaryLine } from "../_types/checkout.types";
 
 // Browser only. Nothing writes this key yet, it should hold the same items as the cart
 function getUnsignedUserItems(): CartItem[] {
@@ -32,7 +33,7 @@ export function getOrderTotal(lines: OrderSummaryLine[], deliveryFee: number | n
   return lines.reduce((sum, line) => sum + line.total, deliveryFee ?? 0);
 }
 
-export function getFormValues(address?: CheckoutAddress): CheckoutSchemaType {
+export function getFormValues(address?: Address): CheckoutSchemaType {
   return {
     addressId: address?.id ?? "",
     buildingNumber: address?.buildingNumber ?? "",

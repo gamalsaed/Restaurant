@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { AccountShell } from "@/app/[locale]/(customer)/account/_components/account-shell";
 import { getUser } from "@/app/[locale]/(customer)/account/_services/account.service";
-import { AddressForm } from "../_components/address-form";
+import { AddressEditor } from "@/shared/components/address-editor/address-editor";
+import { AddressEditorShell } from "@/shared/components/address-editor/address-editor-shell";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("AccountPage");
@@ -10,16 +10,19 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function NewAddressPage() {
-  const t = await getTranslations("AccountPage.addresses");
+  const t = await getTranslations();
 
   return (
-    <AccountShell title={t("add")}>
+    <AddressEditorShell
+      title={t("AccountPage.addresses.add")}
+      description={t("AddressPage.description")}
+    >
       <NewAddress />
-    </AccountShell>
+    </AddressEditorShell>
   );
 }
 
 async function NewAddress() {
   await getUser();
-  return <AddressForm />;
+  return <AddressEditor mode="create" source="account" />;
 }

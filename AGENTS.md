@@ -110,4 +110,57 @@ products/
 - Don't build for "maybe later". Only build what was asked.
 - No extra wrappers, generic helpers or abstractions for something used once.
 - Don't add a new library if the project can already do it. If you really need one, ask first.
- 
+
+## 5. API and Server Action Security
+
+- Mark every API route and Server Action as public or protected. Private customer data and every change to it are protected by default.
+- Protected operations check the session on the server with Better Auth, through the helpers in `src/lib/api-auth.ts`. Both the web cookie and the mobile `Authorization: Bearer` token must work.
+- A cookie or token being there proves nothing. Only a session that Better Auth verified counts.
+- On every request, check that the account isn't banned or archived and that it has the role the operation needs. `requireUser` lets any role in, `requireCustomer` is for customers only.
+- Take identity, role and account status from the session and the database. Never from request data such as `userId`, `customerId`, `role`, `banned` or `archivedAt`.
+- Put the owner's id in the `where` of every query, update and delete on private data, even if you checked ownership before.
+- Validate all input on the server with Zod, and only write the fields you listed.
+- Return 401 when sign-in is missing or invalid, 403 when the account isn't allowed, and 404 when a private record is missing or belongs to someone else.
+- Protect each Server Action on its own, just like an API route. `proxy.ts`, layouts, hidden buttons and client checks are not security.
+- Keep the plugins in `src/lib/auth.ts` and `src/lib/auth-clinet.ts` matching, and follow the official docs for the installed Better Auth version.
+- Sign-up and profile updates must never set a role or an account status field.
+- Check public endpoints for private information they could reveal and for abuse, such as missing rate limits.
+- When you add or change a protected operation, test sign-in, roles, account status and ownership. Run `npm test`.
+- Keep secrets, tokens and private database details out of responses and logs.
+
+## 6. Shared Service Layer and API Architecture
+
+Server Components, Server Actions and API Routes check the user first, then call the same service. Only services talk to Prisma.
+
+```
+src/shared/
+├── _services/   address.service.ts, delivery-zone.service.ts   (server only)
+├── _schemas/    address.schema.ts, delivery-zone.schema.ts
+├── _types/      address.types.ts, delivery-zone.types.ts
+└── _utils/      delivery-zone.utils.ts, service-error.utils.ts
+```
+
+These rules are mandatory for every feature:
+
+1. Every business operation has one authoritative implementation, and it runs on the server.
+2. Shared business logic goes in server-only `_services` files. Use `src/shared/_services` when more than one feature or entry point needs it.
+3. API Routes are thin. They check sign-in and permissions, validate the request, call a service and format the HTTP response.
+4. Server Actions are thin. They check sign-in and permissions, validate the input, call a service and handle web things like redirects, refresh and translated messages.
+5. Server Components call services directly. They never fetch our own API.
+6. Client Components never import server-only services or Prisma.
+7. Mobile and external apps use API Routes.
+8. Web and mobile use the same service for the same operation.
+9. Every protected request and Server Action checks sign-in and permissions on the server by itself.
+10. Services take the user id from the verified session and put it in the `where` of the database query.
+11. Never accept an identity sent by the client as permission.
+12. Business Prisma queries go in services. Only auth code and the database setup may use Prisma elsewhere.
+13. Services know nothing about HTTP, UI, navigation, translations or framework request objects. For an expected failure they throw a `ServiceError`, and each entry point turns it into its own answer.
+14. Services import `"server-only"` and never use `"use server"`, because that would make them public.
+15. Don't repeat validation or business rules in API Routes, Server Actions and Server Components. Share the schema or the service.
+16. Keep how one feature shows things apart from the business logic others reuse.
+17. Before adding an endpoint or Server Action, look for a service that already does the job.
+18. Add a service only when it's needed. No layers or abstractions for "maybe later".
+19. When a shared rule changes, test everything that uses it, web and mobile API included.
+20. Mark public operations clearly, and never let them return private customer data.
+
+They apply to products, categories, addresses, cart, checkout, orders, delivery, drivers, notifications, the admin dashboard, restaurant settings, offers and discounts.

@@ -1,10 +1,12 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError } from "better-auth/api";
+import { admin, bearer, username } from "better-auth/plugins";
 import { after } from "next/server";
 import { z } from "zod";
 
 import { sendPasswordResetEmail } from "@/lib/email";
+import { roles } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 
 // Same rules as the sign-up and account forms, for requests that skip the forms
@@ -17,6 +19,17 @@ const checkUser = async (user: object) => {
     const { success, data } = userSchema.safeParse(user);
     if (!success) throw new APIError("BAD_REQUEST", { message: "Invalid name or phone number" });
     return { data };
+};
+
+// The admin plugin already refuses banned accounts, but it doesn't know about archived ones
+const refuseArchived = async ({ userId }: { userId: string }) => {
+    const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { archivedAt: true },
+    });
+    if (user?.archivedAt) {
+        throw new APIError("FORBIDDEN", { message: "This account is no longer active" });
+    }
 };
 
 export const auth = betterAuth({
@@ -38,6 +51,9 @@ export const auth = betterAuth({
         user: {
             create: { before: checkUser },
             update: { before: checkUser },
+        },
+        session: {
+            create: { before: refuseArchived },
         },
     },
 
@@ -61,4 +77,13 @@ export const auth = betterAuth({
         },
     },
     trustedOrigins: ["http://localhost:3000"],
+
+    plugins: [
+        username(),
+        admin({ roles }),
+        // For mobile apps. Only the signed token works, not the raw one saved in the database
+        bearer({ requireSignature: true }),
+    ],
+    // It would tell anyone which driver usernames exist
+    disabledPaths: ["/is-username-available"],
 });

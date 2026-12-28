@@ -1,0 +1,76 @@
+// Runs the real routes and actions against an empty Postgres in memory, never the one in .env
+import { AsyncLocalStorage } from "node:async_hooks";
+import fs from "node:fs";
+import { createRequire, registerHooks } from "node:module";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { PGlite } from "@electric-sql/pglite";
+import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
+
+const root = path.resolve(import.meta.dirname, "..");
+const ts = createRequire(import.meta.url)("typescript");
+
+export const requestHeaders = new AsyncLocalStorage();
+globalThis.testHeaders = requestHeaders;
+
+// The parts of Next.js that only work inside a running server
+const stubs = {
+    "server-only": "",
+    "next/headers": "export const headers = async () => globalThis.testHeaders.getStore();",
+    "next/cache": "export const refresh = () => {}; export const cacheLife = () => {};",
+    "next/server": "export const after = () => {};",
+    "next-intl/server":
+        "export const getLocale = async () => 'en'; export const getTranslations = async () => (key) => key;",
+    "@/i18n/navigation":
+        "export const redirect = ({ href }) => { throw Object.assign(new Error('redirect'), { href }); };",
+    "@/lib/email": "export const sendPasswordResetEmail = async () => {};",
+};
+
+const findFile = (file) =>
+    [file, `${file}.ts`, `${file}.tsx`].find((name) => fs.statSync(name, { throwIfNoEntry: false })?.isFile());
+
+registerHooks({
+    resolve(specifier, context, next) {
+        if (specifier in stubs) return { url: `stub:${specifier}`, shortCircuit: true };
+
+        const parent = context.parentURL ?? "";
+        let file;
+        if (specifier.startsWith("@/generated/")) file = findFile(path.join(root, specifier.slice(2)));
+        else if (specifier.startsWith("@/")) file = findFile(path.join(root, "src", specifier.slice(2)));
+        else if (specifier.startsWith(".") && parent.startsWith("file:") && !parent.includes("node_modules"))
+            file = findFile(path.resolve(path.dirname(fileURLToPath(parent)), specifier));
+
+        return file ? { url: pathToFileURL(file).href, shortCircuit: true } : next(specifier, context);
+    },
+    load(url, context, next) {
+        if (url.startsWith("stub:")) return { format: "module", source: stubs[url.slice(5)], shortCircuit: true };
+        if (!/\.tsx?$/.test(url)) return next(url, context);
+
+        const { outputText } = ts.transpileModule(fs.readFileSync(fileURLToPath(url), "utf8"), {
+            compilerOptions: { module: "esnext", target: "es2022", jsx: "react-jsx" },
+        });
+        return { format: "module", source: outputText, shortCircuit: true };
+    },
+});
+
+const db = await PGlite.create();
+const migrations = path.join(root, "prisma/migrations");
+for (const name of fs.readdirSync(migrations).sort()) {
+    const file = path.join(migrations, name, "migration.sql");
+    if (fs.existsSync(file)) await db.exec(fs.readFileSync(file, "utf8"));
+}
+
+const server = new PGLiteSocketServer({ db, port: 0, maxConnections: 20 });
+await server.start();
+
+process.env.DATABASE_URL = `postgresql://postgres:postgres@${server.getServerConn()}/postgres?sslmode=disable`;
+process.env.BETTER_AUTH_URL = "http://localhost:3000";
+process.env.BETTER_AUTH_SECRET = "only-for-tests-0123456789-abcdefghij";
+
+export const load = (file) => import(pathToFileURL(path.join(root, "src", file)).href);
+
+export async function stop(prisma) {
+    await prisma.$disconnect();
+    await server.stop();
+    await db.close();
+}

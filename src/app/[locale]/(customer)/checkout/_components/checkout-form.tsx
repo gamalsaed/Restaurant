@@ -84,10 +84,11 @@ export function CheckoutForm({ lines, addresses }: CheckoutFormProps) {
 
           <Link
             href="/add-new-address"
-            className={buttonVariants({ variant: "outline", className: "w-full" })}
           >
-            {t("address.pickOnMap")}
-            <MapPin aria-hidden="true" className="size-4.5" />
+            <Button variant="outline" className="w-full m-0" >
+              {t("address.pickOnMap")}
+              <MapPin aria-hidden="true" className="size-4.5" />
+            </Button>
           </Link>
           <ErrorField error={errors.addressId} />
 
