@@ -21,6 +21,7 @@ const links = [
   { href: "/account/password", label: "password" },
   { href: "/account/addresses", label: "addresses" },
   { href: "/account/orders", label: "orders" },
+  { href: "/account/notifications", label: "notifications" },
 ] as const;
 
 export function AccountNav() {

@@ -17,7 +17,7 @@ export function NavbarAccount() {
     if (session) {
         return (
             <>
-                <NavbarNotifications />
+                <NavbarNotifications key={session.user.id} userId={session.user.id} />
                 <Link href="/account" className={cn(linkClass, "md:inline-flex")}>
                     <User aria-hidden="true" className="size-4.5" />
                     {t("account")}

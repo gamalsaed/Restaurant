@@ -129,7 +129,8 @@
       "profile": "Personal details",
       "password": "Change password",
       "addresses": "Saved addresses",
-      "orders": "My orders"
+      "orders": "My orders",
+      "notifications": "Notifications"
     },
     "overview": {
       "title": "My account",
@@ -357,7 +358,14 @@
   "Notifications": {
     "title": "Notifications",
     "new": "New",
-    "sampleData": "A preview of order notifications; all data is sample data.",
+    "description": "Follow your order updates in one place.",
+    "unread": "{count} unread",
+    "viewAll": "View all notifications",
+    "showMore": "Show more",
+    "emptyTitle": "No notifications yet",
+    "emptyDescription": "Updates about your orders will appear here.",
+    "loadError": "We couldn't load your notifications. Try again.",
+    "markError": "We couldn't mark this notification as read, so it will stay new.",
     "types": {
       "NEW_ORDER": {
         "title": "Your order was sent",
