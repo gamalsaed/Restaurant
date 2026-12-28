@@ -523,5 +523,29 @@
     "FAILED_DELIVERY": "Failed delivery",
     "REJECTED": "Rejected",
     "CANCELLED": "Cancelled"
+  },
+  "Admin": {
+    "Sidebar": {
+      "brand": "El Beida Abu Shahd",
+      "tagline": "Restaurant operating system",
+      "section": "Admin area",
+      "open": "Open admin menu",
+      "close": "Close menu",
+      "nav": {
+        "overview": "Overview",
+        "orders": "Orders",
+        "menu": "Menu management",
+        "categories": "Categories",
+        "customers": "Customers",
+        "delivery": "Delivery drivers",
+        "reports": "Reports",
+        "notifications": "Notifications",
+        "settings": "Settings"
+      },
+      "environment": {
+        "title": "Demo environment",
+        "description": "All operating figures are samples"
+      }
+    }
   }
 }
