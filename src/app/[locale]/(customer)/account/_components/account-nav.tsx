@@ -16,7 +16,8 @@ import { authClient } from "@/lib/auth-clinet";
 import { ErrorBox } from "@/shared/components/error-box";
 
 const links = [
-  { href: "/account", label: "profile" },
+  { href: "/account", label: "overview" },
+  { href: "/account/profile", label: "profile" },
   { href: "/account/password", label: "password" },
   { href: "/account/addresses", label: "addresses" },
   { href: "/account/orders", label: "orders" },
@@ -27,9 +28,9 @@ export function AccountNav() {
   const pathname = usePathname();
   const router = useRouter();
 
-  // The order details page keeps "orders" selected
+  // Pages inside a section keep it selected, but every page is inside "/account"
   const isCurrent = (href: string) =>
-    href === "/account" ? pathname === href : pathname.startsWith(href);
+    pathname === href || (href !== "/account" && pathname.startsWith(`${href}/`));
 
   const { mutate: signOut, isPending, error } = useMutation({
     mutationFn: async () => {

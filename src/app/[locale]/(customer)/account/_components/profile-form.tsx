@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,19 +19,29 @@ export function ProfileForm({ user }: ProfileFormProps) {
   const t = useTranslations("AccountPage");
   const validation = useTranslations("AccountPage.validation");
   const router = useRouter();
-  const { register, handleSubmit, formState: { errors } } = useForm({
+  const { register, handleSubmit, reset, formState: { errors } } = useForm({
     resolver: zodResolver(createProfileSchema(validation)),
     defaultValues: { name: user.name, phoneNumber: user.phoneNumber ?? "" },
   });
 
-  const { mutate, isPending, isSuccess, error } = useMutation({
+  const { mutate, isPending, error, reset: clearError } = useMutation({
     mutationFn: async (data: ProfileSchemaType) => {
       const { error } = await authClient.updateUser(data);
       if (error) throw new Error(t("edit.error"));
     },
-    // The page is rendered on the server, so ask for the new data
-    onSuccess: () => router.refresh(),
+    onSuccess: (_, data) => {
+      reset(data);
+      toast.success(t("edit.success"));
+      router.push("/account");
+    },
   });
+
+  const cancel = () => {
+    // Next keeps the page in memory, so the unsaved values would still be here next time
+    reset();
+    clearError();
+    router.push("/account");
+  };
 
   return (
     <form noValidate className="flex flex-col gap-3.5" onSubmit={handleSubmit((data) => mutate(data))}>
@@ -83,13 +94,15 @@ export function ProfileForm({ user }: ProfileFormProps) {
       </div>
 
       <ErrorBox error={error?.message} />
-      {isSuccess && (
-        <p role="status" className="text-sm font-bold text-success">{t("edit.success")}</p>
-      )}
 
-      <Button type="submit" loading={isPending} disabled={isPending} className="self-end">
-        {t("edit.submit")}
-      </Button>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" disabled={isPending} onClick={cancel}>
+          {t("edit.cancel")}
+        </Button>
+        <Button type="submit" loading={isPending} disabled={isPending}>
+          {t("edit.submit")}
+        </Button>
+      </div>
     </form>
   );
 }

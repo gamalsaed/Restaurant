@@ -125,16 +125,25 @@
     "signOutError": "We couldn't sign you out. Try again.",
     "nav": {
       "label": "Account pages",
+      "overview": "Overview",
       "profile": "Personal details",
       "password": "Change password",
       "addresses": "Saved addresses",
       "orders": "My orders"
+    },
+    "overview": {
+      "title": "My account",
+      "welcome": "Welcome, {name}",
+      "name": "Full name",
+      "edit": "Edit profile",
+      "notProvided": "Not provided"
     },
     "edit": {
       "contact": "Contact details",
       "name": "Full name",
       "emailHint": "You sign in with this email, so it can't be changed here.",
       "submit": "Save changes",
+      "cancel": "Cancel",
       "success": "Your details were saved.",
       "error": "We couldn't save your changes. Try again."
     },
