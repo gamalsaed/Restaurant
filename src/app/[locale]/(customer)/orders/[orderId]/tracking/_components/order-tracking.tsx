@@ -8,6 +8,7 @@ import { Link } from "@/i18n/navigation";
 import type { CustomerOrderDetails } from "@/shared/_types/customer-order.types";
 import { SavedOrderCards } from "@/shared/components/saved-order-cards";
 import { ReorderButton } from "./reorder-button";
+import { TrackingStateDetails } from "./tracking-state-details";
 import { TrackingTimeline } from "./tracking-timeline";
 
 // The colors and icons of the shared status badge, this screen only words them differently
@@ -52,6 +53,9 @@ export function OrderTracking({
         <p className="text-[15px] leading-5.5 text-muted-foreground">
           {t(`states.${order.status}.description`)}
         </p>
+        {order.stateDetails && (
+          <TrackingStateDetails details={order.stateDetails} timeZone={timeZone} />
+        )}
       </header>
 
       <div className="grid grid-cols-1 gap-4.5 lg:grid-cols-[minmax(0,68fr)_minmax(0,31fr)] lg:items-start lg:gap-6">

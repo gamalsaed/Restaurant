@@ -2,7 +2,11 @@ import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
-import type { CustomerOrderDetails } from "../_types/customer-order.types";
+import type {
+  CustomerOrderDetails,
+  CustomerOrderStateDetails,
+} from "../_types/customer-order.types";
+import { getOrderState } from "../_utils/order-state.utils";
 import { ServiceError } from "../_utils/service-error.utils";
 
 // Everything here comes from what the order saved, never from today's menu or addresses
@@ -56,10 +60,15 @@ const orderSelect = {
     select: { action: true, fromStatus: true, toStatus: true, createdAt: true },
   },
   attempts: {
-    // The driver who has the order now, not the ones before. Only name and phone are for customers
-    where: { status: "ASSIGNED" },
-    take: 1,
-    select: { driver: { select: { user: { select: { name: true, phoneNumber: true } } } } },
+    orderBy: { attemptNumber: "asc" },
+    // No driver and no notes here, those are private
+    select: {
+      status: true,
+      resolution: true,
+      resolvedAt: true,
+      completedAt: true,
+      failureReason: true,
+    },
   },
 } satisfies Prisma.OrderSelect;
 
@@ -85,9 +94,58 @@ const toStatusHistory = (events: OrderRow["events"]) =>
     )
     .map(({ toStatus, createdAt }) => ({ status: toStatus, createdAt: createdAt.toISOString() }));
 
-function toOrderDetails({ events, items, attempts, ...order }: OrderRow): CustomerOrderDetails {
-  const driver = attempts[0]?.driver.user;
+// Read only while it can be shown: the driver who has the order now, never one before
+async function findCurrentDriver(customerId: string, orderId: string) {
+  const attempt = await prisma.deliveryAttempt.findFirst({
+    where: { orderId, status: "ASSIGNED", order: { customerId, status: "OUT_FOR_DELIVERY" } },
+    select: { driver: { select: { user: { select: { name: true, phoneNumber: true } } } } },
+  });
+  const user = attempt?.driver.user;
+  return user && { name: user.name, phone: user.phoneNumber };
+}
 
+async function getStateDetails(
+  customerId: string,
+  { id: orderId, status }: Pick<OrderRow, "id" | "status">,
+  attempts: OrderRow["attempts"],
+): Promise<CustomerOrderStateDetails | undefined> {
+  const state = getOrderState({ status, deliveryAttempts: attempts });
+
+  switch (state) {
+    case "REJECTED":
+    case "CANCELLED": {
+      // The one reason a customer may read. Other events can hold the restaurant's own notes
+      const event = await prisma.orderEvent.findFirst({
+        where: { orderId, action: state, order: { customerId } },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: { reason: true, createdAt: true },
+      });
+      return { state, reason: event?.reason ?? null, at: event?.createdAt.toISOString() ?? null };
+    }
+    case "REASSIGNED": {
+      const attempt = attempts.findLast(({ resolution }) => resolution === "REASSIGNED");
+      return { state, at: attempt?.resolvedAt?.toISOString() ?? null };
+    }
+    case "FAILED_DELIVERY":
+    case "FAILURE_CLOSED": {
+      const failed = attempts.findLast((attempt) => attempt.status === "FAILED");
+      const failure = {
+        failureReason: failed?.failureReason ?? null,
+        at: failed?.completedAt?.toISOString() ?? null,
+      };
+      if (state === "FAILED_DELIVERY") return { state, ...failure };
+
+      const closedAt = attempts.at(-1)?.resolvedAt?.toISOString() ?? null;
+      return { state, ...failure, closedAt };
+    }
+  }
+}
+
+function toOrderDetails({
+  events,
+  items,
+  ...order
+}: Omit<OrderRow, "attempts">): CustomerOrderDetails {
   return {
     ...order,
     subtotal: order.subtotal.toFixed(2),
@@ -103,8 +161,6 @@ function toOrderDetails({ events, items, attempts, ...order }: OrderRow): Custom
       extras: item.extras.map((extra) => ({ ...extra, unitPrice: extra.unitPrice.toFixed(2) })),
     })),
     statusHistory: toStatusHistory(events),
-    ...(order.status === "OUT_FOR_DELIVERY" &&
-      driver && { driver: { name: driver.name, phone: driver.phoneNumber } }),
   };
 }
 
@@ -116,5 +172,16 @@ export async function getCustomerOrderDetails(
   const order = await findCustomerOrder(customerId, { id: orderId });
   if (!order) throw new ServiceError("not-found", "Order not found");
 
-  return toOrderDetails(order);
+  // Attempts only feed the state details, the customer never gets the list
+  const { attempts, ...row } = order;
+  const [driver, stateDetails] = await Promise.all([
+    row.status === "OUT_FOR_DELIVERY" ? findCurrentDriver(customerId, row.id) : null,
+    getStateDetails(customerId, row, attempts),
+  ]);
+
+  return {
+    ...toOrderDetails(row),
+    ...(driver && { driver }),
+    ...(stateDetails && { stateDetails }),
+  };
 }

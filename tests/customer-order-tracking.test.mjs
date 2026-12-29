@@ -273,3 +273,247 @@ test("both languages have the same tracking texts", () => {
     assert.deepEqual(en, ar);
 });
 
+
+// ---------- Exceptional states ----------
+
+const { DeliveryFailureReason } = await load("../generated/prisma/enums.ts");
+const texts = (locale) => messages(locale).OrderTrackingPage;
+// The saved words as they come out on the screen
+const reasonLine = (locale, reason) => texts(locale).reason.replace("{reason}", reason);
+// Cancelled, rejected and failed orders: four grey numbered rows, nothing ticked or highlighted
+function assertOutline(html) {
+    const list = html.slice(html.indexOf("<ol"), html.indexOf("</ol>"));
+    assert.equal((list.match(/<li[ >]/g) ?? []).length, 4);
+    for (const mark of ["aria-current", "bg-error-surface", "bg-success-surface", "lucide-check", "<time"]) {
+        assert.equal(list.includes(mark), false, mark);
+    }
+    assert.deepEqual([...list.matchAll(/aria-hidden="true"[^>]*>(\d)</g)].map(([, number]) => number), ["1", "2", "3", "4"]);
+}
+const failedAttempt = (driver, attemptNumber, data) => ({ ...attempt(driver, attemptNumber, "FAILED"), ...data });
+const event = (action, createdAt, reason = null) => ({
+    action, createdAt, reason, actorId: admin.id,
+    fromStatus: action === "REJECTED" ? "PENDING" : "IN_PROGRESS", toStatus: action,
+});
+
+test("a rejected or cancelled order shows the reason and time the admin's action saved", async () => {
+    for (const [name, status, from, reason] of [
+        ["reject", "REJECTED", "PENDING", "An item ran out"],
+        ["cancel", "CANCELLED", "IN_PROGRESS", "الطلب اتكرر <b>مرتين</b>"],
+    ]) {
+        const order = await addOrder(customer.id, { status: from });
+        const done = await orderAction(name, order.id, { headers: admin.cookie, body: { reason } });
+        assert.equal(done.status, 200);
+        const saved = await prisma.orderEvent.findFirst({ where: { orderId: order.id, action: status } });
+
+        for (const headers of [customer.cookie, customer.bearer]) {
+            const { body } = await readApi(order.id, headers);
+            assert.deepEqual(body.data.stateDetails, { state: status, reason, at: saved.createdAt.toISOString() });
+            assert.equal(JSON.stringify(body).includes(admin.id), false);
+        }
+        for (const locale of locales) {
+            const html = render(OrderTracking, await getOrder(order), locale);
+            // The words stay text, they never become markup
+            const shown = reason.replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+            assert.ok(html.includes(reasonLine(locale, shown)), `${status} ${locale}`);
+            assert.deepEqual(times(html), [saved.createdAt.toISOString()]);
+            assert.ok(text(html).includes(texts(locale).times[status].split("{time}")[0]));
+            assert.ok(html.includes(texts(locale).states[status].title));
+            assert.ok(html.includes('href="/menu"'));
+            assert.equal(html.includes(`>${texts(locale).reorder.button}<`), false);
+            assertOutline(html);
+        }
+    }
+});
+
+test("only the latest event of the same kind gives the reason, and a long one can wrap", async () => {
+    const long = "x".repeat(500);
+    for (const status of ["REJECTED", "CANCELLED"]) {
+        const order = await addOrder(customer.id, { status, events: { create: [
+            event(status, at("30"), long),
+            event(status, at("10"), "An older reason"),
+            { ...event("ACCEPTED", at("40"), "Another event's words"), toStatus: "IN_PROGRESS" },
+        ] } });
+        const details = await getOrder(order);
+        assert.deepEqual(details.stateDetails, { state: status, reason: long, at: at("30") });
+        const json = JSON.stringify(details);
+        assert.equal(json.includes("An older reason") || json.includes("Another event"), false);
+        assert.match(render(OrderTracking, details), /wrap-anywhere">Reason: <bdi>x{500}<\/bdi>/);
+    }
+});
+
+test("a missing rejection or cancellation reason is not made up", async () => {
+    for (const status of ["REJECTED", "CANCELLED"]) {
+        for (const [events, time] of [[[event(status, at("10"))], at("10")], [[], null]]) {
+            const details = await getOrder(await addOrder(customer.id, { status, events: { create: events } }));
+            assert.deepEqual(details.stateDetails, { state: status, reason: null, at: time });
+            for (const locale of locales) {
+                const html = render(OrderTracking, details, locale);
+                assert.equal(html.includes(reasonLine(locale, "").split("<bdi>")[0]), false);
+                assert.deepEqual(times(html), time ? [time] : []);
+                assertOutline(html);
+            }
+        }
+    }
+});
+
+test("a failed delivery shows each reason in the customer's language, never the note", async () => {
+    const driver = await addDriver("Failed Driver");
+    for (const failureReason of Object.values(DeliveryFailureReason)) {
+        const order = await addOrder(customer.id, {
+            status: "FAILED_DELIVERY",
+            attempts: { create: [failedAttempt(driver, 1, { failureReason, completedAt: at("40") })] },
+        });
+        const { body } = await readApi(order.id);
+        assert.deepEqual(body.data.stateDetails, { state: "FAILED_DELIVERY", failureReason, at: at("40") });
+        for (const secret of ["Private note", "Failed Driver", phone, driver.id, admin.id]) {
+            assert.equal(JSON.stringify(body).includes(secret), false, secret);
+        }
+        for (const locale of locales) {
+            const html = render(OrderTracking, body.data, locale);
+            const label = texts(locale).failureReasons[failureReason];
+            // The apostrophes are escaped in HTML
+            assert.ok(html.includes(reasonLine(locale, label.replaceAll("'", "&#x27;"))), `${failureReason} ${locale}`);
+            assert.equal(html.includes(failureReason), false);
+            assert.equal(html.includes("Private note") || html.includes(texts(locale).closed), false);
+            assert.deepEqual(times(html), [at("40")]);
+            assertOutline(html);
+        }
+    }
+});
+
+test("a failed delivery without a saved reason or time shows neither", async () => {
+    const driver = await addDriver("Failed Driver");
+    for (const attempts of [undefined, { create: [failedAttempt(driver, 1)] }]) {
+        const details = await getOrder(await addOrder(customer.id, { status: "FAILED_DELIVERY", attempts }));
+        assert.deepEqual(details.stateDetails, { state: "FAILED_DELIVERY", failureReason: null, at: null });
+        const html = render(OrderTracking, details);
+        assert.equal(html.includes("Reason:"), false);
+        assert.deepEqual(times(html), []);
+        assertOutline(html);
+    }
+});
+
+test("an order the admin reassigns stays out for delivery, with the new driver and the saved time", async () => {
+    const first = await addDriver("First Driver", { phoneNumber: "01011111111" });
+    const second = await addDriver("Second Driver", { phoneNumber: "01022222222" });
+    const order = await addOrder(customer.id, {
+        status: "FAILED_DELIVERY", createdAt: at("00"),
+        attempts: { create: [failedAttempt(first, 1, { failureReason: "NO_ANSWER", completedAt: at("40") })] },
+    });
+    const failed = await prisma.deliveryAttempt.findFirst({ where: { orderId: order.id } });
+    const done = await orderAction("reassign", order.id, {
+        headers: admin.cookie, body: { driverId: second.id, expectedAttemptId: failed.id },
+    });
+    assert.equal(done.status, 200);
+    const { resolvedAt } = await prisma.deliveryAttempt.findUnique({ where: { id: failed.id } });
+
+    for (const headers of [customer.cookie, customer.bearer]) {
+        const { body } = await readApi(order.id, headers);
+        assert.equal(body.data.status, "OUT_FOR_DELIVERY");
+        assert.deepEqual(body.data.stateDetails, { state: "REASSIGNED", at: resolvedAt.toISOString() });
+        assert.deepEqual(body.data.driver, { name: "Second Driver", phone: "01022222222" });
+        const json = JSON.stringify(body);
+        for (const secret of ["First Driver", "01011111111", first.id, first.email, "NO_ANSWER", "Private note", admin.id]) {
+            assert.equal(json.includes(secret), false, secret);
+        }
+    }
+    for (const locale of locales) {
+        const html = render(OrderTracking, await getOrder(order), locale);
+        assert.ok(html.includes(texts(locale).reassigned));
+        assert.ok(html.includes(texts(locale).states.OUT_FOR_DELIVERY.title));
+        assert.match(html, /<bdi>Second Driver<\/bdi>/);
+        assert.equal((html.match(/aria-current="step"/g) ?? []).length, 1);
+        assert.equal(html.includes(texts(locale).outline), false);
+        // Sent out again first, under the title. Then the timeline: sent, and on the way at the same moment
+        assert.deepEqual(times(html), [resolvedAt.toISOString(), at("00"), resolvedAt.toISOString()]);
+        assert.ok(html.includes('href="/account/orders/'));
+    }
+
+    // Once it arrives there is nothing left to say about the reassignment
+    await prisma.order.update({ where: { id: order.id }, data: { status: "DELIVERED" } });
+    assert.equal("stateDetails" in (await getOrder(order)), false);
+});
+
+test("with many attempts, each state takes the right one", async () => {
+    const driver = await addDriver("Attempt Driver");
+    const reassigned = (attemptNumber, minute, failureReason) => failedAttempt(driver, attemptNumber, {
+        failureReason, completedAt: at(minute), resolution: "REASSIGNED", resolvedAt: at(String(Number(minute) + 1)),
+    });
+    const addWith = async (status, attempts) =>
+        getOrder(await addOrder(customer.id, { status, attempts: { create: attempts } }));
+
+    // Saved out of order, the attempt number decides
+    const out = await addWith("OUT_FOR_DELIVERY", [reassigned(2, "30", "OTHER"), reassigned(1, "10", "OTHER"), attempt(driver, 3)]);
+    assert.deepEqual(out.stateDetails, { state: "REASSIGNED", at: at("31") });
+
+    const failedAgain = await addWith("FAILED_DELIVERY", [
+        reassigned(1, "10", "PHONE_OFF"), failedAttempt(driver, 2, { failureReason: "WRONG_ADDRESS", completedAt: at("30") }),
+    ]);
+    assert.deepEqual(failedAgain.stateDetails, { state: "FAILED_DELIVERY", failureReason: "WRONG_ADDRESS", at: at("30") });
+
+    // Like the admin, only the latest attempt closes the case
+    const notClosed = await addWith("FAILED_DELIVERY", [
+        failedAttempt(driver, 1, { resolution: "CLOSED", resolvedAt: at("11") }), failedAttempt(driver, 2),
+    ]);
+    assert.equal(notClosed.stateDetails.state, "FAILED_DELIVERY");
+
+    // No saved reassignment time, so only the words
+    const untimed = await addWith("OUT_FOR_DELIVERY", [failedAttempt(driver, 1, { resolution: "REASSIGNED" }), attempt(driver, 2)]);
+    assert.deepEqual(untimed.stateDetails, { state: "REASSIGNED", at: null });
+
+    const first = await addWith("OUT_FOR_DELIVERY", [attempt(driver, 1)]);
+    assert.equal("stateDetails" in first, false);
+});
+
+test("a closed failure shows the failure and then the closing, without the closing note", async () => {
+    const driver = await addDriver("Closed Driver");
+    const order = await addOrder(customer.id, {
+        status: "FAILED_DELIVERY",
+        attempts: { create: [failedAttempt(driver, 1, { failureReason: "CUSTOMER_ABSENT", completedAt: at("40") })] },
+    });
+    assert.equal((await getOrder(order)).stateDetails.state, "FAILED_DELIVERY");
+    const done = await orderAction("close-failure", order.id, { headers: admin.cookie, body: { reason: "Internal closing words" } });
+    assert.equal(done.status, 200);
+    const { resolvedAt } = await prisma.deliveryAttempt.findFirst({ where: { orderId: order.id } });
+    const closedAt = resolvedAt.toISOString();
+
+    for (const headers of [customer.cookie, customer.bearer]) {
+        const { body } = await readApi(order.id, headers);
+        assert.equal(body.data.status, "FAILED_DELIVERY");
+        assert.deepEqual(body.data.stateDetails, { state: "FAILURE_CLOSED", failureReason: "CUSTOMER_ABSENT", at: at("40"), closedAt });
+        for (const secret of ["Internal closing words", "Private note", "Closed Driver", phone, driver.id, admin.id]) {
+            assert.equal(JSON.stringify(body).includes(secret), false, secret);
+        }
+    }
+    for (const locale of locales) {
+        const html = render(OrderTracking, await getOrder(order), locale);
+        assert.ok(html.includes(texts(locale).states.FAILED_DELIVERY.title));
+        assert.ok(html.includes(texts(locale).failureReasons.CUSTOMER_ABSENT.replaceAll("'", "&#x27;")));
+        assert.ok(html.indexOf(`dateTime="${at("40")}"`) < html.indexOf(texts(locale).closed));
+        assert.deepEqual(times(html), [at("40"), closedAt]);
+        assert.equal(html.includes("Internal closing words"), false);
+        assert.ok(html.includes('href="/menu"'));
+        assertOutline(html);
+    }
+    // The same times in the restaurant's zone, whatever it is
+    assert.match(text(render(OrderTracking, await getOrder(order), "en", "Africa/Cairo")), /Delivery failed: January 5 at 3:40\sPM/);
+    assert.match(text(render(OrderTracking, await getOrder(order), "en", "UTC")), /Delivery failed: January 5 at 1:40\sPM/);
+});
+
+test("the reason and driver details of another customer's order are never read", async () => {
+    const driver = await addDriver("Owned Driver");
+    for (const data of [
+        { status: "REJECTED", events: { create: [event("REJECTED", at("10"), "Owned reason")] } },
+        { status: "FAILED_DELIVERY", attempts: { create: [failedAttempt(driver, 1, { failureReason: "OTHER" })] } },
+        { status: "OUT_FOR_DELIVERY", attempts: { create: [attempt(driver, 1)] } },
+    ]) {
+        const order = await addOrder(customer.id, data);
+        for (const headers of [other.cookie, other.bearer]) {
+            const { status, body } = await readApi(order.id, headers);
+            assert.equal(status, 404);
+            assert.equal(/Owned|OTHER/.test(JSON.stringify(body)), false);
+        }
+        assert.equal((await readApi(order.id, {})).status, 401);
+        await assert.rejects(getCustomerOrderDetails(other.id, order.id), { code: "not-found" });
+    }
+});

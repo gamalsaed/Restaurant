@@ -716,3 +716,44 @@ Planned for the whole feature: placing real orders, confirmation, status trackin
 - Full suite: 442 of 442 passed, 13 of them new. `npx tsc --noEmit`, `npx eslint src tests` and `npm run build` passed.
 - Layout: all seven statuses in both languages, drawn with made-up data and the built CSS in headless Chrome at 320, 375, 768 and 1280 px. Nothing overflowed. This was a one-time check, not part of the suite, and it used a fallback font.
 - **Not checked:** clicking Reorder in a real signed-in browser. The tests cover the server action, the item matching and the button's place on the screen, but not the click, the messages or the move to the cart.
+
+### Customer Following Up — TASK 08: Exceptional order states — implemented, waiting for review
+
+**How each state is decided**
+
+| State | Rule | What the customer sees | Time shown |
+|---|---|---|---|
+| `REJECTED` | order status | `reason` of the latest `REJECTED` event | that event's `createdAt` |
+| `CANCELLED` | order status | `reason` of the latest `CANCELLED` event | that event's `createdAt` |
+| `FAILED_DELIVERY` | order status | `failureReason` of the latest `FAILED` attempt, translated | that attempt's `completedAt` |
+| `REASSIGNED` (derived) | `OUT_FOR_DELIVERY` and any attempt resolved `REASSIGNED` | sent out again, with the current driver | `resolvedAt` of the latest reassigned attempt |
+| `FAILURE_CLOSED` (derived) | `FAILED_DELIVERY` and the latest attempt resolved `CLOSED` | the failure, then that the case is closed | failure time and `resolvedAt` |
+
+- A missing reason or time is left out, nothing is made up.
+- The two derived rules are the admin's own. They moved to `shared/_utils/order-state.utils.ts`, and the admin's `order-details.utils.ts` re-exports them, so its behaviour is the same.
+- No new `OrderStatus`, migration, dependency or endpoint.
+
+**Data and privacy**
+- `getCustomerOrderDetails` and `GET /api/orders/[orderId]` have an optional `stateDetails`. The key is missing for every other state.
+- Every private query keeps `customerId` in its `where`.
+- `failureNote` and `resolutionNote` are not read for customers. No app code writes `failureNote` yet, and the admin screen treats it as internal. `resolutionNote` belongs to closing a case, which sends the customer nothing.
+- No admin, actor or driver ids, and nothing about earlier drivers.
+
+**Screen**
+- The reason and times are under the status description. The four timeline rows stay grey and numbered, and the actions and Reorder are unchanged.
+- Figma has no frames for Reassigned or Failure Closed. Its “Contact restaurant” button and “status is final” note were left out: there is no real restaurant number to call.
+
+**Limits**
+- **For the owner to decide:** the admin reject and cancel dialogs only say the reason is saved in the activity log. Customers now read it, including reasons typed before this task.
+- Nothing in the app records a failed delivery yet (there is no driver flow), so the failed, reassigned and closed states only appear for data written another way.
+- A typed reason is shown as written, it is not translated.
+- No automatic updates, the page is reloaded to see a change.
+
+**Files**
+- New: `shared/_utils/order-state.utils.ts`, `orders/[orderId]/tracking/_components/tracking-state-details.tsx`.
+- Changed: `customer-order.service.ts`, `customer-order.types.ts`, `order-tracking.tsx`, the admin `order-details.utils.ts`, both message files, `tests/customer-order-tracking.test.mjs` (9 tests added, no old test changed).
+
+**Results (2026-12-30)**
+- Full suite: 451 of 451 passed. `npx tsc --noEmit`, `npx eslint src tests` and `npm run build` passed.
+- Layout: rejected, cancelled, failed, reassigned and closed in both languages, drawn with made-up data and the built CSS in headless Chrome at 320, 375, 768 and 1280 px. Nothing overflowed, long reasons wrap. A one-time check with a fallback font.
+- **Not checked:** the screen in a real signed-in browser with database orders.

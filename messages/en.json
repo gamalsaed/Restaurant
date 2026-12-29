@@ -402,6 +402,24 @@
       "unavailable": "These items can’t be reordered right now. You can choose from the menu.",
       "failed": "Something went wrong. Refresh the page and try again.",
       "partial": "Not available now, so we left them out: {names}"
+    },
+    "reason": "Reason: <bdi>{reason}</bdi>",
+    "reassigned": "We sent your order out again after a delivery attempt didn’t work out.",
+    "closed": "This delivery attempt has ended and the case is closed.",
+    "times": {
+      "REJECTED": "Rejected: {time}",
+      "CANCELLED": "Cancelled: {time}",
+      "REASSIGNED": "Sent out again: {time}",
+      "FAILED_DELIVERY": "Delivery failed: {time}",
+      "FAILURE_CLOSED": "Case closed: {time}"
+    },
+    "failureReasons": {
+      "CUSTOMER_REFUSED": "The order was refused at the door",
+      "NO_ANSWER": "Your phone wasn’t answered",
+      "PHONE_OFF": "Your phone was off",
+      "WRONG_ADDRESS": "The address wasn’t right",
+      "CUSTOMER_ABSENT": "Nobody was at the address",
+      "OTHER": "Something else stopped the delivery"
     }
   },
   "AddressPage": {

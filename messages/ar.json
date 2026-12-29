@@ -402,6 +402,24 @@
       "unavailable": "الأصناف دي مش متاحة لإعادة الطلب دلوقتي. تقدر تختار من المنيو.",
       "failed": "حصلت مشكلة. حدّث الصفحة وجرّب تاني.",
       "partial": "مش متاح دلوقتي، فما ضفناهوش: {names}"
+    },
+    "reason": "السبب: <bdi>{reason}</bdi>",
+    "reassigned": "طلبك خرج للتوصيل من تاني بعد محاولة تسليم ما نجحتش.",
+    "closed": "محاولة التوصيل انتهت والحالة اتقفلت.",
+    "times": {
+      "REJECTED": "وقت الرفض: {time}",
+      "CANCELLED": "وقت الإلغاء: {time}",
+      "REASSIGNED": "خرج من تاني: {time}",
+      "FAILED_DELIVERY": "وقت تعذّر التسليم: {time}",
+      "FAILURE_CLOSED": "وقت قفل الحالة: {time}"
+    },
+    "failureReasons": {
+      "CUSTOMER_REFUSED": "الطلب اترفض وقت التسليم",
+      "NO_ANSWER": "ما حدش رد على التليفون",
+      "PHONE_OFF": "تليفونك كان مقفول",
+      "WRONG_ADDRESS": "العنوان ما كانش صح",
+      "CUSTOMER_ABSENT": "ما كانش فيه حد في العنوان",
+      "OTHER": "حصل سبب تاني منع التسليم"
     }
   },
   "AddressPage": {
