@@ -1,8 +1,8 @@
 # Project Status: Admin Orders Management and Customer Following Up
 
-Handoff for a new Claude Code session. Written 2026-12-29, updated after Customer Following Up TASK 03.
+Handoff for a new Claude Code session. Written 2026-12-29, updated after the review fixes of Customer Following Up TASK 03.
 
-**Where things stand:** the Admin feature (its TASKS 01–14, sections 2–6) is complete and merged into main. A new 14-task feature, **Customer Following Up**, has started on `feat/customer-following-up`. Its TASKS 01, 02 and 03 are complete but not committed. TASKS 01 and 02 were reviewed, TASK 03 is waiting for review (section 9). The two features number their tasks separately.
+**Where things stand:** the Admin feature (its TASKS 01–14, sections 2–6) is complete and merged into main. A new 14-task feature, **Customer Following Up**, has started on `feat/customer-following-up`. Its TASKS 01, 02 and 03 are committed (`c55ec02`). TASKS 01 and 02 were reviewed. The review fixes of TASK 03 are not committed and are waiting for a second review (section 9). The two features number their tasks separately.
 
 ---
 
@@ -331,7 +331,8 @@ Thin routes: `await connection()`, then `requireAdmin`, Zod validation, service,
 
 - `src/features/notifications/`, `src/shared/_services/notification.service.ts`, `/api/notifications` (customers only).
 - Used by the customer and admin headers. Uses polling, not realtime. Key: `["notifications", audience, userId]`.
-- There is no admin notifications API yet. The admin feed URL is `null` and its query is skipped.
+- Admin alerts use protected GET/PATCH `/api/admin/notifications`. Only NEW_ORDER from CREATED events addressed to that admin for another customer's order appears. The bell polls every 10 seconds, including background tabs, and shares its data with `/admin/notifications`. New arrivals trigger a toast and the existing sound when allowed. The first load stays silent.
+- The visible admin orders table polls every 10 seconds with its current filters and refreshes on focus. Both polling timers stop on 401/403. See `tests/admin-notifications.test.mjs`.
 - `variant` only changes the look. It never decides who may see data.
 
 ### i18n and direction
@@ -570,14 +571,22 @@ Planned for the whole feature: placing real orders, confirmation, status trackin
 - **Objective:** the confirm button on `/checkout` calls `POST /api/orders`. No confirmation page yet, only a message with the order number.
 - **New files in `checkout/`:** `_hooks/use-place-order.ts`, `_services/place-order-client.service.ts`, `_schema/place-order.schema.ts`, `_utils/place-order.utils.ts`, `_components/place-order-error.tsx`, `missing-items-alert.tsx`, `unconfirmed-order-dialog.tsx`. Also `tests/checkout-ui.test.mjs`.
 - **Also changed:** the other checkout files, `removeItems` and `reloadCart` in the cart provider, `subtractFromCart` in `cart.utils.ts`, `CheckoutPage` in both message files.
-- **One key per order:** the key, a hash of the request and the time are saved in `localStorage` as `checkout-submission:<userId>` before sending. localStorage and not sessionStorage, so two tabs with the same cart send the same key. No address or notes are saved.
+- **One key per order:** the key, a hash of the request and the time are saved in `localStorage` as a list in `checkout-submission:<userId>` before sending. localStorage and not sessionStorage, so two tabs with the same cart send the same key. No address or notes are saved.
   - Same request within an hour: same key. A changed request, or an older one: the customer is warned first, then it gets a new key.
+  - An answer ends only its own key. The others stay, so a lost order can still be tried again after a changed one was refused.
+  - At most 5 are kept. When it's full, only ones older than an hour make room, otherwise the new order is stopped (`tooManyUnconfirmed`). Old ones also go once the customer reads the warning and an order is placed.
   - The key ends after a success or a clear refusal (404 and 422 with a known code; 400, 401, 403 and 415 only on the first try). It stays after 409, 500, no answer, or an answer that doesn't look right.
 - **Cart:** only the ordered quantities are removed, from the latest saved cart and from `unSignedUserCart`. The saved key is removed at the same moment, so it happens once even with two tabs. If the cart can't be cleared, the key stays, so sending that cart again within the hour returns the same order.
+- **Two tabs (review fix):** `lockCheckout` uses Web Locks, one tab at a time per customer. The cart is checked and the key saved inside it, after the hash is ready, and clearing the cart uses it too. It is not held while the order is sent.
+  - It waits 50 ms before reading. In Chrome a tab can get the lock before it sees what the last tab saved: 610 of 8,000 fast handovers read old data without the wait, 0 of 4,800 with it. Don't remove it.
+  - Each request holds a shared lock while sending. A local pendingAttempt value records whether requests overlapped, even after one tab has finished. A delayed refusal cannot remove the key after another tab lost a successful response. An isolated retry can settle it. This marker is never sent to the API.
+  - Without Web Locks nothing is sent and the customer is told (`unsupported`).
 - **Items the menu doesn't know** block the order and can be removed from checkout. Before, they were left out without a word.
 - **Tests:** 401/401 (19 new, against the real route). `tsc`, ESLint (no warnings left) and `next build` pass.
 - **In Chrome, with `next dev` on a copy of the project and a temporary PostgreSQL 18:** placing an order, fast clicks and Enter, the saved row, the admin API and page, a closed restaurant, a 500, a lost answer with a reload, a changed order, a cart changed in another tab, leaving the page while sending, a deleted session. Arabic and English, 320 to 1440 px. Those scripts are not in the repo.
+- **Review fixes:** 11 new tests in `tests/checkout-ui.test.mjs`; both duplicate cases failed before the fix with 2 orders and now make 1. 412/412 tests at that point. In Chrome, with two real tabs on a temporary PostgreSQL 18: a delayed tab, 12 rounds of pressing in both tabs at once, pieces added while sending, a lost order followed by a refused one and a reload (Arabic and English), no settings, no Web Locks.
 - **Limits:**
+  - After a lost answer, ordering the very same cart and address within the hour returns the lost order, and doesn't make a new one.
   - The built site can't take orders while `CATALOG_NOT_READY` is there.
   - The browser gives `crypto.randomUUID` only on https and localhost, so checkout can't be tested from a phone through a local network address.
   - After an unknown answer, changing the order can still make two orders if the customer confirms the warning.
@@ -589,3 +598,73 @@ Planned for the whole feature: placing real orders, confirmation, status trackin
 2. Test with `next dev`, with a `RestaurantSettings` row that has `isOpen` on. There is no screen for it yet.
 3. **Reordering:** orders have no slugs, and their product, variant and extra ids are `null` until the menu comes from the database. An order made from the sample menu can't be turned back into a cart.
 4. An admin feed must not reuse the customer feed's query. An admin who orders gets no `NEW_ORDER` for their own order.
+
+### Customer Following Up — TASK 04: Customer Order Details API — written, not tested
+
+- **Objective:** `GET /api/orders/[orderId]`, protected, customers only. Read only, for the coming confirmation and tracking screens. No UI changes.
+- **The id is `Order.id`**, never the number. Web pages and notifications still use `/account/orders/[number]`.
+- **New files:** `src/app/api/orders/[orderId]/route.ts`; in `src/shared/`: `_services/customer-order.service.ts`, `_schemas/customer-order.schema.ts`, `_types/customer-order.types.ts`.
+- **Also changed:** `getCustomerOrderByNumber` in the account `order.service.ts` now uses the shared read (`findCustomerOrder`) and returns the same shape as before. The list query is unchanged.
+- **Answer:** `{ success: true, data }` with `id`, `number`, `status`, `paymentMethod`, `paymentStatus`, `subtotal`, `deliveryFee`, `total`, `createdAt`, `updatedAt`, `deliveredAt`, `deliveryAddress` (or `null`), `items` with their `extras`, and `statusHistory` (`status`, `createdAt`). Money is text with two decimals, dates are UTC ISO.
+- **`statusHistory`:** the `CREATED` event and real status changes only, oldest first. It can be incomplete, `status` is the current one.
+- **Errors:** 400 bad id (up to 100 letters, digits, `_` or `-`), 401, 403, 404 (missing or someone else's), 500. Always `Cache-Control: private, no-store`.
+- **Testing:** left to the project owner. No tests, type check, lint or build were run, and no tests were written for this task.
+
+### Customer Following Up — TASK 05: Order confirmation screen — written, not tested
+
+- **Objective:** `/checkout/confirmation/[orderId]` (`Order.id`), built from the owner's Figma screenshot. Protected, customers only.
+- **New files** in `checkout/confirmation/[orderId]/`: `page.tsx`, `_components/order-confirmation.tsx`. It calls `getCustomerOrderDetails` directly, so every value comes from the saved order.
+- **Also changed:** `use-place-order.ts`, `checkout-content.tsx`, `isUnsuccessful` in `place-order.utils.ts`, `PlaceOrderResult` in `checkout.types.ts`, both message files.
+- **Status (review fix):** only `PENDING` shows the success title and waiting text. Other statuses are the title themselves, with their own icon and color.
+- **Shown:** date and time (Cairo), payment method and status, subtotal, delivery fee and total, all as saved. `UNPAID` reads “Not collected”, so a cancelled order doesn't ask for money.
+- **Cart and screen are separate (review fix):** the cart is cleared inside the mutation, which now returns `{ order, isCartCleared }`. `onPlaced` is optional and its errors are only logged.
+- **Only the order this visit sent (review fix):** the hook remembers the submission's `variables` object and the customer, in memory only. The shared mutation key only stops double sends. Leaving or hiding checkout, a new `userId` or a confirmed sign-out or other account forgets it, also before the answer. Coming back doesn't revive it: the cart is still cleared, but there is no move, link or message, not even the cart warning.
+- **Verified owner:** the page move, link and messages need the sending customer, the page's `userId` and a loaded, error-free session to match. While the session is loading or has failed, checkout shows “Checking your account” (with a session-only retry), no order details and no confirm button.
+- **If the page doesn't open:** checkout shows “Your order is saved” with a link, and no confirm button.
+- **Replay of a cancelled, rejected or failed order:** no success message. The cart warning still shows.
+- **View order details** opens `/account/orders/[number]` until the tracking screen (TASK 06) exists.
+- **Errors** go to `[locale]/error.tsx`. The page is not indexed by search engines.
+- **No sample-data warnings** on this page. The checkout summary and its production catalog guard are unchanged.
+- **Testing:** left to the project owner. Nothing was run, and no tests were written for this task.
+
+### Customer Following Up — TASK 06: Order tracking, foundation and PENDING — written, not tested
+
+- **Route:** `/orders/[orderId]/tracking`, one page for all seven statuses. Protected, customers only. The URL and the read use `Order.id`; the screen shows only `#B-{number}`, and the details link uses the number (`/account/orders/[number]`).
+- **New files:** `orders/[orderId]/tracking/page.tsx` with `_components/order-tracking.tsx` and `tracking-timeline.tsx`; `src/shared/components/saved-order-cards.tsx`.
+- **Also changed:** the confirmation page has a primary “Track your order” link (details and menu stay). Its summary and address cards moved unchanged into `saved-order-cards.tsx`, so both screens share them. `OrderTrackingPage` and `OrderConfirmationPage.track` in both message files.
+- **Read and errors:** the Server Component calls `getUser`, `customerOrderParamsSchema` and `getCustomerOrderDetails`, nothing is cached. A bad, missing or foreign id is the same not-found. Other errors go to `[locale]/error.tsx`, whose retry only reads again. Not indexed.
+- **PENDING:** “Waiting for the restaurant to confirm”, the sent time from `createdAt` (Cairo), and the other three steps inactive with no time.
+- **Timeline:** `status` decides the current step. Times come only from `createdAt` and `statusHistory`. An earlier step with no saved event is not ticked and has no time. Cancelled, rejected and failed orders show their state and badge, with no timeline.
+- **Deferred (TASKS 07–08):** state-specific designs and actions, such as back to menu on finished orders.
+- **Design:** from Figma frame `2:45` (mobile) and the owner’s desktop screenshots, not checked in a browser. Left out on purpose: sample notes, preview buttons, contact button, driver name, ETA and reasons.
+- **Limits:** no automatic updates, the customer reloads or opens the page again. Going back with the browser may show the status as it was.
+- **Testing:** left to the project owner. Nothing was run, and no tests were written for this task.
+- **404 on `/ar/orders/3/tracking` (investigated, no code change):** `3` is an order number, not an `Order.id`, so the read finds nothing and the page calls `notFound()`. That is the intended answer. Static review plus the existing `next dev` log and trace; nothing was run.
+  - The route works: the log shows the page running and `getCustomerOrderDetails` answering “Order not found”.
+  - No link in the code makes that URL. The confirmation page is the only one that links to tracking, and it uses `order.id`. The trace has no visit to the confirmation page after that link was added; the requests go from `/account/orders/3` to `/account/orders/3/tracking` and then `/orders/3/tracking`, which looks like a URL edited by hand.
+  - To test, open `/checkout/confirmation/{Order.id}` and press “Track your order”. The admin order page has the same id in its URL.
+  - **Gap, not changed:** `/account/orders/[number]` has no link to tracking, so after leaving the confirmation page a customer has no way back to it. Closed later, see “TASK 07: Track My Order button” below.
+
+### Customer Following Up — TASK 07: Tracking UI correction — written, not tested
+
+- **Scope:** the owner's visual addendum, from all seven desktop frames. No TASK 07 functional brief, notes or code were in the repo, so this is applied on top of TASK 06. It replaces the TASK 06 lines about finished orders having no timeline and no actions.
+- **Layout:** content up to 1296px, tracking and summary columns about 68:31 with a 24px gap, stacked with tracking first under `lg`. The status pill sits at the end side of the tracking card, with the screen's own wording. Account and admin badges are unchanged.
+- **Timeline:** all seven statuses show the four rows. Cancelled, rejected and failed orders get a grey outline with numbers and dashes, and a note that the order isn't moving through these steps now.
+- **Under the steps:** out for delivery has a line that only the status is shown; delivered shows `deliveredAt` (Cairo) in green.
+- **Actions:** active orders have “View order details”. Delivered and the three exceptional states have “Back to menu”, with the details link second.
+- **Summary:** `SavedOrderCards` takes an optional `moreLabel`. With it, subtotal, date and payment are in a closed “More details” section. The confirmation page passes nothing and looks as before.
+- **Left out from the frames:** “Contact restaurant”, preview buttons and status switches, driver name, ETA, reasons, the sample-data line and the “final status, contact us” note.
+- **Contact restaurant needs:** a real public number. `contact.service.ts` is sample data, and nothing public reads `RestaurantSettings.phoneNumber` yet.
+- **Deferred (TASK 08):** exceptional-state logic and reasons.
+- **Testing:** left to the project owner. Nothing was run or viewed in a browser, and no tests were written.
+
+### Customer Following Up — TASK 07: Track My Order button — written, not tested
+
+- **Numbering:** the owner's brief for this is also called Task 07. It is separate from the tracking UI correction above.
+- **Objective:** `/account/orders/[number]` has a primary “Track My Order” / “تابع طلبك” link under the order number and status, for all seven statuses. Full width on phones, its own width from `sm`.
+- **`order.id` and `order.number`:** the details page still opens by `order.number`. The link goes to `/orders/{order.id}/tracking`, because tracking only finds orders by `Order.id`. The id is only in the URL, never shown as text.
+- **Modified files:** in `account/orders/`: `[number]/page.tsx` and `_services/order.service.ts`; `AccountPage.orders.track` in both message files.
+- **Data:** `findCustomerOrder` already read the id, `getCustomerOrderByNumber` just didn't return it. It now does. No new query, and the shared service and API are unchanged.
+- **Security:** both pages still check the customer and put `customerId` in the `where`, each on its own.
+- **Limits:** the orders list has no tracking link, the customer opens the details first. No automatic updates.
+- **Testing:** left to the project owner. Nothing was run or viewed in a browser, and no tests were written.

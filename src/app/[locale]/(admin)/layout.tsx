@@ -1,3 +1,4 @@
+import { Toaster } from "@/components/ui/sonner";
 import { AdminHeader } from "./_components/admin-header";
 import { AdminSidebar } from "./_components/admin-sidebar";
 
@@ -11,6 +12,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <AdminHeader />
         <main>{children}</main>
       </div>
+      <Toaster position="top-center" />
     </div>
   );
 }

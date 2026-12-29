@@ -199,10 +199,12 @@
     "orders": {
       "title": "My orders",
       "detailsTitle": "Order details",
+      "empty": "You haven’t placed an order yet.",
       "number": "#B-{number}",
       "orderNumber": "Order <bdi>#B-{number}</bdi>",
       "details": "Details",
       "detailsOf": "Details of order #B-{number}",
+      "track": "Track My Order",
       "orderAgain": "Order again",
       "date": "Order date",
       "address": "Address",
@@ -260,7 +262,11 @@
       "title": "We received your order #{number}",
       "total": "Total: EGP {price, number}.",
       "replayed": "It was already saved, so nothing was ordered twice. Status now: {status}.",
-      "checkCart": "Some items may still be in your cart. Check it before you order again."
+      "checkCart": "Some items may still be in your cart. Check it before you order again.",
+      "saved": "Your order is saved.",
+      "open": "Open your order",
+      "checking": "Checking your account…",
+      "checkFailed": "We couldn’t check your account."
     },
     "missingItems": {
       "title": "{count, plural, one {# item in your cart can’t be ordered now} other {# items in your cart can’t be ordered now}}",
@@ -308,7 +314,9 @@
         "failed": "Something went wrong, and we can’t tell if your order was saved. Press confirm again without changing anything, and it won’t be ordered twice.",
         "noAnswer": "We got no answer, so your order may have reached us. Check your internet and press confirm again without changing anything. It won’t be ordered twice.",
         "cartChanged": "Your cart changed in another tab. Check the summary, then confirm again.",
-        "unconfirmed": "Your last order may have reached us."
+        "unconfirmed": "Your last order may have reached us.",
+        "tooManyUnconfirmed": "We still don’t know if your last few orders reached us. Contact the restaurant before you send another one.",
+        "unsupported": "This browser can’t send orders safely. Update it or use another one."
       }
     },
     "validation": {
@@ -316,6 +324,78 @@
       "buildingRequired": "Building number is required",
       "tooLong": "Use {max, number} characters or less"
     }
+  },
+  "OrderConfirmationPage": {
+    "metaTitle": "Order confirmation | El Beida Abu Shahd",
+    "title": "Your order is in!",
+    "orderNumber": "Order number <bdi>#B-{number}</bdi>",
+    "waiting": "Waiting for the restaurant to confirm.",
+    "status": "Order status: {status}",
+    "backToMenu": "Back to menu",
+    "viewDetails": "View order details",
+    "loading": "Loading your order…",
+    "subtotal": "Subtotal",
+    "paymentMethod": "Payment method",
+    "paymentStatus": "Payment status",
+    "paymentStatuses": {
+      "UNPAID": "Not collected",
+      "COLLECTED": "Collected"
+    },
+    "track": "Track your order"
+  },
+  "OrderTrackingPage": {
+    "metaTitle": "Track your order | El Beida Abu Shahd",
+    "loading": "Loading your order’s progress…",
+    "orderNumber": "Order <bdi>#B-{number}</bdi>",
+    "timeline": "Your order’s progress",
+    "details": "View order details",
+    "states": {
+      "PENDING": {
+        "title": "Waiting for the restaurant to confirm",
+        "description": "Your order was sent to the restaurant. We’ll let you know when it’s confirmed."
+      },
+      "IN_PROGRESS": {
+        "title": "Your order is being prepared",
+        "description": "The restaurant accepted your order and is preparing it now."
+      },
+      "OUT_FOR_DELIVERY": {
+        "title": "Your order is on the way",
+        "description": "Your order left with the driver and is on its way to you."
+      },
+      "DELIVERED": {
+        "title": "Delivered",
+        "description": "Enjoy your meal! We hope you like it."
+      },
+      "FAILED_DELIVERY": {
+        "title": "We couldn’t deliver your order",
+        "description": "The driver wasn’t able to hand over your order."
+      },
+      "REJECTED": {
+        "title": "Order rejected",
+        "description": "The restaurant couldn’t accept your order."
+      },
+      "CANCELLED": {
+        "title": "Order cancelled",
+        "description": "The restaurant cancelled your order."
+      }
+    },
+    "steps": {
+      "PENDING": "Order sent",
+      "IN_PROGRESS": "Accepted and being prepared",
+      "OUT_FOR_DELIVERY": "On the way",
+      "DELIVERED": "Delivered"
+    },
+    "stepStates": {
+      "done": "Done",
+      "current": "Current step",
+      "upcoming": "Not yet",
+      "unrecorded": "Time not recorded"
+    },
+    "menu": "Back to menu",
+    "more": "More details",
+    "outline": "These are the usual steps of an order. This order isn’t moving through them now.",
+    "statusOnly": "This shows the order’s status only, not where the driver is.",
+    "deliveredAt": "Delivered at {time}"
   },
   "AddressPage": {
     "metaTitle": "New address | El Beida Abu Shahd",
@@ -416,6 +496,11 @@
     "openMenu": "Open menu"
   },
   "Notifications": {
+    "adminEmpty": "New order notifications will appear here.",
+    "adminNewOrder": {
+      "title": "New order received",
+      "description": "Open order <bdi>#{number}</bdi> to review the details."
+    },
     "title": "Notifications",
     "new": "New",
     "description": "Follow your order updates in one place.",

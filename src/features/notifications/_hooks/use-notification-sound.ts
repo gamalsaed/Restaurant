@@ -1,5 +1,8 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
-import type { NewNotification, NotificationAudience } from "../_types/notification.types";
+import { createElement, useEffect, useRef, useSyncExternalStore } from "react";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
+import type { NotificationsPage } from "@/shared/_types/notification.types";
+import type { NotificationAudience } from "../_types/notification.types";
 import {
   announceNotifications,
   findNewNotifications,
@@ -12,8 +15,9 @@ import {
 export function useNotificationSound(
   audience: NotificationAudience,
   userId: string,
-  notifications: NewNotification[] | undefined,
+  notifications: NotificationsPage["notifications"] | undefined,
 ) {
+  const t = useTranslations("Notifications");
   const knownIds = useRef<Set<string>>(null);
 
   useEffect(() => {
@@ -34,8 +38,20 @@ export function useNotificationSound(
     if (!known) return;
 
     const arrived = findNewNotifications(notifications, known);
-    if (arrived.length > 0) announceNotifications(userId, audience, arrived);
-  }, [notifications, audience, userId]);
+    if (arrived.length === 0) return;
+    void announceNotifications(userId, audience, arrived);
+    if (audience === "admin") {
+      for (const item of arrived) {
+        toast.info(t("adminNewOrder.title"), {
+          id: item.id,
+          description: t.rich("adminNewOrder.description", {
+            number: String(item.orderNumber),
+            bdi: (text) => createElement("bdi", { dir: "ltr" }, text),
+          }),
+        });
+      }
+    }
+  }, [notifications, audience, userId, t]);
 }
 
 function subscribe(onChange: () => void) {

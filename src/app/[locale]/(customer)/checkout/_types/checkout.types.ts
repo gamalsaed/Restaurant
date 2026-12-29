@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { CartItem } from "@/app/[locale]/(customer)/cart/_types/cart.types";
 import type { Product } from "@/app/[locale]/(customer)/products/_types/product.types";
 import type { Address } from "@/shared/_types/address.types";
+import type { PlacedOrder } from "@/shared/_types/place-order.types";
 import type { CheckoutSchemaType } from "../_schema/checkout.schema";
 
 // Plain values, so a cart and a saved order can both be shown
@@ -44,6 +45,12 @@ export type PlaceOrderVariables = {
   items: CartItem[];
   // The customer read the warning about the last order
   isConfirmed?: boolean;
+};
+
+export type PlaceOrderResult = {
+  order: PlacedOrder;
+  // False when some of what was ordered may still be in the cart
+  isCartCleared: boolean;
 };
 
 export type PlaceOrderErrorProps = {

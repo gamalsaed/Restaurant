@@ -17,7 +17,7 @@ globalThis.testHeaders = requestHeaders;
 const stubs = {
     "server-only": "",
     "next/headers": "export const headers = async () => globalThis.testHeaders.getStore();",
-    "next/cache": "export const refresh = () => {}; export const cacheLife = () => {};",
+    "next/cache": "export const refresh = () => {}; export const cacheLife = () => {}; export const io = async () => {};",
     "next/server": "export const after = () => {}; export const connection = async () => {};",
     "next-intl/server":
         "export const getLocale = async () => 'en'; export const getTranslations = async () => (key) => key;",

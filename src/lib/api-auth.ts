@@ -1,5 +1,6 @@
 import "server-only";
 
+import { io } from "next/cache";
 import { headers } from "next/headers";
 import { ApiError } from "@/lib/api-error";
 import { auth } from "@/lib/auth";
@@ -7,6 +8,8 @@ import { isAccountBlocked } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 
 async function getActiveUser(requestHeaders: Headers) {
+    // Better Auth reads the clock, which Next doesn't allow while it prerenders a page
+    await io();
     const session = await auth.api.getSession({ headers: requestHeaders });
     if (!session) throw new ApiError(401, "Unauthorized");
 

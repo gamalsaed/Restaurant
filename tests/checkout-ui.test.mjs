@@ -25,8 +25,46 @@ const realFetch = globalThis.fetch;
 const uuid = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/;
 let client, requests, answer, storage, placed, userId, customer, values, count = 0;
 
+// Node 22 has no Web Locks. Same rules as the browser: in order, one exclusive or many shared
+function createLocks() {
+    const locks = new Map();
+    const canHold = ({ held }, mode) => held.length === 0 || (mode === "shared" && held.every((other) => other === "shared"));
+    function next(lock) {
+        while (lock.queue.length > 0 && canHold(lock, lock.queue[0].mode)) {
+            const { mode, start } = lock.queue.shift();
+            lock.held.push(mode);
+            start();
+        }
+    }
+    return {
+        async request(name, { mode = "exclusive", ifAvailable = false, signal }, work) {
+            if (!locks.has(name)) locks.set(name, { held: [], queue: [] });
+            const lock = locks.get(name);
+            if (ifAvailable && (lock.queue.length > 0 || !canHold(lock, mode))) return work(null);
+            await new Promise((start, reject) => {
+                const waiting = { mode, start };
+                signal?.addEventListener("abort", () => {
+                    if (!lock.queue.includes(waiting)) return;
+                    lock.queue.splice(lock.queue.indexOf(waiting), 1);
+                    reject(signal.reason);
+                });
+                lock.queue.push(waiting);
+                next(lock);
+            });
+            try {
+                return await work({ name, mode });
+            } finally {
+                lock.held.splice(lock.held.indexOf(mode), 1);
+                next(lock);
+            }
+        },
+    };
+}
+const setLocks = (value) => Object.defineProperty(navigator, "locks", { value, configurable: true });
+
 before(async () => {
     await addZone(0, 10, 20);
+    await signUp({ phoneNumber: "01199999999", role: "admin" });
     await prisma.restaurantSettings.create({ data: { id: "restaurant", nameAr: "البيضا", isOpen: true, minimumOrderAmount: 0, notifyNewOrders: true } });
 });
 beforeEach(async () => {
@@ -43,6 +81,7 @@ beforeEach(async () => {
         setItem: (key, value) => void storage.set(key, String(value)),
         removeItem: (key) => void storage.delete(key),
     };
+    setLocks(createLocks());
     requests = [];
     placed = [];
     answer = realServer;
@@ -60,6 +99,7 @@ afterEach(() => {
 after(() => {
     globalThis.fetch = realFetch;
     delete globalThis.localStorage;
+    delete navigator.locks;
     return stop(prisma);
 });
 
@@ -79,7 +119,8 @@ const cartOf = (...items) => items.reduce((cart, item) => addToCart(cart, newIte
 const kebab = { productSlug: "lamb-chops-kilo", variantId: null, weightGrams: 250 };
 const saveCart = (items, key = "cart") => storage.set(key, JSON.stringify(items));
 const readCart = (key = "cart") => JSON.parse(storage.get(key) ?? "[]");
-const submission = () => JSON.parse(storage.get(`checkout-submission:${userId}`) ?? "null");
+const submissions = () => JSON.parse(storage.get(`checkout-submission:${userId}`) ?? "[]");
+const submission = () => submissions()[0] ?? null;
 
 // The real provider. Rendered on its own, it only works on what is saved
 function openCart() {
@@ -102,6 +143,11 @@ const fails = async (problem, variables, changes) => {
     return error;
 };
 const orders = () => prisma.order.count({ where: { customerId: userId } });
+// One order, one event, and one notification for the only admin
+async function savedOnce() {
+    const events = await prisma.orderEvent.findMany({ where: { order: { customerId: userId } }, include: { notifications: true } });
+    assert.deepEqual([await orders(), events.map(({ action, notifications }) => [action, notifications.length])], [1, [["CREATED", 1]]]);
+}
 
 const messages = (locale) => JSON.parse(fs.readFileSync(new URL(`../messages/${locale}.json`, import.meta.url)));
 const intl = (locale, element) =>
@@ -413,3 +459,243 @@ test("the form has the same limits as the server", () => {
         }
     }
 });
+
+test("missing settings and a closed restaurant are told apart, and nothing is ordered until it opens", async () => {
+    const example = cartOf({ productSlug: "kebda", variantId: "fino" });
+    saveCart(example);
+    await prisma.restaurantSettings.delete({ where: { id: "restaurant" } });
+    await fails("RESTAURANT_NOT_CONFIGURED");
+    assert.deepEqual([await orders(), readCart()], [0, example]);
+    await prisma.restaurantSettings.create({ data: { id: "restaurant", nameAr: "البيضا", isOpen: false, minimumOrderAmount: 0, notifyNewOrders: true } });
+    await fails("RESTAURANT_CLOSED");
+    assert.deepEqual([await orders(), readCart()], [0, example]);
+    await prisma.restaurantSettings.update({ where: { id: "restaurant" }, data: { isOpen: true } });
+    await send();
+    assert.deepEqual([await orders(), placed[0].total, readCart()], [1, "75.00", []]);
+});
+
+test("a delayed tab can't order again after the first one succeeded", async () => {
+    saveCart(cartOf({ productSlug: "kebda", variantId: "fino" }));
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    const [started, resume] = [Promise.withResolvers(), Promise.withResolvers()];
+    let hold = true;
+    crypto.subtle.digest = async (...args) => {
+        const result = await digest(...args);
+        if (hold) {
+            hold = false;
+            started.resolve();
+            await resume.promise;
+        }
+        return result;
+    };
+    try {
+        const delayed = send().catch(getProblem);
+        await started.promise;
+        await send();
+        assert.deepEqual([await orders(), readCart()], [1, []]);
+        resume.resolve();
+        const outcome = await delayed;
+        await savedOnce();
+        assert.equal(outcome, "cartChanged");
+    } finally {
+        resume.resolve();
+        crypto.subtle.digest = digest;
+    }
+});
+
+test("a lost order keeps its key when the changed one is refused", async () => {
+    saveCart(cartOf({ productSlug: "kebda", variantId: "fino" }));
+    answer = lostAnswer;
+    await fails("noAnswer");
+    assert.equal(await orders(), 1);
+    await prisma.restaurantSettings.update({ where: { id: "restaurant" }, data: { isOpen: false } });
+    answer = realServer;
+    const changed = { values: { ...values, buildingNumber: "14" } };
+    await fails("unconfirmed", changed);
+    await fails("RESTAURANT_CLOSED", { ...changed, isConfirmed: true });
+    await prisma.restaurantSettings.update({ where: { id: "restaurant" }, data: { isOpen: true } });
+    // Nothing is left in memory after a refresh
+    client = new QueryClient();
+    await send();
+    await savedOnce();
+    assert.equal(requests.at(-1).body.submissionKey, requests[0].body.submissionKey);
+    assert.equal(placed.at(-1).replayed, true);
+    assert.deepEqual([readCart(), submission()], [[], null]);
+});
+
+test("two tabs at the same moment make one order, even when one sees the other's changes late", async () => {
+    // Real tabs can get the lock before they see what the last one saved
+    const { getItem } = localStorage;
+    const late = new Map();
+    localStorage.getItem = (key) => (late.has(key) ? late.get(key) : getItem(key));
+    for (const name of ["setItem", "removeItem"]) {
+        const write = localStorage[name];
+        localStorage[name] = (key, value) => {
+            if (!late.has(key)) late.set(key, getItem(key));
+            write(key, value);
+            setTimeout(() => late.delete(key), 20);
+        };
+    }
+    saveCart(cartOf({ quantity: 2 }));
+    const results = await Promise.all([send(), send()].map((sent) => sent.catch(getProblem)));
+    assert.ok(results.every((result) => result === "cartChanged" || result.order.number === placed[0].number));
+    await savedOnce();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.deepEqual([readCart(), submissions()], [[], []]);
+});
+
+test("without Web Locks nothing is sent, and the customer is told", async () => {
+    saveCart(cartOf({}));
+    delete navigator.locks;
+    if (navigator.locks) return;
+    await fails("unsupported");
+    assert.deepEqual([requests.length, readCart().length, submissions()], [0, 1, []]);
+});
+
+test("a tab that waits too long for its turn sends nothing", async (t) => {
+    saveCart(cartOf({}));
+    t.mock.method(AbortSignal, "timeout", () => AbortSignal.abort());
+    setLocks({ request: async (name, { signal }, work) => (signal?.throwIfAborted(), work({})) });
+    await fails("failed");
+    assert.deepEqual([requests.length, submissions()], [0, []]);
+});
+
+test("an answer ends only its own order, the others can still be tried again", async () => {
+    saveCart(cartOf({}));
+    answer = lostAnswer;
+    await fails("noAnswer");
+    const [first] = submissions();
+    answer = realServer;
+    const changed = { values: { ...values, floor: "4" }, items: readCart() };
+    await fails("unconfirmed", changed);
+    await send({ ...changed, isConfirmed: true });
+    assert.deepEqual([await orders(), submissions()], [2, [first]]);
+
+    // A third one is different from both, so it asks again
+    saveCart(cartOf({}));
+    await fails("unconfirmed", { values: { ...values, floor: "5" } });
+    await send();
+    assert.deepEqual([await orders(), placed.at(-1).replayed, submissions()], [2, true, []]);
+    // Everything is answered now, so the same cart is a new order
+    saveCart(cartOf({}));
+    await send();
+    assert.deepEqual([await orders(), placed.at(-1).replayed], [3, false]);
+});
+
+test("a refusal in one tab keeps the key while another tab still sends it", async () => {
+    saveCart(cartOf({}));
+    const release = Promise.withResolvers();
+    answer = async (request) => {
+        if (requests.length === 1) {
+            while (requests.length < 2) await new Promise((resolve) => setTimeout(resolve, 5));
+            return refuse(422, { code: "RESTAURANT_CLOSED" })();
+        }
+        await release.promise;
+        return lostAnswer(request);
+    };
+    const refused = fails("RESTAURANT_CLOSED");
+    const lost = fails("noAnswer");
+    await refused;
+    assert.equal(submissions().length, 1);
+    release.resolve();
+    await lost;
+    answer = realServer;
+    await send();
+    await savedOnce();
+    assert.deepEqual([placed.at(-1).replayed, readCart(), submissions()], [true, [], []]);
+});
+
+test("orders without an answer are never dropped to make room, unless they are old", async () => {
+    saveCart(cartOf({}));
+    answer = () => { throw new TypeError("Failed to fetch"); };
+    const floor = (value) => ({ values: { ...values, floor: String(value) }, isConfirmed: true });
+    for (let i = 1; i <= 5; i++) await fails("noAnswer", floor(i));
+    const all = submissions();
+    assert.equal(all.length, 5);
+    await fails("tooManyUnconfirmed", floor(6));
+    assert.deepEqual([requests.length, submissions()], [5, all]);
+    // Each of them still has its own key
+    for (let i = 1; i <= 5; i++) {
+        await fails("noAnswer", { ...floor(i), isConfirmed: false });
+        assert.equal(requests.at(-1).body.submissionKey, requests[i - 1].body.submissionKey);
+    }
+
+    const old = { ...all[0], sentAt: Date.now() - 2 * 60 * 60 * 1000 };
+    storage.set(`checkout-submission:${userId}`, JSON.stringify([old, ...all.slice(1)]));
+    await fails("noAnswer", floor(6));
+    assert.deepEqual(submissions().slice(0, 4), all.slice(1));
+    assert.equal(submissions().length, 5);
+});
+
+test("a key saved by the version before this one still finds its order", async () => {
+    saveCart(cartOf({}));
+    answer = lostAnswer;
+    await fails("noAnswer");
+    storage.set(`checkout-submission:${userId}`, JSON.stringify(submission()));
+    answer = realServer;
+    await send();
+    await savedOnce();
+    assert.deepEqual([placed[0].replayed, submissions()], [true, []]);
+});
+
+test("an old order without an answer stops asking once the customer ordered anyway", async () => {
+    saveCart(cartOf({}));
+    answer = lostAnswer;
+    await fails("noAnswer");
+    storage.set(`checkout-submission:${userId}`, JSON.stringify([{ ...submission(), sentAt: Date.now() - 2 * 60 * 60 * 1000 }]));
+    const changed = { values: { ...values, floor: "4" } };
+    // A refusal doesn't end the old one, so its warning stays
+    answer = refuse(422, { code: "RESTAURANT_CLOSED" });
+    await fails("unconfirmed", changed);
+    await fails("RESTAURANT_CLOSED", { ...changed, isConfirmed: true });
+    await fails("unconfirmed");
+    answer = realServer;
+    await send({ ...changed, isConfirmed: true });
+    assert.deepEqual(submissions(), []);
+});
+
+for (const slowRequest of ["first", "second"]) {
+    test(`late 422 from the ${slowRequest} tab cannot erase another tab's lost success`, async () => {
+        saveCart(cartOf({ productSlug: "kebda", variantId: "fino" }));
+        const setOpen = (isOpen) => prisma.restaurantSettings.update({ where: { id: "restaurant" }, data: { isOpen } });
+        await setOpen(false);
+        const refused = Promise.withResolvers();
+        const release = Promise.withResolvers();
+        const started = Promise.withResolvers();
+        answer = async (request) => {
+            const first = requests.length === 1;
+            started.resolve();
+            if (first === (slowRequest === "first")) {
+                const response = await realServer(request);
+                refused.resolve(response.status);
+                await release.promise;
+                return response;
+            }
+            await refused.promise;
+            await setOpen(true);
+            return lostAnswer(request);
+        };
+
+        const first = send().catch(getProblem);
+        await started.promise;
+        const second = send().catch(getProblem);
+        const [late, lost] = slowRequest === "first" ? [first, second] : [second, first];
+        try {
+            assert.equal(await refused.promise, 422);
+            assert.equal(await lost, "noAnswer");
+            await savedOnce();
+        } finally {
+            release.resolve();
+        }
+        assert.equal(await late, "RESTAURANT_CLOSED");
+        assert.equal(readCart().length, 1);
+        client.clear();
+        client = new QueryClient();
+        answer = realServer;
+        await send();
+        await savedOnce();
+        assert.equal(new Set(requests.map(({ body }) => body.submissionKey)).size, 1);
+        assert.equal(placed.at(-1).replayed, true);
+        assert.deepEqual([readCart(), submissions()], [[], []]);
+    });
+}

@@ -1,5 +1,5 @@
 import type { NotificationType } from "@/generated/prisma/client";
-import type { CustomerNotification } from "@/shared/_types/notification.types";
+import type { NotificationsPage } from "@/shared/_types/notification.types";
 
 export type MarkReadResult = { error: "invalid" | "failed" | null };
 
@@ -21,7 +21,7 @@ export type NotificationsPopoverProps = NotificationsProps & {
 };
 
 export type NotificationItemProps = NotificationsProps & {
-  notification: CustomerNotification;
+  notification: NotificationsPage["notifications"][number];
   ordersHref: string;
   onOpen?: () => void;
 };

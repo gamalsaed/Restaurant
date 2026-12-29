@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useContext } from "react";
 import { DiscountContext } from "@/app/[locale]/(customer)/_components/discount-provider";
 import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Empty,
   EmptyContent,
@@ -19,7 +19,7 @@ import { usePlaceOrder } from "../_hooks/use-place-order";
 import { useCheckout } from "../_hooks/use-checkout";
 import type { CheckoutContentProps } from "../_types/checkout.types";
 import { getSummaryLines } from "../_utils/checkout";
-import { getProblem, isSameCart } from "../_utils/place-order.utils";
+import { getProblem, isSameCart, isUnsuccessful } from "../_utils/place-order.utils";
 import { CheckoutForm } from "./checkout-form";
 import { MissingItemsAlert } from "./missing-items-alert";
 import { PlaceOrderErrorAlert } from "./place-order-error";
@@ -28,15 +28,55 @@ import { UnconfirmedOrderDialog } from "./unconfirmed-order-dialog";
 export function CheckoutContent({ products, userId }: CheckoutContentProps) {
   const t = useTranslations("CheckoutPage");
   const tEmpty = useTranslations("CartPage.empty");
+  const tConfirmation = useTranslations("OrderConfirmationPage");
+  const tStatus = useTranslations("OrderStatus");
+  const tError = useTranslations("ErrorPage");
   const isEnglish = useLocale() === "en";
   const now = useContext(DiscountContext);
   const { removeItems } = useContext(CartContext);
   const { items, getLatestItems, addresses, isLoading, isError } = useCheckout(userId);
   // Here and not in the form, which starts again when a new address is added
-  const { placeOrder, confirmOrder, reset, isPending, error, sentItems } = usePlaceOrder(
-    userId,
-    getLatestItems,
-  );
+  const { placeOrder, confirmOrder, reset, isPending, placed, error, sentItems } =
+    usePlaceOrder(userId, getLatestItems);
+
+  // Before everything else, so there is no confirm button left to press
+  if (placed && !placed.isVerified) {
+    return (
+      <Empty role="status">
+        <EmptyHeader>
+          <EmptyTitle>{t(placed.isCheckFailed ? "placed.checkFailed" : "placed.checking")}</EmptyTitle>
+        </EmptyHeader>
+        {placed.isCheckFailed && (
+          <EmptyContent>
+            <Button type="button" onClick={placed.retry}>
+              {tError("retry")}
+            </Button>
+          </EmptyContent>
+        )}
+      </Empty>
+    );
+  }
+
+  if (placed) {
+    return (
+      <Empty role="status">
+        <EmptyHeader>
+          {/* "Saved" would sound like good news about an order that didn't work out */}
+          <EmptyTitle>
+            {isUnsuccessful(placed.status)
+              ? tConfirmation("status", { status: tStatus(placed.status) })
+              : t("placed.saved")}
+          </EmptyTitle>
+          {!placed.isCartCleared && <EmptyDescription>{t("placed.checkCart")}</EmptyDescription>}
+        </EmptyHeader>
+        <EmptyContent>
+          <Link href={placed.href} className={buttonVariants()}>
+            {t("placed.open")}
+          </Link>
+        </EmptyContent>
+      </Empty>
+    );
+  }
 
   if (isLoading) return <div className="min-h-dvh" />;
   if (isError) return <ErrorBox error={t("loadError")} />;
@@ -51,6 +91,15 @@ export function CheckoutContent({ products, userId }: CheckoutContentProps) {
   const missingItems = items.filter(({ id }) => !lines.some((line) => line.id === id));
 
   if (items.length === 0) {
+    // The order is emptying the cart, don't say "empty cart" before the answer is shown
+    if (isPending) {
+      return (
+        <p role="status" className="min-h-dvh text-muted-foreground">
+          {t("sending")}
+        </p>
+      );
+    }
+
     return (
       <Empty>
         <EmptyHeader>

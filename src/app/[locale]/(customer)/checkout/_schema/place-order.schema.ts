@@ -27,11 +27,19 @@ export const placeOrderErrorSchema = z.object({
   minimumOrderAmount: money.optional(),
 });
 
-export const submissionSchema = z.object({
+const submissionSchema = z.object({
   submissionKey: z.uuid(),
   fingerprint: z.string().min(1),
   sentAt: z.number(),
+  // Absent when idle, null when multiple requests have shared this key.
+  pendingAttempt: z.uuid().nullable().optional(),
 });
 
 // An order that was sent and has no clear answer yet
 export type Submission = z.infer<typeof submissionSchema>;
+
+// It used to be only one, and it can still be saved like that
+export const submissionsSchema = z.union([
+  z.array(submissionSchema),
+  submissionSchema.transform((submission) => [submission]),
+]);

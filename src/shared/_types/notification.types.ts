@@ -19,8 +19,13 @@ export type CustomerNotification = {
   isRead: boolean;
 };
 
+export type AdminNotification = CustomerNotification & {
+  type: "NEW_ORDER";
+  orderId: string;
+};
+
 export type NotificationsPage = {
-  notifications: CustomerNotification[];
+  notifications: (CustomerNotification | AdminNotification)[];
   // Counts all of them, not only this page
   unreadCount: number;
   // Null on the last page
