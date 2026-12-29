@@ -1,9 +1,11 @@
 import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
+import type { DeliveryAttemptStatus } from "@/generated/prisma/enums";
 import prisma from "@/lib/prisma";
 import { maxInt } from "../_schemas/admin-orders.schema";
 import type { AdminOrderListItem, AdminOrdersPage, AdminOrdersQuery } from "../_types/admin-orders.types";
+import { getPagination } from "../_utils/pagination.utils";
 
 const sortColumns = {
   createdAt: Prisma.sql`o."createdAt"`,
@@ -12,7 +14,7 @@ const sortColumns = {
 } satisfies Record<AdminOrdersQuery["sortBy"], Prisma.Sql>;
 
 // The driver shown for an order: the one from its latest attempt, or null if that was cancelled.
-// Keep it the same as getDriver below. Prisma filters can't compare attempts with each other
+// Keep it the same as getShownAttempt below. Prisma filters can't compare attempts with each other
 const shownDriverId = Prisma.sql`(
   SELECT CASE WHEN a."status" <> 'CANCELLED' THEN a."driverId" END
   FROM "DeliveryAttempt" a
@@ -83,10 +85,15 @@ const orderSelect = {
 
 type OrderRow = Prisma.OrderGetPayload<{ select: typeof orderSelect }>;
 
-function getDriver([latest]: OrderRow["attempts"]) {
-  if (!latest || latest.status === "CANCELLED") return null;
+// The order details use it too, so both always show the same driver
+export const getShownAttempt = <T extends { status: DeliveryAttemptStatus }>(latest?: T) =>
+  latest && latest.status !== "CANCELLED" ? latest : null;
 
-  const { userId, number, user } = latest.driver;
+function getDriver([latest]: OrderRow["attempts"]) {
+  const attempt = getShownAttempt(latest);
+  if (!attempt) return null;
+
+  const { userId, number, user } = attempt.driver;
   return { id: userId, number, name: user.name };
 }
 
@@ -132,16 +139,5 @@ export async function getAdminOrders(query: AdminOrdersQuery): Promise<AdminOrde
     select: orderSelect,
   });
 
-  const totalPages = Math.ceil(total / limit);
-  return {
-    data: orders.map(toListItem),
-    pagination: {
-      page,
-      limit,
-      total,
-      totalPages,
-      hasNextPage: page < totalPages,
-      hasPreviousPage: total > 0 && page > 1,
-    },
-  };
+  return { data: orders.map(toListItem), pagination: getPagination(page, limit, total) };
 }

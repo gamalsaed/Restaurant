@@ -14,7 +14,7 @@ import {
   toTableSorting,
 } from "../_utils/orders-filters.utils";
 
-const searchDelay = 400;
+export const searchDelay = 400;
 const noFilters = { status: null, driverId: null, date: null };
 
 // Call it once per page and pass the values down, because each call has its own search text

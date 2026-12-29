@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { AdminOrderListItem } from "@/features/admin-orders/_types/admin-orders.types";
 import type { DataTableFeatures } from "@/shared/_types/data-table.types";
 import type { OrdersColumnsOptions } from "../_types/orders-table.types";
+import { getPriceFormat } from "../_utils/orders-table.utils";
 import { OrderStatusBadge } from "./order-status-badge";
 
 const column = createColumnHelper<DataTableFeatures, AdminOrderListItem>();
@@ -53,12 +54,7 @@ export function useOrdersColumns({ timeZone, currency, onViewOrder }: OrdersColu
           cell: ({ getValue }) => {
             const total = Number(getValue());
             return t("price", {
-              // 164 stays 164, but 164.5 is 164.50
-              amount: format.number(total, {
-                minimumFractionDigits: Number.isInteger(total) ? 0 : 2,
-                maximumFractionDigits: 2,
-                numberingSystem: "latn",
-              }),
+              amount: format.number(total, getPriceFormat(total)),
               currency,
             });
           },

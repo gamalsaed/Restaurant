@@ -1,0 +1,43 @@
+import { useTranslations } from "next-intl";
+import { useOrderFormat } from "../_hooks/use-order-format";
+import type { OrderSectionProps } from "../_types/order-details.types";
+import { DetailRow, OrderSection } from "./order-section";
+
+export function OrderPaymentSummary({ order, ...settings }: OrderSectionProps) {
+  const t = useTranslations("Admin.Orders.Details.Payment");
+  const { price } = useOrderFormat(settings);
+  const { driver } = order;
+
+  return (
+    <OrderSection title={t("title")}>
+      <dl className="flex flex-col gap-3">
+        <DetailRow label={t("subtotal")}>{price(order.subtotal)}</DetailRow>
+        <DetailRow label={t("deliveryFee")}>{price(order.deliveryFee)}</DetailRow>
+        <DetailRow label={<span className="font-bold text-foreground">{t("total")}</span>}>
+          <span className="text-base">{price(order.total)}</span>
+        </DetailRow>
+        <DetailRow label={t("method")}>{t(`methods.${order.paymentMethod}`)}</DetailRow>
+        <DetailRow label={t("status")}>{t(`statuses.${order.paymentStatus}`)}</DetailRow>
+        <DetailRow label={t("driver")}>
+          {driver ? (
+            <>
+              <bdi>{driver.name}</bdi>
+              {driver.phone && (
+                <>
+                  {" · "}
+                  <span dir="ltr">{driver.phone}</span>
+                </>
+              )}
+              {/* Only one of these drivers still has the order */}
+              <span className="block text-xs font-normal text-muted-foreground">
+                {t(`attempts.${driver.attemptStatus}`)}
+              </span>
+            </>
+          ) : (
+            t("noDriver")
+          )}
+        </DetailRow>
+      </dl>
+    </OrderSection>
+  );
+}

@@ -632,6 +632,247 @@
         "noMatches": "No orders match the selected filters.",
         "emptyPage": "There are no orders on this page.",
         "error": "We couldn't load the orders. Please try again."
+      },
+      "Details": {
+        "title": "Order details",
+        "backToOrders": "Orders list",
+        "loading": "Loading the order…",
+        "subtitle": "Order <ltr>#{number}</ltr> · Created {date}",
+        "headings": {
+          "PENDING": "Order <ltr>#{number}</ltr>",
+          "IN_PROGRESS": "Order in progress",
+          "OUT_FOR_DELIVERY": "Order out for delivery",
+          "REASSIGNED": "Order out for delivery again",
+          "DELIVERED": "Order delivered",
+          "FAILED_DELIVERY": "Failed delivery review",
+          "FAILURE_CLOSED": "Failed delivery closed",
+          "REJECTED": "Order rejected",
+          "CANCELLED": "Order cancelled"
+        },
+        "Banner": {
+          "accepted": "Order accepted",
+          "preparing": "The order is in the preparation queue.",
+          "onTheWay": "The order is on its way to the customer",
+          "reassigned": "The order went out again after a failed delivery",
+          "assignedAt": "Assigned: {date}",
+          "delivered": "Order completed",
+          "deliveredAt": "Delivered: {date}",
+          "failed": "The order couldn't be delivered",
+          "failedAt": "Failed: {date}",
+          "closed": "The failed delivery was closed",
+          "closedAt": "Closed: {date}",
+          "rejected": "The order was rejected",
+          "cancelled": "The order was cancelled",
+          "driver": "Driver: {name}",
+          "note": "Note: {note}",
+          "reason": "Reason: {reason}"
+        },
+        "failureReasons": {
+          "CUSTOMER_REFUSED": "The customer refused the order",
+          "NO_ANSWER": "The customer isn't answering the phone",
+          "PHONE_OFF": "The customer's phone is off",
+          "WRONG_ADDRESS": "The address is wrong",
+          "CUSTOMER_ABSENT": "The customer wasn't at the address",
+          "OTHER": "The delivery failed for another reason"
+        },
+        "Customer": {
+          "title": "Customer",
+          "name": "Customer name",
+          "phone": "Phone number",
+          "deliveryNotes": "Delivery note",
+          "noNotes": "None"
+        },
+        "Items": {
+          "title": "Items",
+          "item": "{quantity, number} × {name}",
+          "perUnit": "{price} each",
+          "perKilo": "{price} per kg",
+          "weight": "{grams, number} g",
+          "extra": "Extra · {name}",
+          "extraTimes": "Extra · {name} × {quantity, number}",
+          "itemTotal": "Item total",
+          "notes": "Item note",
+          "empty": "No items are saved for this order"
+        },
+        "Payment": {
+          "title": "Amounts and payment",
+          "subtotal": "Subtotal",
+          "deliveryFee": "Delivery fee",
+          "total": "Total",
+          "method": "Payment method",
+          "methods": {
+            "CASH_ON_DELIVERY": "Cash on delivery"
+          },
+          "status": "Payment status",
+          "statuses": {
+            "UNPAID": "Not collected yet",
+            "COLLECTED": "Collected"
+          },
+          "driver": "Driver",
+          "noDriver": "Not assigned",
+          "attempts": {
+            "ASSIGNED": "Has the order now",
+            "DELIVERED": "Delivered the order",
+            "FAILED": "Their delivery failed",
+            "CANCELLED": "Assignment cancelled"
+          }
+        },
+        "Location": {
+          "title": "Delivery location",
+          "mapNote": "The saved address, not live tracking",
+          "map": "Delivery location map",
+          "mapUnavailable": "The map isn't available right now",
+          "building": "Building {value}",
+          "floor": "Floor {value}",
+          "apartment": "Apartment {value}",
+          "zone": "Zone: {value}",
+          "noAddress": "No address is saved for this order"
+        },
+        "Activity": {
+          "title": "Activity log",
+          "actions": {
+            "CREATED": "Order placed",
+            "ACCEPTED": "Order accepted",
+            "REJECTED": "Order rejected",
+            "CANCELLED": "Order cancelled",
+            "ASSIGNED": "Driver assigned",
+            "DELIVERED": "Order delivered",
+            "DELIVERY_FAILED": "Delivery failed",
+            "REASSIGNED": "Driver reassigned",
+            "ASSIGNMENT_CANCELLED": "Driver assignment cancelled",
+            "FAILURE_CLOSED": "Failed delivery closed"
+          },
+          "by": "By {name}",
+          "reason": "Reason: {reason}",
+          "empty": "No activity recorded"
+        },
+        "Problems": {
+          "refresh": "We couldn't refresh the order. What you see may be out of date.",
+          "retry": "Try again",
+          "signIn": "Sign in",
+          "notFound": {
+            "title": "Order not found",
+            "description": "Check the link or pick the order from the list."
+          },
+          "signedOut": {
+            "title": "Your session has ended",
+            "description": "Sign in again to see the order."
+          },
+          "forbidden": {
+            "title": "You can't view this order",
+            "description": "This page is only for restaurant admins."
+          },
+          "failed": {
+            "title": "We couldn't load the order",
+            "description": "Something went wrong. Please try again."
+          }
+        },
+        "Actions": {
+          "accept": "Accept order",
+          "viewOrders": "View orders",
+          "orderNumber": "Order <ltr>#{number}</ltr>",
+          "logged": "The action and its reason are saved in the activity log.",
+          "reason": "Reason · Required",
+          "count": "{length, number} of {max, number} characters",
+          "back": "Back",
+          "check": "Check the order",
+          "saving": "Saving, please wait…",
+          "originalFailure": "Why the delivery failed",
+          "savedReason": "Reason: {reason} · Saved in the activity log.",
+          "backToOrders": "Back to orders",
+          "stay": "Stay on this page",
+          "savedNotRefreshed": "The action was saved, but we couldn't refresh the page. What you see may be out of date.",
+          "dialogs": {
+            "reject": {
+              "button": "Reject order",
+              "title": "Confirm order rejection",
+              "warning": "The order will be rejected for good",
+              "placeholder": "For example: an item ran out",
+              "confirm": "Confirm rejection",
+              "done": "Order rejected",
+              "doneNote": "The order was rejected"
+            },
+            "cancel": {
+              "button": "Cancel order",
+              "title": "Confirm order cancellation",
+              "warning": "The order will be cancelled for good",
+              "placeholder": "For example: the customer asked to cancel",
+              "confirm": "Confirm cancellation",
+              "done": "Order cancelled",
+              "doneNote": "The order was cancelled"
+            },
+            "close-failure": {
+              "button": "Close failure",
+              "title": "Confirm closing delivery failure",
+              "warning": "No more delivery will follow this failure",
+              "placeholder": "For example: the customer couldn't be reached after the review",
+              "confirm": "Confirm closure",
+              "done": "Failed delivery closed",
+              "doneNote": "The order stays as a failed delivery"
+            },
+            "assign": {
+              "button": "Assign driver",
+              "title": "Assign a delivery driver",
+              "confirm": "Confirm assignment",
+              "done": "Driver assigned",
+              "doneNote": "The order is on its way to the customer",
+              "savedDriver": "{name} has the order now · Saved in the activity log."
+            },
+            "reassign": {
+              "button": "Reassign driver",
+              "title": "Reassign a driver",
+              "confirm": "Confirm assignment",
+              "done": "The order is on its way again",
+              "doneNote": "The order is on its way again",
+              "savedDriver": "{name} has the order now. The first failure stays in the order's history."
+            }
+          },
+          "validation": {
+            "required": "Write the reason",
+            "tooLong": "The reason can't be longer than {max, number} characters",
+            "invalid": "The reason has characters we can't save"
+          },
+          "problems": {
+            "INVALID_ORDER_TRANSITION": "The order's status changed, so this action isn't possible anymore. This is the latest status.",
+            "ORDER_STATE_CONFLICT": "Someone else changed the order at the same time. Check its status and try again if you still need to.",
+            "DELIVERY_FAILURE_NOT_FOUND": "There is no open failed delivery on this order.",
+            "DELIVERY_FAILURE_ALREADY_RESOLVED": "This failed delivery was already dealt with.",
+            "invalid": "We couldn't accept this reason. Check it and try again.",
+            "failed": "The action wasn't saved. Please try again.",
+            "unknown": "We don't know yet if the action was saved. Check the order before you try again.",
+            "changed": "The order has changed. Check its status and the activity log.",
+            "DELIVERY_ATTEMPT_CHANGED": "This order has a newer delivery attempt. Check it before you assign again.",
+            "DRIVER_NOT_ELIGIBLE": "This account doesn't take deliveries anymore. Choose another driver.",
+            "DRIVER_UNAVAILABLE": "The driver isn't available now. Choose another one.",
+            "DRIVER_BUSY": "The driver has another order now. Choose another one.",
+            "driverMissing": "We can't find this driver anymore. Choose another one.",
+            "invalidDriver": "We couldn't accept this choice. Choose the driver again and retry."
+          },
+          "drivers": {
+            "search": "Find a driver",
+            "searchPlaceholder": "Driver name or phone number",
+            "clearSearch": "Clear search",
+            "availability": {
+              "AVAILABLE": "Available",
+              "BUSY": "Busy",
+              "UNAVAILABLE": "Unavailable"
+            },
+            "activeOrders": "{count, plural, =0 {No active orders} one {# active order} other {# active orders}}",
+            "select": "Select",
+            "selected": "Selected",
+            "cannotAssign": "Can't be assigned now",
+            "loading": "Loading drivers…",
+            "found": "{count, plural, =0 {No drivers} one {# driver} other {# drivers}}",
+            "noDrivers": "There are no drivers yet.",
+            "noMatches": "No driver matches this search.",
+            "noneAvailable": "None of the drivers shown can take an order now.",
+            "loadError": "We couldn't load the drivers. Please try again.",
+            "retry": "Try again",
+            "dropped": "The driver you chose isn't available anymore. Choose another one.",
+            "noteTitle": "The status changes automatically",
+            "note": "When you confirm, the order moves to “Out for delivery” and shows up for the chosen driver."
+          }
+        }
       }
     }
   },

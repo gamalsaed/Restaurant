@@ -11,14 +11,25 @@ const text = z.string().trim().refine((value) => !value.includes("\0"), "Invalid
 
 const positiveInt = z.string().regex(/^\d+$/, "Must be a positive whole number").transform(Number);
 
+// The same in every list with pages and a search box
+export const pageFields = {
+  page: positiveInt.pipe(z.number().min(1).max(maxInt)).default(1),
+  limit: positiveInt.pipe(z.number().min(1).max(100)).default(10),
+  search: text
+    .pipe(z.string().max(maxSearchLength))
+    .transform((value) => value || undefined)
+    .optional(),
+};
+
+// Written with "not above" so a limit like "abc" isn't reported as a bad page too
+export const isPageInRange = ({ page, limit }: { page: number; limit: number }) =>
+  !((page - 1) * limit > maxInt);
+
+export const pageTooLarge = { path: ["page"], message: "Page is too large" };
+
 export const adminOrdersQuerySchema = z
   .object({
-    page: positiveInt.pipe(z.number().min(1).max(maxInt)).default(1),
-    limit: positiveInt.pipe(z.number().min(1).max(100)).default(10),
-    search: text
-      .pipe(z.string().max(maxSearchLength))
-      .transform((value) => value || undefined)
-      .optional(),
+    ...pageFields,
     status: z.enum(OrderStatus).optional(),
     // A driver's user id, or "unassigned"
     driverId: text.pipe(z.string().min(1).max(100)).optional(),
@@ -30,8 +41,4 @@ export const adminOrdersQuerySchema = z
     sort: z.enum(["asc", "desc"]).default("desc"),
     sortBy: z.enum(["createdAt", "number", "total"]).default("createdAt"),
   })
-  // Written with "not above" so a limit like "abc" isn't reported as a bad page too
-  .refine(({ page, limit }) => !((page - 1) * limit > maxInt), {
-    path: ["page"],
-    message: "Page is too large",
-  });
+  .refine(isPageInRange, pageTooLarge);

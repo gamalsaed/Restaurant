@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ServiceError } from "@/shared/_utils/service-error.utils";
+import { ConflictError, ServiceError } from "@/shared/_utils/service-error.utils";
 
 // The message is sent to the client, so keep private details out of it
 export class ApiError extends Error {
@@ -24,6 +24,10 @@ export function handleApiError(error: unknown) {
     if (error instanceof ServiceError) {
         const status = error.code === "not-found" ? 404 : 422;
         return Response.json({ error: error.message }, { status });
+    }
+
+    if (error instanceof ConflictError) {
+        return Response.json({ error: error.message, code: error.code }, { status: 409 });
     }
 
     console.error("API request failed", error);
