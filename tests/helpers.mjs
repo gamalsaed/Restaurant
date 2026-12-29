@@ -8,6 +8,7 @@ const addressRoute = await load("app/api/address/route.ts");
 const notificationsRoute = await load("app/api/notifications/route.ts");
 const adminOrdersRoute = await load("app/api/admin/orders/route.ts");
 const deliveryOptionsRoute = await load("app/api/admin/delivery-options/route.ts");
+const adminCategoriesRoute = await load("app/api/admin/categories/route.ts");
 const customer = "app/[locale]/(customer)";
 export const accountActions = await load(`${customer}/account/addresses/_actions/address.actions.ts`);
 export const addressService = await load("shared/_services/address.service.ts");
@@ -36,6 +37,7 @@ export const address = (method, query, options) => send(addressRoute, method, `/
 export const notifications = (method, query, options) => send(notificationsRoute, method, `/notifications${query}`, options);
 export const adminOrders = (query, options) => send(adminOrdersRoute, "GET", `/admin/orders${query}`, options);
 export const deliveryOptions = (options) => send(deliveryOptionsRoute, "GET", "/admin/delivery-options", options);
+export const adminCategories = (method, query, options) => send(adminCategoriesRoute, method, `/admin/categories${query}`, options);
 export const authApi = (method, path, options) => send(authRoute, method, `/auth${path}`, options);
 export const run = (headers, action) => requestHeaders.run(new Headers(headers), action);
 
