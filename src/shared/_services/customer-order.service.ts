@@ -100,8 +100,7 @@ async function findCurrentDriver(customerId: string, orderId: string) {
     where: { orderId, status: "ASSIGNED", order: { customerId, status: "OUT_FOR_DELIVERY" } },
     select: { driver: { select: { user: { select: { name: true, phoneNumber: true } } } } },
   });
-  const user = attempt?.driver.user;
-  return user && { name: user.name, phone: user.phoneNumber };
+  return attempt?.driver.user ?? null;
 }
 
 async function getStateDetails(
@@ -145,7 +144,7 @@ function toOrderDetails({
   events,
   items,
   ...order
-}: Omit<OrderRow, "attempts">): CustomerOrderDetails {
+}: Omit<OrderRow, "attempts">): Omit<CustomerOrderDetails, "currentDriver"> {
   return {
     ...order,
     subtotal: order.subtotal.toFixed(2),
@@ -174,14 +173,17 @@ export async function getCustomerOrderDetails(
 
   // Attempts only feed the state details, the customer never gets the list
   const { attempts, ...row } = order;
-  const [driver, stateDetails] = await Promise.all([
+  const [currentDriver, stateDetails] = await Promise.all([
     row.status === "OUT_FOR_DELIVERY" ? findCurrentDriver(customerId, row.id) : null,
     getStateDetails(customerId, row, attempts),
   ]);
 
   return {
     ...toOrderDetails(row),
-    ...(driver && { driver }),
+    currentDriver,
+    ...(currentDriver && {
+      driver: { name: currentDriver.name, phone: currentDriver.phoneNumber },
+    }),
     ...(stateDetails && { stateDetails }),
   };
 }

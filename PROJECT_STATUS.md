@@ -757,3 +757,43 @@ Planned for the whole feature: placing real orders, confirmation, status trackin
 - Full suite: 451 of 451 passed. `npx tsc --noEmit`, `npx eslint src tests` and `npm run build` passed.
 - Layout: rejected, cancelled, failed, reassigned and closed in both languages, drawn with made-up data and the built CSS in headless Chrome at 320, 375, 768 and 1280 px. Nothing overflowed, long reasons wrap. A one-time check with a fallback font.
 - **Not checked:** the screen in a real signed-in browser with database orders.
+
+### Customer Following Up — TASK 09: Current driver and fresh order state for tracking — written, not tested
+
+- **Objective:** get the existing order read ready for the tracking page's polling (TASK 10). Backend only: no UI, hooks, polling or notification changes.
+- **Reused:** `GET /api/orders/[orderId]` → `requireCustomer` → `getCustomerOrderDetails`. No new endpoint. The tracking and confirmation pages call the same service.
+- **Changed:** `shared/_services/customer-order.service.ts` (returns `currentDriver`), `shared/_types/customer-order.types.ts` (its type), and this section. The route did not need a change.
+- **Ownership:** `customerId` comes from the verified session. The order is found by `Order.id` and `customerId` together, and the driver query repeats `customerId`. A missing or foreign order is the same 404.
+
+**`currentDriver`**
+- Shape: `{ name: string, phoneNumber: string | null } | null`, always present. `name` can't be null, `User.name` is required in the schema.
+- Rule: the order is `OUT_FOR_DELIVERY` and has a `DeliveryAttempt` with status `ASSIGNED`, read through `DriverProfile` to `User`. The index `DeliveryAttempt_one_active_per_order` allows only one per order.
+- Every other status, or no `ASSIGNED` attempt, gives `null`.
+- After a reassignment only the new `ASSIGNED` attempt matches, so the earlier driver is never returned.
+- Reading changes nothing, including the driver's availability.
+- The older `driver: { name, phone }` is still there, from the same row, because the tracking screen reads it.
+
+**State and cache**
+- Every request reads the database, nothing is cached. `status` is the saved status, never worked out from `statusHistory`, and `updatedAt` is the order's own.
+- Assignment, reassignment and closing a failure all update the order row, so `updatedAt` moves with them. A closed failure stays `FAILED_DELIVERY`, with `stateDetails.state` `FAILURE_CLOSED` (TASK 08).
+- The route already sends `Cache-Control: private, no-store` on success and on errors.
+- **Never returned:** driver, user, attempt and admin ids, driver number, email, username, earlier drivers, `failureNote`, `resolutionNote`.
+
+**TASK 10 handoff (not implemented)**
+- Poll `GET /api/orders/[orderId]` every 10 seconds while the tracking page is visible.
+- Pause while the tab is hidden, and refetch when it is visible again.
+- Stop after `DELIVERED`, `REJECTED` and `CANCELLED`. Don't stop on `FAILED_DELIVERY` alone, the admin can still close or reassign it.
+- No second timer for notifications, and no dependency on a notification arriving.
+- Update the timeline and the driver from the latest response.
+- No overlapping requests. Cancel or ignore old ones when the page unmounts or the order changes.
+- Keep the loading and error screens, and keep the shown data when a refresh fails.
+- Don't skip an update just because `updatedAt` is the same: a change to the driver's name or phone doesn't move it.
+
+**Limits and decisions for the owner**
+- **Two old tests will fail:** in `tests/customer-order-details.test.mjs`, “legacy orders support null address…” and “creation, transitions and deterministic ties…” list the exact response fields, without `currentDriver`. They were not edited.
+- The response has the driver twice (`currentDriver` and `driver`). TASK 10 can move the screen to `currentDriver` and then remove `driver`.
+- The order and driver are read one after the other, not in one snapshot. A change that lands in between can give one response that says out for delivery with no driver; the next read corrects it.
+- A closed case (`FAILURE_CLOSED`) can't be reassigned by the admin code, so TASK 10 could also stop there. It follows the rule above unless the owner says otherwise.
+- The plan at the top of this part says “no extra polling”. The TASK 10 polling replaces that for the tracking page only.
+
+**Testing:** left to the project owner/Codex. Nothing was run and no tests were written.
