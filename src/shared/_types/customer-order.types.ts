@@ -47,8 +47,8 @@ export type CustomerOrderDetails = Pick<
   deliveredAt: string | null;
   deliveryAddress: CustomerOrderAddress | null;
   items: CustomerOrderItem[];
-  // Only while a driver has the order. Their phone is private, so it is never here
-  driver?: { name: string };
+  // Only while the order is out for delivery
+  driver?: { name: string; phone: string | null };
   // Oldest first. It can be incomplete, so `status` above is the current one
   statusHistory: { status: Order["status"]; createdAt: string }[];
 };

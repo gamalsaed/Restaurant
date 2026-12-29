@@ -4,7 +4,7 @@ Handoff for a new Claude Code session. Written 2026-12-29, updated after the rev
 
 **Where things stand:** the Admin feature (its TASKS 01–14, sections 2–6) is complete and merged into main. A new 14-task feature, **Customer Following Up**, has started on `feat/customer-following-up`. Its TASKS 01, 02 and 03 are committed (`c55ec02`). TASKS 01 and 02 were reviewed. The review fixes of TASK 03 are not committed and are waiting for a second review (section 9). The two features number their tasks separately.
 
-**Update:** Customer Following Up TASKS 04–07 are committed too (`898c57b`). The TASK 07 completion fix (last part of section 9) is implemented and tested but not committed. Sections 7 and 8 describe an older state.
+**Update:** Customer Following Up TASKS 04–07 are committed too (`898c57b`). The TASK 07 completion fix (last part of section 9) is committed too (`00cf4ff`). Its final corrections (driver phone, restaurant timezone) are not committed or tested. Sections 7 and 8 describe an older state.
 
 ---
 
@@ -678,20 +678,19 @@ Planned for the whole feature: placing real orders, confirmation, status trackin
 - **Limits:** the orders list has no tracking link, the customer opens the details first. No automatic updates.
 - **Testing:** left to the project owner. Nothing was run or viewed in a browser, and no tests were written.
 
-### Customer Following Up — TASK 07-C: Completion fix — implemented and tested, with two blockers
+### Customer Following Up — TASK 07-C: Completion fix — implemented, final corrections not tested
 
-**Blocked, not done:** the Call Driver button (needs a schema change), and reorder for orders placed from today's sample menu (they have no ids). Details below.
+**Still pending:** full production verification of Reorder, which needs the menu to come from the database. Details below.
 
 **Driver**
-- While an order is `OUT_FOR_DELIVERY`, the tracking screen shows the name of the driver with the `ASSIGNED` attempt. Earlier or withdrawn drivers and other statuses show nothing.
-- `getCustomerOrderDetails` and `GET /api/orders/[orderId]` have an optional `driver: { name }`. The key is missing when there is no driver to show, so other answers are the same as before.
-- Phone, ids, username, email and failure notes are never selected for customers.
-- **No Call Driver button.** The only phone is `User.phoneNumber`, which is private, and nothing says a driver agreed to share it.
-- **Schema change it needs, not made (section 6 says to ask first):** `contactPhone String?` on `DriverProfile`, the number approved for customers. Null means no call button. The migration is one nullable column, so existing rows and the assignment workflow don't change:
-  `ALTER TABLE "DriverProfile" ADD COLUMN "contactPhone" TEXT;`
-  After that: select it next to the name, return it only when it is a valid number, show a `tel:` link, and decide who fills it in (there is no admin screen for drivers yet).
+- While an order is `OUT_FOR_DELIVERY`, the tracking screen shows the name and phone number of the driver with the `ASSIGNED` attempt. Earlier or withdrawn drivers and other statuses show nothing.
+- The phone is `User.phoneNumber`. The owner decided customers may see it, so no schema change is needed. A driver without one shows the name only.
+- It is plain text, always left to right. There is no call button or `tel:` link.
+- `getCustomerOrderDetails` and `GET /api/orders/[orderId]` have an optional `driver: { name, phone }`, `phone` can be `null`. The key is missing when there is no driver to show.
+- Ids, username, email and failure notes are never selected for customers. The order is still read by `customerId`.
 
 **Reorder**
+- **Status:** the implementation is present, but it is **not verified for production**. It must be checked again when the database-backed catalog is available.
 - Delivered orders have a “Reorder” / “اطلب تاني” button. It adds the items to the cart and opens `/cart`. Items already in the cart stay. No order is created, the customer goes through the normal checkout.
 - `getReorder` reads only the customer's own delivered order. `getReorderItems` matches products, choices and extras by saved database id only, never by name, and then runs checkout's own `priceCheckout`.
 - No prices go to the cart, it always shows today's.
@@ -700,15 +699,20 @@ Planned for the whole feature: placing real orders, confirmation, status trackin
 - The old `OrderAgainButton` and `toCartItems` are still unused. They expect menu slugs that saved orders don't have.
 
 **Timezone**
-- The tracking timeline and the saved order cards (also on the confirmation screen) no longer name a timezone. They use the one in `src/i18n/request.ts`. Saved UTC dates are unchanged.
-- The admin pages read `RestaurantSettings.timezone` instead, with `Africa/Cairo` as the default. If that setting is ever changed, `request.ts` has to change too.
+- The tracking and confirmation pages read `RestaurantSettings.timezone` with `getRestaurantSettings` (one query per page, after the customer check) and pass `timeZone` down to the timeline and the saved order cards. These are Server Components, so the browser never formats the dates again. Saved UTC dates are unchanged.
+- `getRestaurantSettings` now also uses `Africa/Cairo` when the saved name isn't a real timezone, not only when there is none. The admin pages get the same fallback.
+- **Not changed:** `/account/orders` and `/account/orders/[number]`, and other dates outside these two screens, still use `src/i18n/request.ts` (`Africa/Cairo`). If the setting is ever changed, they will not follow it.
+- **Not changed:** the admin date filter reads the setting in its own SQL, so a wrong name there would still fail.
 
 **Files**
 - New: `src/shared/_services/reorder.service.ts`, `_utils/reorder.utils.ts`, `_types/reorder.types.ts`; in `orders/[orderId]/tracking/`: `_actions/reorder.actions.ts`, `_hooks/use-reorder.ts`, `_types/reorder.types.ts`, `_components/reorder-button.tsx`; `tests/customer-order-tracking.test.mjs`.
 - Changed: `order-tracking.tsx`, `tracking-timeline.tsx`, `saved-order-cards.tsx`, `customer-order.service.ts`, `customer-order.types.ts`, both message files.
 - No database, dependency or configuration changes. No existing test was changed.
+- Final corrections changed: `customer-order.service.ts`, `customer-order.types.ts`, `restaurant-settings.service.ts`, the tracking and confirmation pages, `order-confirmation.tsx`, `order-tracking.tsx`, `tracking-timeline.tsx`, `saved-order-cards.tsx` and `tests/customer-order-tracking.test.mjs` (its old checks expected no phone and the app's timezone).
 
-**Results (2026-12-29)**
+**Testing of the final corrections:** left to the project owner. Nothing was run, including the updated tests.
+
+**Results before the final corrections (2026-12-29)**
 - Full suite: 442 of 442 passed, 13 of them new. `npx tsc --noEmit`, `npx eslint src tests` and `npm run build` passed.
 - Layout: all seven statuses in both languages, drawn with made-up data and the built CSS in headless Chrome at 320, 375, 768 and 1280 px. Nothing overflowed. This was a one-time check, not part of the suite, and it used a fallback font.
 - **Not checked:** clicking Reorder in a real signed-in browser. The tests cover the server action, the item matching and the button's place on the screen, but not the click, the messages or the move to the cart.

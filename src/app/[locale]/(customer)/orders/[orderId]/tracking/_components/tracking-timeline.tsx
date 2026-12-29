@@ -7,7 +7,13 @@ import type { CustomerOrderDetails } from "@/shared/_types/customer-order.types"
 // The way to the customer
 const steps = ["PENDING", "IN_PROGRESS", "OUT_FOR_DELIVERY", "DELIVERED"] as const;
 
-export function TrackingTimeline({ order }: { order: CustomerOrderDetails }) {
+export function TrackingTimeline({
+  order,
+  timeZone,
+}: {
+  order: CustomerOrderDetails;
+  timeZone: string;
+}) {
   const t = useTranslations("OrderTrackingPage");
   const format = useFormatter();
   // Pages that were left stay hidden in the document, so a fixed id could repeat
@@ -30,6 +36,7 @@ export function TrackingTimeline({ order }: { order: CustomerOrderDetails }) {
     format.dateTime(new Date(time), {
       hour: "numeric",
       minute: "2-digit",
+      timeZone,
     });
 
   return (
@@ -100,12 +107,19 @@ export function TrackingTimeline({ order }: { order: CustomerOrderDetails }) {
         <>
           <Separator />
           {order.driver && (
-            <p className="text-sm font-bold wrap-anywhere">
-              {t.rich("driver", {
-                name: order.driver.name,
-                bdi: (chunks) => <bdi>{chunks}</bdi>,
-              })}
-            </p>
+            <div className="text-sm font-bold wrap-anywhere">
+              <p>
+                {t.rich("driver", {
+                  name: order.driver.name,
+                  bdi: (chunks) => <bdi>{chunks}</bdi>,
+                })}
+              </p>
+              {order.driver.phone && (
+                <p>
+                  <bdi dir="ltr">{order.driver.phone}</bdi>
+                </p>
+              )}
+            </div>
           )}
           <p className="text-xs text-muted-foreground">{t("statusOnly")}</p>
         </>

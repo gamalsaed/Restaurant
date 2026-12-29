@@ -21,7 +21,13 @@ const badges = {
   CANCELLED: { variant: "neutral", Icon: Minus },
 } as const;
 
-export function OrderTracking({ order }: { order: CustomerOrderDetails }) {
+export function OrderTracking({
+  order,
+  timeZone,
+}: {
+  order: CustomerOrderDetails;
+  timeZone: string;
+}) {
   const t = useTranslations("OrderTrackingPage");
   const { variant, Icon } = badges[order.status];
   const detailsHref = `/account/orders/${order.number}`;
@@ -61,7 +67,7 @@ export function OrderTracking({ order }: { order: CustomerOrderDetails }) {
             </Badge>
           </div>
 
-          <TrackingTimeline order={order} />
+          <TrackingTimeline order={order} timeZone={timeZone} />
 
           <div className="flex flex-wrap items-center gap-2.5">
             {isActive ? (
@@ -89,7 +95,7 @@ export function OrderTracking({ order }: { order: CustomerOrderDetails }) {
           </div>
         </Card>
 
-        <SavedOrderCards order={order} moreLabel={t("more")} />
+        <SavedOrderCards order={order} timeZone={timeZone} moreLabel={t("more")} />
       </div>
     </div>
   );

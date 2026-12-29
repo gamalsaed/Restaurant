@@ -50,9 +50,10 @@ function render(component, order, locale = "en", timeZone = "Africa/Cairo") {
     const cart = { items: [], isLoaded: true, addItem() {} };
     // A missing translation is an error here, not a key on the screen
     const onError = (error) => { throw error; };
+    // The app's own zone is another one, so only the zone passed to the screen can give the right time
     const html = renderToStaticMarkup(
-        h(NextIntlClientProvider, { locale, messages: messages(locale), timeZone, onError },
-            h(QueryClientProvider, { client }, h(CartContext, { value: cart }, h(component, { order })))),
+        h(NextIntlClientProvider, { locale, messages: messages(locale), timeZone: "Pacific/Auckland", onError },
+            h(QueryClientProvider, { client }, h(CartContext, { value: cart }, h(component, { order, timeZone })))),
     );
     client.clear();
     return html;
@@ -60,7 +61,7 @@ function render(component, order, locale = "en", timeZone = "Africa/Cairo") {
 const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 const times = (html) => [...html.matchAll(/<time dateTime="([^"]+)"/gi)].map(([, time]) => time);
 
-test("the customer sees the name of the driver the admin assigned, and nothing else about them", async () => {
+test("the customer sees the name and phone of the driver the admin assigned, and nothing else about them", async () => {
     const driver = await addDriver("Karim Driver");
     const order = await addOrder(customer.id, { status: "IN_PROGRESS" });
     assert.equal("driver" in (await getOrder(order)), false);
@@ -70,18 +71,19 @@ test("the customer sees the name of the driver the admin assigned, and nothing e
     for (const headers of [customer.cookie, customer.bearer]) {
         const { status, body } = await readApi(order.id, headers);
         assert.equal(status, 200);
-        assert.deepEqual(body.data.driver, { name: "Karim Driver" });
+        assert.deepEqual(body.data.driver, { name: "Karim Driver", phone });
         const json = JSON.stringify(body);
         const { username } = await prisma.user.findUnique({ where: { id: driver.id } });
-        for (const secret of [phone, driver.id, driver.email, username, admin.id, "Private note"]) {
+        for (const secret of [driver.id, driver.email, username, admin.id, "Private note"]) {
             assert.equal(json.includes(secret), false, secret);
         }
     }
     for (const locale of locales) {
         const html = render(OrderTracking, await getOrder(order), locale);
         assert.match(html, /<bdi>Karim Driver<\/bdi>/);
-        // No number is approved for customers yet, so there is nothing to call
-        assert.equal(html.includes("tel:") || html.includes(phone), false);
+        assert.ok(html.includes(`<bdi dir="ltr">${phone}</bdi>`));
+        // Plain text only, there is no call button
+        assert.equal(html.includes("tel:"), false);
     }
 });
 
@@ -91,7 +93,7 @@ test("after a reassignment only the current driver is shown", async () => {
         status: "OUT_FOR_DELIVERY", attempts: { create: [attempt(first, 1, "FAILED"), attempt(second, 2)] },
     });
     const details = await getOrder(order);
-    assert.deepEqual(details.driver, { name: "Second Driver" });
+    assert.deepEqual(details.driver, { name: "Second Driver", phone });
     assert.equal(JSON.stringify(details).includes("First Driver"), false);
 });
 
@@ -108,7 +110,8 @@ test("the driver is hidden in every other status, even if an assigned attempt is
     for (const status of statuses.filter((status) => status !== "OUT_FOR_DELIVERY")) {
         const driver = await addDriver("Hidden Driver");
         const order = await addOrder(customer.id, { status, attempts: { create: [attempt(driver, 1)] } });
-        assert.equal(JSON.stringify(await getOrder(order)).includes("Hidden Driver"), false, status);
+        const json = JSON.stringify(await getOrder(order));
+        assert.equal(json.includes("Hidden Driver") || json.includes(phone), false, status);
     }
 });
 
@@ -253,7 +256,7 @@ test("a step without a saved event gets no time", async () => {
     assert.equal((text(html).match(/Time not recorded/g) ?? []).length, 2);
 });
 
-test("times follow the app's timezone and language, and the saved moment stays the same", async () => {
+test("times follow the restaurant's timezone and the language, and the saved moment stays the same", async () => {
     const order = await getOrder(await addOrder(customer.id, { status: "PENDING", createdAt: at("00") }));
     for (const component of [OrderTracking, OrderConfirmation]) {
         assert.match(text(render(component, order)), /3:00\sPM/);

@@ -9,9 +9,12 @@ import type { CustomerOrderDetails } from "@/shared/_types/customer-order.types"
 // and the parent gives the column its width
 export function SavedOrderCards({
   order,
+  timeZone,
   moreLabel,
 }: {
   order: CustomerOrderDetails;
+  // The restaurant's, from its settings
+  timeZone: string;
   moreLabel?: string;
 }) {
   const t = useTranslations("OrderConfirmationPage");
@@ -42,6 +45,7 @@ export function SavedOrderCards({
       value: format.dateTime(new Date(order.createdAt), {
         dateStyle: "long",
         timeStyle: "short",
+        timeZone,
       }),
     },
     { label: t("paymentMethod"), value: tOrders(`paymentMethod.${order.paymentMethod}`) },

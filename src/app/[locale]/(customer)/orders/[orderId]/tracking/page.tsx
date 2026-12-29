@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getUser } from "@/app/[locale]/(customer)/account/_services/account.service";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getRestaurantSettings } from "@/features/admin-orders/_services/restaurant-settings.service";
 import { customerOrderParamsSchema } from "@/shared/_schemas/customer-order.schema";
 import { getCustomerOrderDetails } from "@/shared/_services/customer-order.service";
 import { ServiceError } from "@/shared/_utils/service-error.utils";
@@ -20,12 +21,15 @@ async function Tracking({ params }: { params: Promise<{ orderId: string }> }) {
   const parsed = customerOrderParamsSchema.safeParse(await params);
   if (!parsed.success) notFound();
 
-  const order = await getCustomerOrderDetails(customerId, parsed.data.orderId).catch((error) => {
-    if (error instanceof ServiceError && error.code === "not-found") notFound();
-    throw error;
-  });
+  const [order, { timeZone }] = await Promise.all([
+    getCustomerOrderDetails(customerId, parsed.data.orderId).catch((error) => {
+      if (error instanceof ServiceError && error.code === "not-found") notFound();
+      throw error;
+    }),
+    getRestaurantSettings(),
+  ]);
 
-  return <OrderTracking order={order} />;
+  return <OrderTracking order={order} timeZone={timeZone} />;
 }
 
 export default async function OrderTrackingPage({

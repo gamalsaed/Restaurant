@@ -17,7 +17,13 @@ const looks = {
   CANCELLED: { Icon: Minus, tone: "bg-muted text-muted-foreground" },
 } as const;
 
-export function OrderConfirmation({ order }: { order: CustomerOrderDetails }) {
+export function OrderConfirmation({
+  order,
+  timeZone,
+}: {
+  order: CustomerOrderDetails;
+  timeZone: string;
+}) {
   const t = useTranslations("OrderConfirmationPage");
   const tStatus = useTranslations("OrderStatus");
   const { Icon, tone } = looks[order.status];
@@ -64,7 +70,7 @@ export function OrderConfirmation({ order }: { order: CustomerOrderDetails }) {
         </Link>
       </Card>
 
-      <SavedOrderCards order={order} />
+      <SavedOrderCards order={order} timeZone={timeZone} />
     </div>
   );
 }

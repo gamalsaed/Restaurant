@@ -56,10 +56,10 @@ const orderSelect = {
     select: { action: true, fromStatus: true, toStatus: true, createdAt: true },
   },
   attempts: {
-    // The driver who has the order now, not the ones before. Only the name is for customers
+    // The driver who has the order now, not the ones before. Only name and phone are for customers
     where: { status: "ASSIGNED" },
     take: 1,
-    select: { driver: { select: { user: { select: { name: true } } } } },
+    select: { driver: { select: { user: { select: { name: true, phoneNumber: true } } } } },
   },
 } satisfies Prisma.OrderSelect;
 
@@ -86,7 +86,7 @@ const toStatusHistory = (events: OrderRow["events"]) =>
     .map(({ toStatus, createdAt }) => ({ status: toStatus, createdAt: createdAt.toISOString() }));
 
 function toOrderDetails({ events, items, attempts, ...order }: OrderRow): CustomerOrderDetails {
-  const driverName = attempts[0]?.driver.user.name;
+  const driver = attempts[0]?.driver.user;
 
   return {
     ...order,
@@ -103,7 +103,8 @@ function toOrderDetails({ events, items, attempts, ...order }: OrderRow): Custom
       extras: item.extras.map((extra) => ({ ...extra, unitPrice: extra.unitPrice.toFixed(2) })),
     })),
     statusHistory: toStatusHistory(events),
-    ...(order.status === "OUT_FOR_DELIVERY" && driverName && { driver: { name: driverName } }),
+    ...(order.status === "OUT_FOR_DELIVERY" &&
+      driver && { driver: { name: driver.name, phone: driver.phoneNumber } }),
   };
 }
 
