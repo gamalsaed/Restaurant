@@ -39,3 +39,10 @@ export async function requireCustomer() {
 
     return user;
 }
+
+export async function requireAdmin() {
+    const user = await requireUser();
+    if (!user.role?.split(",").includes("admin")) throw new ApiError(403, "Forbidden");
+
+    return user;
+}

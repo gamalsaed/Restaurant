@@ -1,4 +1,5 @@
 import { NextIntlClientProvider } from "next-intl";
+import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { DirectionProvider } from "@/components/ui/direction";
 import { CartProvider } from "./cart-provider";
 import { QueryProvider } from "./query-provider";
@@ -14,7 +15,9 @@ export function Providers({ children, dir }: ProvidersProps) {
     <DirectionProvider direction={dir}>
       <NextIntlClientProvider>
         <QueryProvider>
-          <CartProvider>{children}</CartProvider>
+          <NuqsAdapter>
+            <CartProvider>{children}</CartProvider>
+          </NuqsAdapter>
         </QueryProvider>
       </NextIntlClientProvider>
     </DirectionProvider>

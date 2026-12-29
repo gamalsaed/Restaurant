@@ -1,0 +1,37 @@
+import { z } from "zod";
+import { OrderStatus } from "@/generated/prisma/enums";
+
+// The biggest number an Int column can hold. Anything above it makes the database fail
+export const maxInt = 2_147_483_647;
+
+export const maxSearchLength = 100;
+
+// Postgres can't store this character, so a query with it would fail
+const text = z.string().trim().refine((value) => !value.includes("\0"), "Invalid character");
+
+const positiveInt = z.string().regex(/^\d+$/, "Must be a positive whole number").transform(Number);
+
+export const adminOrdersQuerySchema = z
+  .object({
+    page: positiveInt.pipe(z.number().min(1).max(maxInt)).default(1),
+    limit: positiveInt.pipe(z.number().min(1).max(100)).default(10),
+    search: text
+      .pipe(z.string().max(maxSearchLength))
+      .transform((value) => value || undefined)
+      .optional(),
+    status: z.enum(OrderStatus).optional(),
+    // A driver's user id, or "unassigned"
+    driverId: text.pipe(z.string().min(1).max(100)).optional(),
+    // Postgres has no year 0
+    date: z.iso
+      .date()
+      .refine((value) => value >= "0001-01-01", "Invalid date")
+      .optional(),
+    sort: z.enum(["asc", "desc"]).default("desc"),
+    sortBy: z.enum(["createdAt", "number", "total"]).default("createdAt"),
+  })
+  // Written with "not above" so a limit like "abc" isn't reported as a bad page too
+  .refine(({ page, limit }) => !((page - 1) * limit > maxInt), {
+    path: ["page"],
+    message: "Page is too large",
+  });

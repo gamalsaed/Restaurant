@@ -573,6 +573,78 @@
         "title": "بيئة عرض تجريبية",
         "description": "جميع الأرقام التشغيلية عينة"
       }
+    },
+    "Orders": {
+      "title": "إدارة الطلبات",
+      "subtitle": "كل طلبات المطعم",
+      "Filters": {
+        "label": "فلاتر الطلبات",
+        "clear": "مسح الفلاتر",
+        "search": "البحث",
+        "searchPlaceholder": "رقم الطلب أو اسم العميل أو الهاتف",
+        "clearSearch": "مسح البحث",
+        "status": "الحالة",
+        "allStatuses": "كل الحالات",
+        "date": "التاريخ",
+        "allDates": "كل التواريخ",
+        "today": "اليوم",
+        "todayDate": "اليوم · {date}",
+        "chooseDate": "اختر يومًا",
+        "apply": "تطبيق",
+        "driver": "المندوب",
+        "allDrivers": "جميع المندوبين",
+        "unassigned": "بدون مندوب",
+        "driverWithNumber": "{name} (رقم {number})",
+        "loadingDrivers": "جارٍ تحميل المندوبين…",
+        "noDrivers": "لا يوجد مندوبون",
+        "unknownDriver": "مندوب غير معروف",
+        "driversError": "تعذّر تحميل المندوبين.",
+        "retry": "حاول مرة أخرى"
+      },
+      "Toolbar": {
+        "title": "الطلبات الحالية",
+        "count": "{total, plural, zero {لا نتائج} one {نتيجة واحدة} two {نتيجتان} few {# نتائج} many {# نتيجة} other {# نتيجة}}",
+        "sort": "ترتيب الطلبات",
+        "newest": "الأحدث أولًا",
+        "oldest": "الأقدم أولًا",
+        "otherSorting": "{sorting, select, total_desc {الإجمالي: الأعلى أولًا} total_asc {الإجمالي: الأقل أولًا} number_desc {رقم الطلب: الأكبر أولًا} number_asc {رقم الطلب: الأصغر أولًا} other {ترتيب آخر}}"
+      },
+      "Table": {
+        "label": "الطلبات",
+        "number": "رقم الطلب",
+        "customer": "العميل",
+        "phone": "الهاتف",
+        "total": "الإجمالي",
+        "payment": "الدفع",
+        "address": "عنوان التوصيل",
+        "driver": "المندوب",
+        "status": "الحالة",
+        "createdAt": "وقت الإنشاء",
+        "actions": "الإجراءات",
+        "price": "{amount} {currency, select, EGP {ج.م} other {{currency}}}",
+        "paymentMethods": {
+          "CASH_ON_DELIVERY": "نقدي"
+        },
+        "view": "عرض",
+        "viewOrder": "عرض الطلب #{number}",
+        "viewUnavailable": "تفاصيل الطلب غير متاحة حاليًا",
+        "noOrders": "لا توجد طلبات حتى الآن",
+        "noMatches": "لا توجد طلبات مطابقة للفلاتر المحددة",
+        "emptyPage": "لا توجد طلبات في هذه الصفحة",
+        "error": "تعذّر تحميل الطلبات. حاول مرة أخرى."
+      }
     }
+  },
+  "DataTable": {
+    "loading": "جارٍ التحميل…",
+    "empty": "لا توجد نتائج",
+    "error": "تعذّر تحميل البيانات. حاول مرة أخرى.",
+    "retry": "حاول مرة أخرى",
+    "pagination": "الصفحات",
+    "page": "الصفحة",
+    "pageNumber": "{page, number}",
+    "pageInfo": "عرض الصفحة {page, number} من {totalPages, number} · {total, plural, zero {لا نتائج} one {نتيجة واحدة} two {نتيجتان} few {# نتائج} many {# نتيجة} other {# نتيجة}}",
+    "previous": "السابق",
+    "next": "التالي"
   }
 }
