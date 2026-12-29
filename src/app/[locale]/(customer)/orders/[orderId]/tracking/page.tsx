@@ -8,7 +8,7 @@ import { getRestaurantSettings } from "@/features/admin-orders/_services/restaur
 import { customerOrderParamsSchema } from "@/shared/_schemas/customer-order.schema";
 import { getCustomerOrderDetails } from "@/shared/_services/customer-order.service";
 import { ServiceError } from "@/shared/_utils/service-error.utils";
-import { OrderTracking } from "./_components/order-tracking";
+import { LiveOrderTracking } from "./_components/live-order-tracking";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("OrderTrackingPage");
@@ -29,7 +29,7 @@ async function Tracking({ params }: { params: Promise<{ orderId: string }> }) {
     getRestaurantSettings(),
   ]);
 
-  return <OrderTracking order={order} timeZone={timeZone} />;
+  return <LiveOrderTracking customerId={customerId} order={order} timeZone={timeZone} />;
 }
 
 export default async function OrderTrackingPage({

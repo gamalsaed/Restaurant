@@ -69,7 +69,7 @@ export type CustomerOrderDetails = Pick<
   items: CustomerOrderItem[];
   // Who has the order right now. Only while it's out for delivery with an assigned driver
   currentDriver?: Pick<User, "name" | "phoneNumber">;
-  // The same driver, in the shape the tracking screen reads
+  // The same driver under the old name. The screen doesn't read it, the tracking tests still do
   driver?: { name: string; phone: string | null };
   // Only for rejected, cancelled, failed and reassigned orders
   stateDetails?: CustomerOrderStateDetails;

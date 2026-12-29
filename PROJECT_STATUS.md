@@ -796,3 +796,43 @@ Planned for the whole feature: placing real orders, confirmation, status trackin
 - The plan at the top of this part says “no extra polling”. The TASK 10 polling replaces that for the tracking page only.
 
 **Testing:** left to the project owner/Codex. Nothing was run and no tests were written.
+
+### Customer Following Up — TASK 10: Automatic order tracking updates — written, not tested
+
+- **Objective:** `/orders/[orderId]/tracking` updates by itself while it's open. No API, service query, schema, dependency or translation changes.
+- **Endpoint:** `GET /api/orders/{order.id}`, the internal id, URL encoded, fetched with `cache: "no-store"` and TanStack Query's `AbortSignal`.
+- **First view:** the server renders the order as before, and it is the query's initial data. One refresh runs right after the page opens.
+- **Query key:** `["order-tracking", customerId, orderId]`. `customerId` comes from the server's session check and only keeps accounts apart, the API takes identity from the session. `gcTime: 0` drops it when the page is left.
+
+**When it asks again** (TanStack Query 5.108.9 options, no own timers or listeners)
+- Every 10 seconds, only while the tab is visible. A request still running is reused, so they don't overlap.
+- Right away when the tab is visible again (`refetchOnWindowFocus`) or the network is back (`refetchOnReconnect`). Offline, requests wait.
+- Leaving the page unsubscribes and aborts the request, also when Next keeps the page hidden.
+
+**When it stops**
+- Latest answer is `DELIVERED`, `REJECTED` or `CANCELLED`, or has `stateDetails.state` `FAILURE_CLOSED`.
+- `FAILED_DELIVERY` alone keeps polling, the case can still be closed or reassigned.
+- A 401, 403 or 404.
+
+**What is shown**
+- Each answer replaces the whole saved order, so fields it no longer has are gone too. It is applied even when `updatedAt` didn't change.
+- The whole screen follows it: title, description, badge, timeline, state details, driver, delivery time and actions.
+- The driver comes from `currentDriver` only. When an answer has none, the name and phone go away. After a reassignment only the new ones show.
+- **`driver` is still in the response.** No screen reads it now, but `tests/customer-order-tracking.test.mjs` does, so it was kept. Removing it means changing those checks to `currentDriver`.
+
+**Errors**
+- Network or 5xx: one retry, the last good data stays, and polling goes on. No message is shown.
+- 401, 403, 404: not retried. The order is taken off the screen and `router.refresh()` lets the server page answer as it always does: session expired or sign in, not allowed, or not found. Another customer's order looks the same as a missing one.
+
+**Files**
+- New in `orders/[orderId]/tracking/`: `_hooks/use-tracked-order.ts`, `_components/live-order-tracking.tsx`.
+- Changed: its `page.tsx` and `_components/tracking-timeline.tsx`, one comment in `customer-order.types.ts`, and this section. Notifications and their polling are not touched.
+
+**Limits**
+- A failing refresh is silent, so the page can show an old status while offline or during an outage.
+- Coming back with the browser's back button can show the first loaded data until the refresh answers.
+- A request that never answers holds back the next ones until the browser gives up on it.
+- Dates are now also formatted in the browser. One with other date data than the server could log a hydration warning.
+- The restaurant's timezone is read when the page opens, not by the polling.
+
+**Testing:** left to the project owner/Codex. Nothing was run and no tests were written.

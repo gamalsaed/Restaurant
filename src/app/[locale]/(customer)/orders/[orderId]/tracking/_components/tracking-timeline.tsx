@@ -106,17 +106,17 @@ export function TrackingTimeline({
       {order.status === "OUT_FOR_DELIVERY" && (
         <>
           <Separator />
-          {order.driver && (
+          {order.currentDriver && (
             <div className="text-sm font-bold wrap-anywhere">
               <p>
                 {t.rich("driver", {
-                  name: order.driver.name,
+                  name: order.currentDriver.name,
                   bdi: (chunks) => <bdi>{chunks}</bdi>,
                 })}
               </p>
-              {order.driver.phone && (
+              {order.currentDriver.phoneNumber && (
                 <p>
-                  <bdi dir="ltr">{order.driver.phone}</bdi>
+                  <bdi dir="ltr">{order.currentDriver.phoneNumber}</bdi>
                 </p>
               )}
             </div>
