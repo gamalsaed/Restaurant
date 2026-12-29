@@ -55,6 +55,12 @@ const orderSelect = {
     // Who did it and why stays private
     select: { action: true, fromStatus: true, toStatus: true, createdAt: true },
   },
+  attempts: {
+    // The driver who has the order now, not the ones before. Only the name is for customers
+    where: { status: "ASSIGNED" },
+    take: 1,
+    select: { driver: { select: { user: { select: { name: true } } } } },
+  },
 } satisfies Prisma.OrderSelect;
 
 type OrderRow = Prisma.OrderGetPayload<{ select: typeof orderSelect }>;
@@ -79,7 +85,9 @@ const toStatusHistory = (events: OrderRow["events"]) =>
     )
     .map(({ toStatus, createdAt }) => ({ status: toStatus, createdAt: createdAt.toISOString() }));
 
-function toOrderDetails({ events, items, ...order }: OrderRow): CustomerOrderDetails {
+function toOrderDetails({ events, items, attempts, ...order }: OrderRow): CustomerOrderDetails {
+  const driverName = attempts[0]?.driver.user.name;
+
   return {
     ...order,
     subtotal: order.subtotal.toFixed(2),
@@ -95,6 +103,7 @@ function toOrderDetails({ events, items, ...order }: OrderRow): CustomerOrderDet
       extras: item.extras.map((extra) => ({ ...extra, unitPrice: extra.unitPrice.toFixed(2) })),
     })),
     statusHistory: toStatusHistory(events),
+    ...(order.status === "OUT_FOR_DELIVERY" && driverName && { driver: { name: driverName } }),
   };
 }
 

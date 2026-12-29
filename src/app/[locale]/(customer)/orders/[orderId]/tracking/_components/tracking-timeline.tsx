@@ -30,7 +30,6 @@ export function TrackingTimeline({ order }: { order: CustomerOrderDetails }) {
     format.dateTime(new Date(time), {
       hour: "numeric",
       minute: "2-digit",
-      timeZone: "Africa/Cairo",
     });
 
   return (
@@ -100,6 +99,14 @@ export function TrackingTimeline({ order }: { order: CustomerOrderDetails }) {
       {order.status === "OUT_FOR_DELIVERY" && (
         <>
           <Separator />
+          {order.driver && (
+            <p className="text-sm font-bold wrap-anywhere">
+              {t.rich("driver", {
+                name: order.driver.name,
+                bdi: (chunks) => <bdi>{chunks}</bdi>,
+              })}
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">{t("statusOnly")}</p>
         </>
       )}

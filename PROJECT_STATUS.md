@@ -4,6 +4,8 @@ Handoff for a new Claude Code session. Written 2026-12-29, updated after the rev
 
 **Where things stand:** the Admin feature (its TASKS 01–14, sections 2–6) is complete and merged into main. A new 14-task feature, **Customer Following Up**, has started on `feat/customer-following-up`. Its TASKS 01, 02 and 03 are committed (`c55ec02`). TASKS 01 and 02 were reviewed. The review fixes of TASK 03 are not committed and are waiting for a second review (section 9). The two features number their tasks separately.
 
+**Update:** Customer Following Up TASKS 04–07 are committed too (`898c57b`). The TASK 07 completion fix (last part of section 9) is implemented and tested but not committed. Sections 7 and 8 describe an older state.
+
 ---
 
 ## 1. Project overview
@@ -643,9 +645,16 @@ Planned for the whole feature: placing real orders, confirmation, status trackin
   - The route works: the log shows the page running and `getCustomerOrderDetails` answering “Order not found”.
   - No link in the code makes that URL. The confirmation page is the only one that links to tracking, and it uses `order.id`. The trace has no visit to the confirmation page after that link was added; the requests go from `/account/orders/3` to `/account/orders/3/tracking` and then `/orders/3/tracking`, which looks like a URL edited by hand.
   - To test, open `/checkout/confirmation/{Order.id}` and press “Track your order”. The admin order page has the same id in its URL.
-  - **Gap, not changed:** `/account/orders/[number]` has no link to tracking, so after leaving the confirmation page a customer has no way back to it. Closed later, see “TASK 07: Track My Order button” below.
+  - **Gap, not changed:** `/account/orders/[number]` has no link to tracking, so after leaving the confirmation page a customer has no way back to it. Closed later, see “TASK 07-B: Track My Order button” below.
 
-### Customer Following Up — TASK 07: Tracking UI correction — written, not tested
+> **Three parts are called TASK 07.** They are separate pieces of work, in this order:
+> - **07-A:** Tracking UI correction (the owner's visual addendum)
+> - **07-B:** Track My Order button on the order details page
+> - **07-C:** Completion fix: driver, reorder, timezone and tests
+>
+> 07-A and 07-B say "not tested" because that was true when they were written. The tracking screen of 07-A was tested in 07-C.
+
+### Customer Following Up — TASK 07-A: Tracking UI correction — written, not tested
 
 - **Scope:** the owner's visual addendum, from all seven desktop frames. No TASK 07 functional brief, notes or code were in the repo, so this is applied on top of TASK 06. It replaces the TASK 06 lines about finished orders having no timeline and no actions.
 - **Layout:** content up to 1296px, tracking and summary columns about 68:31 with a 24px gap, stacked with tracking first under `lg`. The status pill sits at the end side of the tracking card, with the screen's own wording. Account and admin badges are unchanged.
@@ -658,7 +667,7 @@ Planned for the whole feature: placing real orders, confirmation, status trackin
 - **Deferred (TASK 08):** exceptional-state logic and reasons.
 - **Testing:** left to the project owner. Nothing was run or viewed in a browser, and no tests were written.
 
-### Customer Following Up — TASK 07: Track My Order button — written, not tested
+### Customer Following Up — TASK 07-B: Track My Order button — written, not tested
 
 - **Numbering:** the owner's brief for this is also called Task 07. It is separate from the tracking UI correction above.
 - **Objective:** `/account/orders/[number]` has a primary “Track My Order” / “تابع طلبك” link under the order number and status, for all seven statuses. Full width on phones, its own width from `sm`.
@@ -668,3 +677,38 @@ Planned for the whole feature: placing real orders, confirmation, status trackin
 - **Security:** both pages still check the customer and put `customerId` in the `where`, each on its own.
 - **Limits:** the orders list has no tracking link, the customer opens the details first. No automatic updates.
 - **Testing:** left to the project owner. Nothing was run or viewed in a browser, and no tests were written.
+
+### Customer Following Up — TASK 07-C: Completion fix — implemented and tested, with two blockers
+
+**Blocked, not done:** the Call Driver button (needs a schema change), and reorder for orders placed from today's sample menu (they have no ids). Details below.
+
+**Driver**
+- While an order is `OUT_FOR_DELIVERY`, the tracking screen shows the name of the driver with the `ASSIGNED` attempt. Earlier or withdrawn drivers and other statuses show nothing.
+- `getCustomerOrderDetails` and `GET /api/orders/[orderId]` have an optional `driver: { name }`. The key is missing when there is no driver to show, so other answers are the same as before.
+- Phone, ids, username, email and failure notes are never selected for customers.
+- **No Call Driver button.** The only phone is `User.phoneNumber`, which is private, and nothing says a driver agreed to share it.
+- **Schema change it needs, not made (section 6 says to ask first):** `contactPhone String?` on `DriverProfile`, the number approved for customers. Null means no call button. The migration is one nullable column, so existing rows and the assignment workflow don't change:
+  `ALTER TABLE "DriverProfile" ADD COLUMN "contactPhone" TEXT;`
+  After that: select it next to the name, return it only when it is a valid number, show a `tel:` link, and decide who fills it in (there is no admin screen for drivers yet).
+
+**Reorder**
+- Delivered orders have a “Reorder” / “اطلب تاني” button. It adds the items to the cart and opens `/cart`. Items already in the cart stay. No order is created, the customer goes through the normal checkout.
+- `getReorder` reads only the customer's own delivered order. `getReorderItems` matches products, choices and extras by saved database id only, never by name, and then runs checkout's own `priceCheckout`.
+- No prices go to the cart, it always shows today's.
+- An item that can't be made exactly as it was is left out, and the customer sees its name. Nothing is swapped or dropped from inside an item.
+- **Limitation today:** the menu is sample data without database ids, so orders placed from it have null ids. The button then says the items can't be reordered and points to the menu. On the real site the catalog guard gives the same message. It starts working for orders placed after the menu comes from the database and `getCheckoutProducts` returns ids. Older orders can't be repaired without guessing.
+- The old `OrderAgainButton` and `toCartItems` are still unused. They expect menu slugs that saved orders don't have.
+
+**Timezone**
+- The tracking timeline and the saved order cards (also on the confirmation screen) no longer name a timezone. They use the one in `src/i18n/request.ts`. Saved UTC dates are unchanged.
+- The admin pages read `RestaurantSettings.timezone` instead, with `Africa/Cairo` as the default. If that setting is ever changed, `request.ts` has to change too.
+
+**Files**
+- New: `src/shared/_services/reorder.service.ts`, `_utils/reorder.utils.ts`, `_types/reorder.types.ts`; in `orders/[orderId]/tracking/`: `_actions/reorder.actions.ts`, `_hooks/use-reorder.ts`, `_types/reorder.types.ts`, `_components/reorder-button.tsx`; `tests/customer-order-tracking.test.mjs`.
+- Changed: `order-tracking.tsx`, `tracking-timeline.tsx`, `saved-order-cards.tsx`, `customer-order.service.ts`, `customer-order.types.ts`, both message files.
+- No database, dependency or configuration changes. No existing test was changed.
+
+**Results (2026-12-29)**
+- Full suite: 442 of 442 passed, 13 of them new. `npx tsc --noEmit`, `npx eslint src tests` and `npm run build` passed.
+- Layout: all seven statuses in both languages, drawn with made-up data and the built CSS in headless Chrome at 320, 375, 768 and 1280 px. Nothing overflowed. This was a one-time check, not part of the suite, and it used a fallback font.
+- **Not checked:** clicking Reorder in a real signed-in browser. The tests cover the server action, the item matching and the button's place on the screen, but not the click, the messages or the move to the cart.

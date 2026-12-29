@@ -395,7 +395,14 @@
     "more": "More details",
     "outline": "These are the usual steps of an order. This order isn’t moving through them now.",
     "statusOnly": "This shows the order’s status only, not where the driver is.",
-    "deliveredAt": "Delivered at {time}"
+    "deliveredAt": "Delivered at {time}",
+    "driver": "Your driver: <bdi>{name}</bdi>",
+    "reorder": {
+      "button": "Reorder",
+      "unavailable": "These items can’t be reordered right now. You can choose from the menu.",
+      "failed": "Something went wrong. Refresh the page and try again.",
+      "partial": "Not available now, so we left them out: {names}"
+    }
   },
   "AddressPage": {
     "metaTitle": "New address | El Beida Abu Shahd",

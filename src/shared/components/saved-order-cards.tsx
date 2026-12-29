@@ -42,7 +42,6 @@ export function SavedOrderCards({
       value: format.dateTime(new Date(order.createdAt), {
         dateStyle: "long",
         timeStyle: "short",
-        timeZone: "Africa/Cairo",
       }),
     },
     { label: t("paymentMethod"), value: tOrders(`paymentMethod.${order.paymentMethod}`) },

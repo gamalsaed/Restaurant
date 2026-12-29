@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { ArrowUpRight, Check, CircleAlert, Clock, Contrast, Minus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
@@ -6,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 import type { CustomerOrderDetails } from "@/shared/_types/customer-order.types";
 import { SavedOrderCards } from "@/shared/components/saved-order-cards";
+import { ReorderButton } from "./reorder-button";
 import { TrackingTimeline } from "./tracking-timeline";
 
 // The colors and icons of the shared status badge, this screen only words them differently
@@ -68,7 +70,15 @@ export function OrderTracking({ order }: { order: CustomerOrderDetails }) {
               </Link>
             ) : (
               <>
-                <Link href="/menu" className={buttonVariants()}>
+                {order.status === "DELIVERED" && <ReorderButton orderId={order.id} />}
+                <Link
+                  href="/menu"
+                  className={cn(
+                    buttonVariants({
+                      variant: order.status === "DELIVERED" ? "outline" : "default",
+                    }),
+                  )}
+                >
                   {t("menu")}
                 </Link>
                 <Link href={detailsHref} className={buttonVariants({ variant: "ghost" })}>
