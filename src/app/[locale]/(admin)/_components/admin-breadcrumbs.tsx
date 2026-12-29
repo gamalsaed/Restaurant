@@ -16,6 +16,7 @@ import { isActiveRoute } from "../_utils/sidebar.utils";
 export function AdminBreadcrumbs() {
   const t = useTranslations("Admin");
   const pathname = usePathname();
+  const isOrderPage = pathname.startsWith("/admin/orders/");
   const page = sidebarNavigation.find(({ href }) => isActiveRoute(pathname, href));
 
   return (
@@ -28,9 +29,19 @@ export function AdminBreadcrumbs() {
         {page && (
           <>
             <BreadcrumbSeparator className="max-sm:hidden" />
+            {isOrderPage && (
+              <>
+                <BreadcrumbItem className="max-sm:hidden">
+                  <BreadcrumbLink render={<Link href={page.href} />}>
+                    {t(`Sidebar.nav.${page.label}`)}
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator className="max-sm:hidden" />
+              </>
+            )}
             <BreadcrumbItem className="min-w-0">
               <BreadcrumbPage className="truncate font-bold">
-                {t(`Sidebar.nav.${page.label}`)}
+                {isOrderPage ? t("Orders.Details.title") : t(`Sidebar.nav.${page.label}`)}
               </BreadcrumbPage>
             </BreadcrumbItem>
           </>

@@ -22,7 +22,13 @@ const stubs = {
     "next-intl/server":
         "export const getLocale = async () => 'en'; export const getTranslations = async () => (key) => key;",
     "@/i18n/navigation":
-        "export const redirect = ({ href }) => { throw Object.assign(new Error('redirect'), { href }); };",
+        "import { createElement } from 'react';" +
+        "export const redirect = ({ href }) => { throw Object.assign(new Error('redirect'), { href }); };" +
+        "export const Link = (props) => createElement('a', props);" +
+        "export const useRouter = () => ({ push() {} });" +
+        "export const usePathname = () => globalThis.testPathname;",
+    // Lazy components only show their placeholder
+    "next/dynamic": "export default (load, { loading }) => loading;",
     "@/lib/email": "export const sendPasswordResetEmail = async () => {};",
 };
 
@@ -34,6 +40,8 @@ registerHooks({
         if (specifier in stubs) return { url: `stub:${specifier}`, shortCircuit: true };
 
         const parent = context.parentURL ?? "";
+        // A stub has no folder of its own to find packages from
+        if (parent.startsWith("stub:")) return next(specifier, { ...context, parentURL: import.meta.url });
         let file;
         if (specifier.startsWith("@/generated/")) file = findFile(path.join(root, specifier.slice(2)));
         else if (specifier.startsWith("@/")) file = findFile(path.join(root, "src", specifier.slice(2)));

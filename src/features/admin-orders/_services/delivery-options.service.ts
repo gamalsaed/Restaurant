@@ -14,6 +14,14 @@ const isDriver = {
   ],
 } satisfies Prisma.UserWhereInput;
 
+// A driver who still works here. Same rules as isAccountBlocked
+export const isActiveDriver = () =>
+  ({
+    AND: isDriver,
+    archivedAt: null,
+    OR: [{ banned: null }, { banned: false }, { banExpires: { lt: new Date() } }],
+  }) satisfies Prisma.UserWhereInput;
+
 // The drivers an admin can filter orders by. This is not a list of who can take an order now
 export async function getDeliveryOptions(): Promise<AdminOrderDriver[]> {
   const drivers = await prisma.driverProfile.findMany({
@@ -21,14 +29,7 @@ export async function getDeliveryOptions(): Promise<AdminOrderDriver[]> {
       OR: [
         // Drivers who left or were blocked stay in the list while they have old deliveries
         { attempts: { some: {} } },
-        {
-          user: {
-            AND: isDriver,
-            // Same rules as isAccountBlocked
-            archivedAt: null,
-            OR: [{ banned: null }, { banned: false }, { banExpires: { lt: new Date() } }],
-          },
-        },
+        { user: isActiveDriver() },
       ],
     },
     orderBy: { number: "asc" },

@@ -7,6 +7,16 @@ const authRoute = await load("app/api/auth/[...all]/route.ts");
 const addressRoute = await load("app/api/address/route.ts");
 const notificationsRoute = await load("app/api/notifications/route.ts");
 const adminOrdersRoute = await load("app/api/admin/orders/route.ts");
+const adminOrderDetailsRoute = await load("app/api/admin/orders/[orderId]/route.ts");
+const orderActionRoutes = {
+    accept: await load("app/api/admin/orders/[orderId]/accept/route.ts"),
+    reject: await load("app/api/admin/orders/[orderId]/reject/route.ts"),
+    cancel: await load("app/api/admin/orders/[orderId]/cancel/route.ts"),
+    "close-failure": await load("app/api/admin/orders/[orderId]/close-failure/route.ts"),
+    assign: await load("app/api/admin/orders/[orderId]/assign/route.ts"),
+    reassign: await load("app/api/admin/orders/[orderId]/reassign/route.ts"),
+};
+const driverOptionsRoute = await load("app/api/admin/orders/[orderId]/driver-options/route.ts");
 const deliveryOptionsRoute = await load("app/api/admin/delivery-options/route.ts");
 const customer = "app/[locale]/(customer)";
 export const accountActions = await load(`${customer}/account/addresses/_actions/address.actions.ts`);
@@ -20,13 +30,14 @@ export const place = { label: "Home", formattedAddress: "12 Test Street", latitu
 export const details = { buildingNumber: "", floor: "", apartment: "", landmark: "", deliveryNotes: "" };
 let count = 0;
 
-async function send(route, method, url, { headers = {}, body } = {}) {
+async function send(route, method, url, { headers = {}, body, text, params } = {}) {
     const request = new NextRequest(`http://localhost:3000/api${url}`, {
         method,
         headers: { ...(body && { "content-type": "application/json" }), ...headers },
-        body: body && JSON.stringify(body),
+        // text goes out as it is, without a content type of its own
+        body: text ?? (body && JSON.stringify(body)),
     });
-    const response = await requestHeaders.run(request.headers, () => route[method](request));
+    const response = await requestHeaders.run(request.headers, () => route[method](request, { params: Promise.resolve(params) }));
     // Better Auth answers unknown paths with plain text
     const data = await response.json().catch(() => null);
     return { status: response.status, headers: response.headers, data };
@@ -35,6 +46,13 @@ async function send(route, method, url, { headers = {}, body } = {}) {
 export const address = (method, query, options) => send(addressRoute, method, `/address${query}`, options);
 export const notifications = (method, query, options) => send(notificationsRoute, method, `/notifications${query}`, options);
 export const adminOrders = (query, options) => send(adminOrdersRoute, "GET", `/admin/orders${query}`, options);
+// The id goes in as Next.js gives it, already decoded
+export const adminOrderDetails = (orderId, { query = "", ...options } = {}) =>
+    send(adminOrderDetailsRoute, "GET", `/admin/orders/${encodeURIComponent(orderId)}${query}`, { ...options, params: { orderId } });
+export const orderAction = (action, orderId, options) =>
+    send(orderActionRoutes[action], "POST", `/admin/orders/${encodeURIComponent(orderId)}/${action}`, { ...options, params: { orderId } });
+export const driverOptions = (orderId, query = "", options) =>
+    send(driverOptionsRoute, "GET", `/admin/orders/${encodeURIComponent(orderId)}/driver-options${query}`, { ...options, params: { orderId } });
 export const deliveryOptions = (options) => send(deliveryOptionsRoute, "GET", "/admin/delivery-options", options);
 export const authApi = (method, path, options) => send(authRoute, method, `/auth${path}`, options);
 export const run = (headers, action) => requestHeaders.run(new Headers(headers), action);
