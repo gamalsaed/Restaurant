@@ -573,6 +573,78 @@
         "title": "Demo environment",
         "description": "All operating figures are samples"
       }
+    },
+    "Orders": {
+      "title": "Order Management",
+      "subtitle": "All restaurant orders",
+      "Filters": {
+        "label": "Order filters",
+        "clear": "Clear filters",
+        "search": "Search",
+        "searchPlaceholder": "Order number, customer name or phone",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "date": "Date",
+        "allDates": "All dates",
+        "today": "Today",
+        "todayDate": "Today · {date}",
+        "chooseDate": "Choose a day",
+        "apply": "Apply",
+        "driver": "Driver",
+        "allDrivers": "All drivers",
+        "unassigned": "Unassigned",
+        "driverWithNumber": "{name} (no. {number})",
+        "loadingDrivers": "Loading drivers…",
+        "noDrivers": "There are no drivers",
+        "unknownDriver": "Unknown driver",
+        "driversError": "We couldn't load the drivers.",
+        "retry": "Try again"
+      },
+      "Toolbar": {
+        "title": "Current Orders",
+        "count": "{total, plural, one {# order} other {# orders}}",
+        "sort": "Sort orders",
+        "newest": "Newest first",
+        "oldest": "Oldest first",
+        "otherSorting": "{sorting, select, total_desc {Total: highest first} total_asc {Total: lowest first} number_desc {Order number: highest first} number_asc {Order number: lowest first} other {Other order}}"
+      },
+      "Table": {
+        "label": "Orders",
+        "number": "Order",
+        "customer": "Customer",
+        "phone": "Phone",
+        "total": "Total",
+        "payment": "Payment",
+        "address": "Delivery address",
+        "driver": "Driver",
+        "status": "Status",
+        "createdAt": "Created",
+        "actions": "Actions",
+        "price": "{currency} {amount}",
+        "paymentMethods": {
+          "CASH_ON_DELIVERY": "Cash"
+        },
+        "view": "View",
+        "viewOrder": "View order #{number}",
+        "viewUnavailable": "Order details aren't available yet",
+        "noOrders": "No orders yet.",
+        "noMatches": "No orders match the selected filters.",
+        "emptyPage": "There are no orders on this page.",
+        "error": "We couldn't load the orders. Please try again."
+      }
     }
+  },
+  "DataTable": {
+    "loading": "Loading…",
+    "empty": "No results found",
+    "error": "We couldn't load the data. Please try again.",
+    "retry": "Try again",
+    "pagination": "Pages",
+    "page": "Page",
+    "pageNumber": "{page, number}",
+    "pageInfo": "Page {page, number} of {totalPages, number} · {total, plural, one {# result} other {# results}}",
+    "previous": "Previous",
+    "next": "Next"
   }
 }

@@ -18,7 +18,7 @@ const stubs = {
     "server-only": "",
     "next/headers": "export const headers = async () => globalThis.testHeaders.getStore();",
     "next/cache": "export const refresh = () => {}; export const cacheLife = () => {};",
-    "next/server": "export const after = () => {};",
+    "next/server": "export const after = () => {}; export const connection = async () => {};",
     "next-intl/server":
         "export const getLocale = async () => 'en'; export const getTranslations = async () => (key) => key;",
     "@/i18n/navigation":
