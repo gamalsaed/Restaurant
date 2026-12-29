@@ -25,6 +25,11 @@ export type CartContextValue = {
   addItem: (item: NewCartItem, editedId?: string) => void;
   setQuantity: (id: string, quantity: number) => void;
   removeItem: (id: string) => void;
+  // Takes away these quantities and keeps anything added since.
+  // False when it can't tell if all of them are gone
+  removeItems: (items: CartItem[]) => boolean;
+  // Reads the saved cart again and returns it
+  reloadCart: () => CartItem[];
 };
 
 export type CartContentProps = {

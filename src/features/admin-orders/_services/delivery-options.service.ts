@@ -1,26 +1,11 @@
 import "server-only";
 
-import type { Prisma } from "@/generated/prisma/client";
+import { activeWithRole } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 import type { AdminOrderDriver } from "../_types/admin-orders.types";
 
-// Better Auth saves several roles as "user,driver". A plain "contains" would also match "non_driver"
-const isDriver = {
-  OR: [
-    { role: "driver" },
-    { role: { startsWith: "driver," } },
-    { role: { endsWith: ",driver" } },
-    { role: { contains: ",driver," } },
-  ],
-} satisfies Prisma.UserWhereInput;
-
-// A driver who still works here. Same rules as isAccountBlocked
-export const isActiveDriver = () =>
-  ({
-    AND: isDriver,
-    archivedAt: null,
-    OR: [{ banned: null }, { banned: false }, { banExpires: { lt: new Date() } }],
-  }) satisfies Prisma.UserWhereInput;
+// A driver who still works here
+export const isActiveDriver = () => activeWithRole("driver");
 
 // The drivers an admin can filter orders by. This is not a list of who can take an order now
 export async function getDeliveryOptions(): Promise<AdminOrderDriver[]> {

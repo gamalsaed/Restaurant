@@ -255,9 +255,66 @@
     "loadError": "We couldn’t load your order details. Please try again.",
     "confirm": "Confirm order",
     "confirmHint": "Press once. Wait for the order confirmation before trying again.",
+    "sending": "Sending your order…",
+    "placed": {
+      "title": "We received your order #{number}",
+      "total": "Total: EGP {price, number}.",
+      "replayed": "It was already saved, so nothing was ordered twice. Status now: {status}.",
+      "checkCart": "Some items may still be in your cart. Check it before you order again."
+    },
+    "missingItems": {
+      "title": "{count, plural, one {# item in your cart can’t be ordered now} other {# items in your cart can’t be ordered now}}",
+      "description": "They are not in the summary or the total. Remove them to continue.",
+      "remove": "Remove them"
+    },
+    "unconfirmed": {
+      "title": "Your last order may have reached us",
+      "description": "We never got an answer about it, and this order is different. If you send this one too, you could get two orders. If you’re not sure, contact the restaurant first.",
+      "back": "Go back",
+      "confirm": "Send this order"
+    },
+    "placeError": {
+      "unknownItem": "one of the items",
+      "links": {
+        "cart": "Edit the cart",
+        "profile": "Complete your profile",
+        "address": "Add another address",
+        "signIn": "Sign in"
+      },
+      "messages": {
+        "not-found": "We couldn’t find this address. Choose another one.",
+        "outside": "This address is outside our delivery area. Choose another one.",
+        "ambiguous": "We couldn’t tell which delivery area this address is in. Pick its place on the map again, or choose another address.",
+        "unconfigured": "Delivery isn’t available right now. Please try again later.",
+        "RESTAURANT_NOT_CONFIGURED": "The restaurant can’t take online orders yet. Please try again later.",
+        "RESTAURANT_CLOSED": "The restaurant is closed now. Your cart is saved, so you can order when we open.",
+        "MINIMUM_ORDER_NOT_REACHED": "The smallest order is EGP {price, number} before delivery. Add more items to continue.",
+        "EMPTY_CART": "Your cart is empty. Add items to continue.",
+        "CUSTOMER_INFO_INCOMPLETE": "We need your name and a valid mobile number to deliver the order.",
+        "CATALOG_NOT_READY": "The menu can’t take online orders yet. Please try again later.",
+        "PRODUCT_NOT_FOUND": "“{item}” is no longer on the menu. Remove it to continue.",
+        "PRODUCT_UNAVAILABLE": "“{item}” isn’t available now. Remove it to continue.",
+        "PRODUCT_PRICE_UNVERIFIED": "The price of “{item}” isn’t confirmed yet. Remove it to continue.",
+        "INVALID_VARIANT": "The choice you made for “{item}” is no longer offered. Edit it to continue.",
+        "VARIANT_UNAVAILABLE": "The choice you made for “{item}” isn’t available now. Edit it to continue.",
+        "INVALID_WEIGHT": "“{item}” can’t be ordered in this weight. Choose another one.",
+        "INVALID_EXTRA": "An extra you chose for “{item}” isn’t available. Edit it to continue.",
+        "INVALID_QUANTITY": "The quantity of “{item}” can’t be ordered. Change it to continue.",
+        "INVALID_CHECKOUT_TOTAL": "We couldn’t work out the total of this order. Check the quantities in your cart.",
+        "ORDER_NOT_SAVED": "We’re busy right now and your order wasn’t saved. Press confirm again.",
+        "signedOut": "Your session ended. Sign in again, your cart is still saved.",
+        "notAllowed": "This account can’t place orders. Use a customer account, or contact the restaurant.",
+        "invalid": "Some details can’t be accepted. Check the address details, that each item’s notes are 500 characters or less and its quantity is 100 or less.",
+        "failed": "Something went wrong, and we can’t tell if your order was saved. Press confirm again without changing anything, and it won’t be ordered twice.",
+        "noAnswer": "We got no answer, so your order may have reached us. Check your internet and press confirm again without changing anything. It won’t be ordered twice.",
+        "cartChanged": "Your cart changed in another tab. Check the summary, then confirm again.",
+        "unconfirmed": "Your last order may have reached us."
+      }
+    },
     "validation": {
       "addressRequired": "Choose a delivery address",
-      "buildingRequired": "Building number is required"
+      "buildingRequired": "Building number is required",
+      "tooLong": "Use {max, number} characters or less"
     }
   },
   "AddressPage": {

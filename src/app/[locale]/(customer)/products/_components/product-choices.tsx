@@ -5,11 +5,9 @@ import { useState } from "react";
 import { cn } from "cn";
 import { Card } from "@/components/ui/card";
 import type { ProductChoicesProps, ProductOption } from "../_types/product.types";
+import { supportedWeights } from "../_utils/product.utils";
 import { ProductForm } from "./product-form";
 import { ProductPhoto } from "./product-photo";
-
-// In grams, the same unit the order saves
-const weights = [250, 500, 1000, 1500] as const;
 
 // The product page and the window over the menu both show this.
 // Keeps the chosen option here, because the photo and the form both need it
@@ -27,7 +25,7 @@ export function ProductChoices({
 
   const isByWeight = product.pricingType === "WEIGHT";
   const options: ProductOption[] = isByWeight
-    ? weights.map((grams) => ({
+    ? supportedWeights.map((grams) => ({
         id: String(grams),
         name: t(`weights.${grams}`),
         isAvailable: true,

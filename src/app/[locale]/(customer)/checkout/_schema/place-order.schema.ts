@@ -1,0 +1,37 @@
+import { z } from "zod";
+import { OrderStatus, PaymentMethod, PaymentStatus } from "@/generated/prisma/enums";
+import type { PlaceOrderResponse } from "@/shared/_types/place-order.types";
+
+const money = z.string().regex(/^\d+(\.\d+)?$/);
+
+// An answer that doesn't look like this doesn't prove the order was saved
+export const placeOrderResponseSchema: z.ZodType<PlaceOrderResponse> = z.object({
+  success: z.literal(true),
+  data: z.object({
+    id: z.string().min(1),
+    number: z.int().positive(),
+    status: z.enum(OrderStatus),
+    paymentMethod: z.enum(PaymentMethod),
+    paymentStatus: z.enum(PaymentStatus),
+    subtotal: money,
+    deliveryFee: money,
+    total: money,
+    createdAt: z.iso.datetime(),
+    replayed: z.boolean(),
+  }),
+});
+
+export const placeOrderErrorSchema = z.object({
+  code: z.string(),
+  itemIndex: z.int().nonnegative().optional(),
+  minimumOrderAmount: money.optional(),
+});
+
+export const submissionSchema = z.object({
+  submissionKey: z.uuid(),
+  fingerprint: z.string().min(1),
+  sentAt: z.number(),
+});
+
+// An order that was sent and has no clear answer yet
+export type Submission = z.infer<typeof submissionSchema>;

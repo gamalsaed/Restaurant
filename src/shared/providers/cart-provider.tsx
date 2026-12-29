@@ -12,12 +12,13 @@ import {
   changeQuantity,
   getCartCount,
   removeFromCart,
+  subtractFromCart,
 } from "@/app/[locale]/(customer)/cart/_utils/cart.utils";
 
 export const CartContext = createContext({} as CartContextValue);
 
-function readCart(): CartItem[] {
-  return JSON.parse(localStorage.getItem("cart") ?? "[]");
+function readCart(key = "cart"): CartItem[] {
+  return JSON.parse(localStorage.getItem(key) ?? "[]");
 }
 
 export function CartProvider({ children }: CartProviderProps) {
@@ -60,9 +61,38 @@ export function CartProvider({ children }: CartProviderProps) {
     updateCart((items) => addToCart(items, newItem, editedId));
   }
 
+  function reloadCart() {
+    const items = readCart();
+    setItems(items);
+    return items;
+  }
+
+  function removeItems(removed: CartItem[]) {
+    const saved = [...readCart(), ...readCart("unSignedUserCart")];
+    // Checkout reads this copy when the cart is empty, so the items would come back from it
+    if (localStorage.getItem("unSignedUserCart")) {
+      const items = subtractFromCart(readCart("unSignedUserCart"), removed);
+      localStorage.setItem("unSignedUserCart", JSON.stringify(items));
+    }
+    updateCart((items) => subtractFromCart(items, removed));
+
+    // An item that is gone while others are left could be one of them, edited in another tab
+    const isEmpty = subtractFromCart(saved, removed).length === 0;
+    return isEmpty || removed.every(({ id }) => saved.some((item) => item.id === id));
+  }
+
   return (
     <CartContext
-      value={{ items, count: getCartCount(items), isLoaded, addItem, setQuantity, removeItem }}
+      value={{
+        items,
+        count: getCartCount(items),
+        isLoaded,
+        addItem,
+        setQuantity,
+        removeItem,
+        removeItems,
+        reloadCart,
+      }}
     >
       {children}
     </CartContext>

@@ -1,5 +1,8 @@
 import type { DiscountedProduct, Product } from "../_types/product.types";
 
+// In grams, the same unit the order saves. Checkout refuses any other weight
+export const supportedWeights = [250, 500, 1000, 1500] as const;
+
 // Rounded to a whole pound, the menu has no piasters
 export function applyDiscount(price: number, discountPercent: number | null) {
     return Math.round((price * (100 - (discountPercent ?? 0))) / 100);

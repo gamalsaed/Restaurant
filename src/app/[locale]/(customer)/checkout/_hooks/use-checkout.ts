@@ -5,7 +5,7 @@ import { getSavedAddresses, getServerItems } from "../_actions/checkout.actions"
 import { getCheckoutItems } from "../_utils/checkout";
 
 export function useCheckout(userId: string | undefined) {
-  const { items, isLoaded } = useContext(CartContext);
+  const { items, isLoaded, reloadCart } = useContext(CartContext);
 
   // userId is in the keys so two accounts on one browser never share data
   const serverItems = useQuery({
@@ -24,6 +24,8 @@ export function useCheckout(userId: string | undefined) {
 
   return {
     items: isLoading ? [] : getCheckoutItems(items, serverItems.data ?? []),
+    // The items as they are saved now, another tab could have changed them
+    getLatestItems: () => getCheckoutItems(reloadCart(), serverItems.data ?? []),
     addresses: addresses.data ?? [],
     isLoading,
     // Only the first load counts, a failed refetch shouldn't close a half-filled form

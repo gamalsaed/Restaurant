@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ConflictError, ServiceError } from "@/shared/_utils/service-error.utils";
+import { CheckoutError, ConflictError, ServiceError } from "@/shared/_utils/service-error.utils";
 
 // The message is sent to the client, so keep private details out of it
 export class ApiError extends Error {
@@ -28,6 +28,11 @@ export function handleApiError(error: unknown) {
 
     if (error instanceof ConflictError) {
         return Response.json({ error: error.message, code: error.code }, { status: 409 });
+    }
+
+    if (error instanceof CheckoutError) {
+        const { message, code, itemIndex, minimumOrderAmount } = error;
+        return Response.json({ error: message, code, itemIndex, minimumOrderAmount }, { status: 422 });
     }
 
     console.error("API request failed", error);

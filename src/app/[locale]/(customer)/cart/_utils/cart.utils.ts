@@ -58,6 +58,14 @@ export function removeFromCart(items: CartItem[], id: string) {
   return items.filter((item) => item.id !== id);
 }
 
+// Keeps what is left when the cart has more of an item than the quantity taken away
+export function subtractFromCart(items: CartItem[], removed: CartItem[]) {
+  return items.flatMap((item) => {
+    const quantity = item.quantity - (removed.find(({ id }) => id === item.id)?.quantity ?? 0);
+    return quantity > 0 ? [{ ...item, quantity }] : [];
+  });
+}
+
 // Pass editedId to replace that item instead of adding a new one
 export function addToCart(items: CartItem[], newItem: NewCartItem, editedId?: string): CartItem[] {
   const extraSlugs = [...newItem.extraSlugs].sort();
