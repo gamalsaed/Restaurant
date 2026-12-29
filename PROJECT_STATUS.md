@@ -766,9 +766,9 @@ Planned for the whole feature: placing real orders, confirmation, status trackin
 - **Ownership:** `customerId` comes from the verified session. The order is found by `Order.id` and `customerId` together, and the driver query repeats `customerId`. A missing or foreign order is the same 404.
 
 **`currentDriver`**
-- Shape: `{ name: string, phoneNumber: string | null } | null`, always present. `name` can't be null, `User.name` is required in the schema.
+- Shape: `currentDriver?: { name: string, phoneNumber: string | null }`, optional. `name` can't be null, `User.name` is required in the schema.
 - Rule: the order is `OUT_FOR_DELIVERY` and has a `DeliveryAttempt` with status `ASSIGNED`, read through `DriverProfile` to `User`. The index `DeliveryAttempt_one_active_per_order` allows only one per order.
-- Every other status, or no `ASSIGNED` attempt, gives `null`.
+- With no active assigned driver, including every other status, the key is left out, and so is `driver`. It is never `null`.
 - After a reassignment only the new `ASSIGNED` attempt matches, so the earlier driver is never returned.
 - Reading changes nothing, including the driver's availability.
 - The older `driver: { name, phone }` is still there, from the same row, because the tracking screen reads it.
@@ -784,13 +784,12 @@ Planned for the whole feature: placing real orders, confirmation, status trackin
 - Pause while the tab is hidden, and refetch when it is visible again.
 - Stop after `DELIVERED`, `REJECTED` and `CANCELLED`. Don't stop on `FAILED_DELIVERY` alone, the admin can still close or reassign it.
 - No second timer for notifications, and no dependency on a notification arriving.
-- Update the timeline and the driver from the latest response.
+- Update the timeline and the driver from the latest response. Replace the old data, don't merge into it, so a missing `currentDriver` removes the driver.
 - No overlapping requests. Cancel or ignore old ones when the page unmounts or the order changes.
 - Keep the loading and error screens, and keep the shown data when a refresh fails.
 - Don't skip an update just because `updatedAt` is the same: a change to the driver's name or phone doesn't move it.
 
 **Limits and decisions for the owner**
-- **Two old tests will fail:** in `tests/customer-order-details.test.mjs`, “legacy orders support null address…” and “creation, transitions and deterministic ties…” list the exact response fields, without `currentDriver`. They were not edited.
 - The response has the driver twice (`currentDriver` and `driver`). TASK 10 can move the screen to `currentDriver` and then remove `driver`.
 - The order and driver are read one after the other, not in one snapshot. A change that lands in between can give one response that says out for delivery with no driver; the next read corrects it.
 - A closed case (`FAILURE_CLOSED`) can't be reassigned by the admin code, so TASK 10 could also stop there. It follows the rule above unless the owner says otherwise.

@@ -144,7 +144,7 @@ function toOrderDetails({
   events,
   items,
   ...order
-}: Omit<OrderRow, "attempts">): Omit<CustomerOrderDetails, "currentDriver"> {
+}: Omit<OrderRow, "attempts">): CustomerOrderDetails {
   return {
     ...order,
     subtotal: order.subtotal.toFixed(2),
@@ -180,8 +180,8 @@ export async function getCustomerOrderDetails(
 
   return {
     ...toOrderDetails(row),
-    currentDriver,
     ...(currentDriver && {
+      currentDriver,
       driver: { name: currentDriver.name, phone: currentDriver.phoneNumber },
     }),
     ...(stateDetails && { stateDetails }),

@@ -67,8 +67,8 @@ export type CustomerOrderDetails = Pick<
   deliveredAt: string | null;
   deliveryAddress: CustomerOrderAddress | null;
   items: CustomerOrderItem[];
-  // Who has the order right now. Null unless it's out for delivery with an assigned driver
-  currentDriver: Pick<User, "name" | "phoneNumber"> | null;
+  // Who has the order right now. Only while it's out for delivery with an assigned driver
+  currentDriver?: Pick<User, "name" | "phoneNumber">;
   // The same driver, in the shape the tracking screen reads
   driver?: { name: string; phone: string | null };
   // Only for rejected, cancelled, failed and reassigned orders
