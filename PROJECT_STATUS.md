@@ -298,7 +298,7 @@ Conventions are in `AGENTS.md`: kebab-case files, `_components/_types/_schemas/_
 - `src/lib/api-auth.ts`: `requireUser`, `requireCustomer`, `requireAdmin`, `requireCustomerMutation`, `requireAdminMutation`. Each re-reads the user on every request and rejects banned or archived accounts.
 - `getAdmin` does the same job for admin pages. It sends guests to `/sign-in`, expired sessions to `/session-expired` and others to `/not-allowed`, and returns only the id.
 
-**What is guarded today:** `/admin/orders`, `/admin/orders/[orderId]` and every admin API. The `/admin` overview page and the admin layout are not guarded (see section 5).
+**What is guarded today:** `/admin`, `/admin/orders`, `/admin/orders/[orderId]` and every admin API. The admin layout is not guarded (see section 5).
 
 ### Admin API
 
@@ -362,7 +362,7 @@ TASKS 01–14 are done. No later task has a number or a scope yet, so get the ne
 **Named as out of scope so far, with no task number given:**
 
 - New-order alert
-- Operations Board, and switching between Table and Board views ("a later integration task")
+- ~~Operations Board and switching between Table and Board~~ (built, see section 11)
 - Order preview dialog
 - Delivery completion and failure simulations
 - Driver dashboard, driver availability controls and live tracking
@@ -378,7 +378,7 @@ The design screenshot also shows a new-order preview button ("معاينة ال�
 
 The user postponed these until **after TASK 14**. Start them only when the user asks:
 
-1. **Complete Admin route protection.** `/admin` and the admin layout have no guard of their own; only the two orders pages do.
+1. **Complete Admin route protection.** The admin layout has no guard of its own, so every admin page needs one (`/admin` and the two orders pages have it).
 2. **Role-based login redirects.** Sign-in always goes to `/`, whatever the role.
 
 Until they are done, new admin pages should call `getAdmin` and new admin APIs should call `requireAdmin`, or `requireAdminMutation` when they change data.
@@ -1177,3 +1177,24 @@ Branch `feat/adminMenu`, on top of `a5523d7`. Everything here is **uncommitted**
 - Adding and editing bread and size choices, their prices and their confirmation, and linking extras.
 - Publishing a product with choices. `publishProduct` refuses it now, that is the place to add the rule.
 - Saving the basic details never touches `variants`. Keep that, and use the same `updatedAt` check.
+
+---
+
+## 11. Admin Operations Board
+
+Branch `feat/admin-operations-board`. **Uncommitted and not tested:** no tests, type check, lint, build or browser check ran (the task said not to).
+
+- **Pages:** `/admin` is the board and the admin landing page. `/admin/orders` is the table. Each has a button to the other. `/admin/analysis` is reserved, not built.
+- **UI:** `admin/page.tsx` (guard with `getAdmin`), `admin/_components/` (`operations-board`, `orders-column`, `order-card`, `board-skeleton`), `admin/_utils/operations-board.utils.ts` (columns and sorting), `admin/_types/`.
+- **API:** no new endpoint. `GET /api/admin/orders` takes an optional `createdWithin=24h`, counted from the database's current time on `createdAt`. Without it nothing changes. The response is the same.
+- **Data:** `useBoardOrders` reads every page (100 each) and joins them by id. Key `["admin", userId, "orders", "list", "board"]`, so order actions refresh it. The table and the board share the polling settings in `use-admin-orders.ts`.
+- **Columns:** pending, in progress and out for delivery show the oldest first; delivered and failed the newest first. Cancelled and rejected are left out in the browser.
+- **Also changed:** `className` on the shared `OrderStatusBadge`; the breadcrumb of `/admin` says "Operations board"; `Admin.Board` messages.
+
+### Known limits
+
+- An order older than 24 hours is not on the board, even if it is still pending. The table has it.
+- "Newest first" for delivered and failed means newest **created**. The list response has no delivery time.
+- Each refresh makes one request per 100 orders, cancelled and rejected ones included.
+- "Back to orders" on an order opened from the board goes to the table. The browser's Back returns to the board.
+- The sidebar's "Demo environment" box still says the figures are samples, but the board shows real orders.

@@ -17,6 +17,9 @@ export function AdminBreadcrumbs() {
   const t = useTranslations("Admin");
   const pathname = usePathname();
   const page = sidebarNavigation.find(({ href }) => isActiveRoute(pathname, href));
+  // The sidebar calls /admin "Overview", the page itself is the operations board
+  const pageName =
+    page && (pathname === "/admin" ? t("Board.name") : t(`Sidebar.nav.${page.label}`));
 
   // The name of a page inside one of the sidebar's pages
   let innerPage: string | undefined;
@@ -37,16 +40,14 @@ export function AdminBreadcrumbs() {
             {innerPage && (
               <>
                 <BreadcrumbItem className="max-sm:hidden">
-                  <BreadcrumbLink render={<Link href={page.href} />}>
-                    {t(`Sidebar.nav.${page.label}`)}
-                  </BreadcrumbLink>
+                  <BreadcrumbLink render={<Link href={page.href} />}>{pageName}</BreadcrumbLink>
                 </BreadcrumbItem>
                 <BreadcrumbSeparator className="max-sm:hidden" />
               </>
             )}
             <BreadcrumbItem className="min-w-0">
               <BreadcrumbPage className="truncate font-bold">
-                {innerPage ?? t(`Sidebar.nav.${page.label}`)}
+                {innerPage ?? pageName}
               </BreadcrumbPage>
             </BreadcrumbItem>
           </>

@@ -730,6 +730,21 @@
     "CANCELLED": "Cancelled"
   },
   "Admin": {
+    "Board": {
+      "name": "Operations board",
+      "title": "Order operations board",
+      "subtitle": "By status · last 24 hours",
+      "tableView": "Table view",
+      "noticeTitle": "The status changes inside the order",
+      "noticeDescription": "The columns are only for viewing. Confirming, assigning a driver and the delivery result move the order, following the operating rules.",
+      "count": "{count, plural, one {# order} other {# orders}}",
+      "review": "Review",
+      "emptyColumn": "No orders",
+      "empty": "No orders in the last 24 hours",
+      "error": "We couldn't load the board. Please try again.",
+      "refreshError": "We couldn't refresh the board, so these orders may be out of date.",
+      "retry": "Try again"
+    },
     "Header": {
       "breadcrumb": "Breadcrumb",
       "root": "Admin panel"
