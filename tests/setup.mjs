@@ -17,10 +17,6 @@ globalThis.testHeaders = requestHeaders;
 // The parts of Next.js that only work inside a running server
 const stubs = {
     "server-only": "",
-    "next/image":
-        "import { createElement } from 'react'; export default ({ src, alt }) => createElement('img', { src, alt });",
-    "next/navigation":
-        "export const notFound = () => { throw new Error('not found'); }; export const useSearchParams = () => new URLSearchParams();",
     "next/headers": "export const headers = async () => globalThis.testHeaders.getStore();",
     "next/cache":
         "export const refresh = () => {}; export const cacheLife = () => {}; export const io = async () => {}; export const cacheTag = () => {}; export const revalidateTag = (...args) => globalThis.revalidatedTags?.push(args);",

@@ -9,7 +9,7 @@ import { addAddress, addZone, placeOrder, prisma, signUp } from "./helpers.mjs";
 import { load, stop } from "./setup.mjs";
 
 const page = "app/[locale]/(customer)";
-const { getMenu, getProducts } = await load(`${page}/products/_services/product.service.ts`);
+const { getMenu, getProducts, getHiddenProducts } = await load(`${page}/products/_services/product.service.ts`);
 const { getCheckoutProducts } = await load("shared/_services/checkout-catalog.service.ts");
 const { priceCheckout } = await load("shared/_utils/checkout-pricing.utils.ts");
 const { checkDiscount, getDiscountChanges } = await load(`${page}/products/_utils/product.utils.ts`);
@@ -44,8 +44,29 @@ const intl = (locale, element) =>
     renderToStaticMarkup(h(NextIntlClientProvider, { locale, messages: messages(locale), timeZone: "UTC" }, element));
 const showCart = async (items, locale = "en") => {
     const cart = { items, isLoaded: true, addItem() {}, setQuantity() {}, removeItem() {}, removeItems: () => true };
-    return intl(locale, h(CartContext, { value: cart }, h(CartContent, { products: await getProducts() })));
+    const props = { products: await getProducts(), hiddenProducts: await getHiddenProducts() };
+    return intl(locale, h(CartContext, { value: cart }, h(CartContent, props)));
 };
+
+const count = (html, text) => html.split(text).length - 1;
+// Escaped the same way as on the page, for words with an apostrophe
+const escaped = (text) => renderToStaticMarkup(text);
+const removeButton = (locale, name) => `aria-label="${escaped(messages(locale).CartPage.removeProduct.replace("{name}", name))}"`;
+
+// names has one entry for each item that can't be ordered
+function assertUnavailable(html, locale, names) {
+    const { CartPage } = messages(locale);
+    const { notice, badge, quantity } = CartPage.unavailable;
+    assert.ok(html.includes(escaped(notice)), locale);
+    assert.equal(count(html, escaped(badge)), names.length, locale);
+    assert.equal(count(html, escaped(quantity.replace("{quantity, number}", "1"))), names.length, locale);
+    for (const name of names) assert.ok(html.includes(removeButton(locale, name)), `${locale} ${name}`);
+
+    // Checkout stays on the page, but can't be used
+    assert.match(html, new RegExp(`<button[^>]* disabled=""[^>]*>${escaped(CartPage.checkout)}</button>`), locale);
+    assert.ok(!html.includes('href="/checkout"'), locale);
+    assert.ok(!html.includes(CartPage.empty.title), locale);
+}
 
 async function inProduction(work) {
     const mode = process.env.NODE_ENV;
@@ -94,10 +115,13 @@ describe("an empty database", () => {
         const items = [cartItem({ variantId: "spicy" }), cartItem({ productSlug: "hummus" })];
         assert.deepEqual(getCartLines(items, await getProducts()), []);
         for (const locale of ["en", "ar"]) {
-            const { CartPage, CheckoutPage } = messages(locale);
+            const { CartPage } = messages(locale);
+            const { unknownName } = CartPage.unavailable;
             const html = await showCart(items, locale);
-            assert.ok(html.includes(CheckoutPage.missingItems.remove), locale);
-            assert.ok(!html.includes(CartPage.empty.title), locale);
+            assertUnavailable(html, locale, [unknownName, unknownName]);
+            assert.equal(count(html, removeButton(locale, unknownName)), 2, locale);
+            // Nothing to edit or count
+            assert.ok(!html.includes("?edit=") && !html.includes('role="group"'), locale);
             assert.ok((await showCart([], locale)).includes(CartPage.empty.title), locale);
         }
     });
@@ -237,26 +261,54 @@ describe("a database with a menu", () => {
 
     test("never reprices a saved item that no longer fits the menu", async () => {
         const good = cartItem({ variantId: menu.hawawshi.spicy, extraSlugs: ["extra-tahini"] });
-        const stale = [
+        // Each with the product its card is named after, none for one that was never public
+        const saved = [
             // Choice ids of the old sample menu
-            cartItem({ variantId: "spicy" }),
-            cartItem({ productSlug: "kebda", variantId: "fino" }),
+            [menu.hawawshi, cartItem({ variantId: "spicy" })],
+            [menu.kebda, cartItem({ productSlug: "kebda", variantId: "fino" })],
             // A choice on a product that has one price, and a weight on one that isn't sold by weight
-            cartItem({ productSlug: "hummus", variantId: menu.kebda.fino }),
-            cartItem({ productSlug: "hummus", weightGrams: 250 }),
-            cartItem({ productSlug: "lamb-chops-kilo" }),
-            cartItem({ productSlug: "lamb-chops-kilo", weightGrams: 333 }),
-            cartItem({ productSlug: "shawarma", variantId: off.shawarma.large }),
-            cartItem({ productSlug: "shawarma", variantId: off.shawarma.old }),
-            cartItem({ variantId: menu.hawawshi.spicy, extraSlugs: ["extra-tahini", "extra-fries"] }),
-            cartItem({ productSlug: "draft-dish" }),
+            [menu.hummus, cartItem({ productSlug: "hummus", variantId: menu.kebda.fino })],
+            [menu.hummus, cartItem({ productSlug: "hummus", weightGrams: 250 })],
+            [menu.lamb, cartItem({ productSlug: "lamb-chops-kilo" })],
+            [menu.lamb, cartItem({ productSlug: "lamb-chops-kilo", weightGrams: 333 })],
+            [off.shawarma, cartItem({ productSlug: "shawarma", variantId: off.shawarma.large })],
+            [off.shawarma, cartItem({ productSlug: "shawarma", variantId: off.shawarma.old })],
+            [menu.hawawshi, cartItem({ variantId: menu.hawawshi.spicy, extraSlugs: ["extra-tahini", "extra-fries"] })],
+            [null, cartItem({ productSlug: "draft-dish" })],
+            // Its category was turned off
+            [off.inHiddenCategory, cartItem({ productSlug: "hidden-dish" })],
         ];
+        const stale = saved.map(([, item]) => item);
         const products = (await getProducts()).map((product) => checkDiscount(product, Date.now()));
         const lines = getCartLines([good, ...stale], products);
         assert.deepEqual(lines.map(({ item, unitPrice }) => [item.id, unitPrice]), [[good.id, 65]]);
 
-        const html = await showCart([good, ...stale]);
-        assert.ok(html.includes(`${stale.length} items in your cart can’t be ordered now`));
-        assert.ok(html.includes("Hawawshi"));
+        for (const locale of ["en", "ar"]) {
+            const { CartPage, ProductPage } = messages(locale);
+            const nameOf = (product) =>
+                product ? (locale === "en" && product.nameEn) || product.nameAr : CartPage.unavailable.unknownName;
+            const html = await showCart([good, ...stale], locale);
+            assertUnavailable(html, locale, saved.map(([product]) => nameOf(product)));
+            // One remove button for every card, the good one too
+            const names = [menu.hawawshi, ...saved.map(([product]) => product)].map(nameOf);
+            for (const name of names) {
+                assert.equal(count(html, removeButton(locale, name)), names.filter((other) => other === name).length, `${locale} ${name}`);
+            }
+
+            // Only the good item keeps its price, edit link and quantity, and only it is in the total
+            assert.equal(count(html, CartPage.unitPrice.replace("{price, number}", "65")), 1, locale);
+            assert.equal(count(html, 'href="/products/hawawshi?edit='), 1, locale);
+            assert.equal(count(html, "?edit="), 1, locale);
+            assert.equal(count(html, 'role="group"'), 1, locale);
+            assert.match(html, new RegExp(`${CartPage.total}</dt><dd[^>]*>${CartPage.price.replace("{price, number}", "65")}</dd>`), locale);
+
+            // A weight we don't sell is left out, not shown as a missing translation
+            assert.ok(html.includes(ProductPage.weights[250]), locale);
+            assert.ok(!html.includes("weights."), locale);
+
+            const orderable = await showCart([good], locale);
+            assert.ok(orderable.includes('href="/checkout"'), locale);
+            assert.ok(!orderable.includes(escaped(CartPage.unavailable.badge)), locale);
+        }
     });
 });
