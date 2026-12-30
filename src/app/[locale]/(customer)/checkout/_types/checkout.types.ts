@@ -25,5 +25,7 @@ export type CheckoutContentProps = {
 
 export type CheckoutFormProps = {
   lines: OrderSummaryLine[];
+  // Something in the cart can't be ordered now, so the order can't be confirmed
+  hasUnavailable: boolean;
   addresses: Address[];
 };

@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Banknote, MapPin } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { cn } from "cn";
 import { Controller, useForm, useWatch, type SubmitHandler } from "react-hook-form";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -10,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Link } from "@/i18n/navigation";
+import { ErrorBox } from "@/shared/components/error-box";
 import { ErrorField } from "@/shared/components/error-field";
 import { OptionLabel } from "@/shared/components/option-label";
 import { createCheckoutSchema, type CheckoutSchemaType } from "../_schema/checkout.schema";
@@ -26,7 +28,7 @@ const addressFields = [
   { name: "landmark", className: "sm:col-span-3" },
 ] as const;
 
-export function CheckoutForm({ lines, addresses }: CheckoutFormProps) {
+export function CheckoutForm({ lines, hasUnavailable, addresses }: CheckoutFormProps) {
   const t = useTranslations("CheckoutPage");
   const validation = useTranslations("CheckoutPage.validation");
   const { register, control, reset, handleSubmit, formState: { errors, isSubmitting } } = useForm({
@@ -38,6 +40,8 @@ export function CheckoutForm({ lines, addresses }: CheckoutFormProps) {
   const deliveryFee = addresses.find(({ id }) => id === addressId)?.deliveryFee ?? null;
 
   const onSubmit: SubmitHandler<CheckoutSchemaType> = async () => {
+    // The button is off too, but Enter in a field also submits
+    if (hasUnavailable) return;
     // TODO: send the order to the server
   };
 
@@ -122,8 +126,16 @@ export function CheckoutForm({ lines, addresses }: CheckoutFormProps) {
       </div>
 
       <div className="flex flex-col gap-3.5">
+        {hasUnavailable && (
+          <>
+            <ErrorBox error={t("unavailable")} />
+            <Link href="/cart" className={cn(buttonVariants({ variant: "outline" }))}>
+              {t("reviewCart")}
+            </Link>
+          </>
+        )}
         <OrderSummary lines={lines} deliveryFee={deliveryFee}>
-          <Button type="submit" loading={isSubmitting} className="w-full">
+          <Button type="submit" loading={isSubmitting} disabled={hasUnavailable} className="w-full">
             {t("confirm")}
             <ArrowLeft aria-hidden="true" className="size-4.5 ltr:rotate-180" />
           </Button>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { ProductOverlay } from "../products/_components/product-overlay";
-import { categories, getProducts } from "../products/_services/product.service";
+import { getCategories, getProducts } from "../products/_services/product.service";
 import { MenuSection } from "./_components/menu-section";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -11,6 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function MenuPage() {
     const products = await getProducts();
+    const categories = await getCategories();
 
     return (
         <>

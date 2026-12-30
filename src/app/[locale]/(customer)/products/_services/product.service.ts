@@ -1,18 +1,12 @@
-import { cacheLife } from "next/cache";
+import "server-only";
+
+import { cacheLife, cacheTag } from "next/cache";
+import prisma from "@/lib/prisma";
+import { categoryOrder } from "@/shared/_services/admin-categories.service";
 import type { Category, Product, ProductExtra, ProductVariant, SampleProduct } from "../_types/product.types";
 
-// Sample data, replace it once the menu comes from the database
-
-export const categories: Category[] = [
-    { slug: "combos", nameAr: "وجبات كومبو", nameEn: "Combos" },
-    { slug: "kebda", nameAr: "الكبدة", nameEn: "Liver" },
-    { slug: "hawawshi", nameAr: "الحواوشي", nameEn: "Hawawshi" },
-    { slug: "sandwiches", nameAr: "السندوتشات", nameEn: "Sandwiches" },
-    { slug: "plates", nameAr: "الأطباق", nameEn: "Plates" },
-    { slug: "pasta", nameAr: "المكرونات", nameEn: "Pasta" },
-    { slug: "by-kilo", nameAr: "البيع بالكيلو", nameEn: "By the kilo" },
-    { slug: "sides", nameAr: "الإضافات", nameEn: "Sides" },
-];
+// Sample products, replace them once the products come from the database too.
+// Each one finds its category by slug
 
 // All prices here are made up
 
@@ -470,8 +464,34 @@ const products: Product[] = sampleProducts.map((product) => ({
     }),
 }));
 
+// The admin categories API clears this tag after each save
+async function getActiveCategories(): Promise<Category[]> {
+    "use cache";
+    cacheTag("categories");
+
+    return prisma.category.findMany({
+        where: { isActive: true },
+        orderBy: categoryOrder,
+        select: { slug: true, nameAr: true, nameEn: true },
+    });
+}
+
+// Public. Turning a category off hides its products too
 export async function getProducts(): Promise<Product[]> {
-    return products;
+    const categories = await getActiveCategories();
+    return products.filter(({ category }) => categories.some(({ slug }) => slug === category.slug));
+}
+
+// Public. For the cart only: the names of products a customer added before their category was turned off
+export async function getHiddenProducts(): Promise<Product[]> {
+    const shown = await getProducts();
+    return products.filter((product) => !shown.includes(product));
+}
+
+// Public. A category with no products would open an empty page, so it stays hidden
+export async function getCategories(): Promise<Category[]> {
+    const categories = await getActiveCategories();
+    return categories.filter(({ slug }) => products.some(({ category }) => category.slug === slug));
 }
 
 // Cached for about a minute, the browser moves it forward by itself

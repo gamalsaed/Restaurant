@@ -42,6 +42,12 @@ export function getCartLines(items: CartItem[], products: DiscountedProduct[]): 
   });
 }
 
+// What the customer added but can't order now: its category was turned off, or the product or its price is gone.
+// It stays saved, and comes back by itself with the product
+export function getUnavailableItems(items: CartItem[], lines: CartLine[]) {
+  return items.filter((item) => !lines.some((line) => line.item === item));
+}
+
 export function getCartTotal(lines: CartLine[]) {
   return lines.reduce((sum, { item, unitPrice }) => sum + unitPrice * item.quantity, 0);
 }

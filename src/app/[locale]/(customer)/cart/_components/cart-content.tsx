@@ -3,6 +3,7 @@
 import { ArrowLeft, ShoppingBag } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useContext } from "react";
+import { ErrorBox } from "@/shared/components/error-box";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Empty,
@@ -17,21 +18,22 @@ import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product
 import { Link } from "@/i18n/navigation";
 import { CartContext } from "@/shared/providers/cart-provider";
 import type { CartContentProps } from "../_types/cart.types";
-import { getCartLines } from "../_utils/cart.utils";
+import { getCartLines, getUnavailableItems } from "../_utils/cart.utils";
 import { CartItemCard } from "./cart-item-card";
 import { CartSummary } from "./cart-summary";
 
-export function CartContent({ products }: CartContentProps) {
+export function CartContent({ products, hiddenProducts }: CartContentProps) {
   const t = useTranslations("CartPage");
   const { items, isLoaded } = useContext(CartContext);
 
   const now = useContext(DiscountContext);
   const lines = getCartLines(items, products.map((product) => checkDiscount(product, now)));
+  const unavailable = getUnavailableItems(items, lines);
 
   // Keeps the footer from jumping while the saved cart is read
   if (!isLoaded) return <div className="min-h-dvh" />;
 
-  if (lines.length === 0) {
+  if (items.length === 0) {
     return (
       <div className="mx-auto max-w-188 px-4 py-6 md:py-10">
         <Empty>
@@ -66,6 +68,8 @@ export function CartContent({ products }: CartContentProps) {
         {t("description")}
       </p>
 
+      {unavailable.length > 0 && <ErrorBox error={t("unavailable.notice")} />}
+
       <div className="grid items-start gap-4.5 md:gap-6 lg:grid-cols-[1fr_minmax(0,25rem)]">
         <ul className="flex min-w-0 flex-col gap-4.5">
           {lines.map((line, index) => (
@@ -74,17 +78,31 @@ export function CartContent({ products }: CartContentProps) {
               <CartItemCard {...line} editsOnPage />
             </li>
           ))}
+          {unavailable.map((item) => (
+            <li key={item.id}>
+              <CartItemCard
+                item={item}
+                product={[...products, ...hiddenProducts].find(({ slug }) => slug === item.productSlug)}
+                unitPrice={null}
+              />
+            </li>
+          ))}
         </ul>
 
         <div className="flex flex-col gap-3.5">
           <CartSummary lines={lines}>
-            {/* Opens when the checkout page is built */}
-            <Link href="/checkout" >
-              <Button className="w-full">
+            {unavailable.length > 0 ? (
+              <Button disabled className="w-full">
                 {t("checkout")}
-                <ArrowLeft aria-hidden="true" className="size-4.5 ltr:rotate-180" />
               </Button>
-            </Link>
+            ) : (
+              <Link href="/checkout">
+                <Button className="w-full">
+                  {t("checkout")}
+                  <ArrowLeft aria-hidden="true" className="size-4.5 ltr:rotate-180" />
+                </Button>
+              </Link>
+            )}
           </CartSummary>
 
           <Link

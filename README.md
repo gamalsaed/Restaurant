@@ -1,5 +1,23 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Setting up a new database
+
+The menu shows only products whose category is in the database and active, so an empty database gives an empty menu.
+Do this once for every new database, on your machine or on a server, **before** `npm run build`:
+
+```bash
+npm install                 # also generates the Prisma client
+npx prisma migrate deploy   # creates the tables, uses DIRECT_URL
+npx prisma db seed          # adds the 8 categories of the sample products, uses DATABASE_URL
+npm run build
+```
+
+- Nothing runs the seed by itself: not the build, not the app, not the migrations.
+- It writes to the database in `DATABASE_URL`, so check that value first.
+- It's safe to run again. It only adds the categories whose slug is missing, and never changes a name, an order or a hidden category.
+- Run it before adding categories by hand. The sample products look for these slugs: `combos`, `kebda`, `hawawshi`, `sandwiches`, `plates`, `pasta`, `by-kilo`, `sides`. A "Liver" category added from the dashboard gets the slug `liver`, so it stays empty.
+- If the app was already built or running, the menu can take up to 15 minutes to show the new categories. Saving any category from the dashboard shows them right away.
+
 ## Getting Started
 
 First, run the development server:

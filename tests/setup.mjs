@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
+import { PrismaPg } from "@prisma/adapter-pg";
 
 const root = path.resolve(import.meta.dirname, "..");
 const ts = createRequire(import.meta.url)("typescript");
@@ -16,8 +17,13 @@ globalThis.testHeaders = requestHeaders;
 // The parts of Next.js that only work inside a running server
 const stubs = {
     "server-only": "",
+    "next/image":
+        "import { createElement } from 'react'; export default ({ src, alt }) => createElement('img', { src, alt });",
+    "next/navigation":
+        "export const notFound = () => { throw new Error('not found'); }; export const useSearchParams = () => new URLSearchParams();",
     "next/headers": "export const headers = async () => globalThis.testHeaders.getStore();",
-    "next/cache": "export const refresh = () => {}; export const cacheLife = () => {};",
+    "next/cache":
+        "export const refresh = () => {}; export const cacheLife = () => {}; export const cacheTag = () => {}; export const revalidateTag = (...args) => globalThis.revalidatedTags?.push(args);",
     "next/server": "export const after = () => {}; export const connection = async () => {};",
     "next-intl/server":
         "export const getLocale = async () => 'en'; export const getTranslations = async () => (key) => key;",
@@ -74,6 +80,13 @@ await server.start();
 process.env.DATABASE_URL = `postgresql://postgres:postgres@${server.getServerConn()}/postgres?sslmode=disable`;
 process.env.BETTER_AUTH_URL = "http://localhost:3000";
 process.env.BETTER_AUTH_SECRET = "only-for-tests-0123456789-abcdefghij";
+
+// PGlite can mix up the answers of parallel connections, so the app gets only one.
+// src/lib/prisma.ts uses this client when it finds it
+const { PrismaClient } = await import(pathToFileURL(path.join(root, "generated/prisma/client.ts")).href);
+globalThis.prisma = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL, max: 1 }),
+});
 
 export const load = (file) => import(pathToFileURL(path.join(root, "src", file)).href);
 
