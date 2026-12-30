@@ -8,7 +8,8 @@ import type { Coordinates } from "../_types/delivery-zone.types";
 import { ServiceError } from "../_utils/service-error.utils";
 import { requireDeliveryZone, resolveDeliveryZone } from "./delivery-zone.service";
 
-// customerId must come from requireCustomer, never from the request.
+// customerId must come from requireCustomer, never from the request. The one exception is an admin
+// reading a customer's addresses, after requireAdmin and the customer check.
 // It is in every "where", so a customer can't reach someone else's address
 
 const addressSelect = {

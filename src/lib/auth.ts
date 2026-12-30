@@ -1,4 +1,4 @@
-import { betterAuth } from "better-auth";
+import { type BetterAuthPlugin, betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError } from "better-auth/api";
 import { admin, bearer, username } from "better-auth/plugins";
@@ -6,7 +6,7 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { sendPasswordResetEmail } from "@/lib/email";
-import { roles } from "@/lib/permissions";
+import { isAccountBlocked, roles } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 
 // Same rules as the sign-up and account forms, for requests that skip the forms
@@ -21,16 +21,53 @@ const checkUser = async (user: object) => {
     return { data };
 };
 
-// The admin plugin already refuses banned accounts, but it doesn't know about archived ones
-const refuseArchived = async ({ userId }: { userId: string }) => {
+// A sign-in can pass the checks just before the account is suspended or archived, and save its session
+// just after. Looking again once the session is saved removes it
+const dropBlockedSession = async ({ id, userId }: { id: string; userId: string }) => {
     const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { archivedAt: true },
+        select: { banned: true, banExpires: true, archivedAt: true },
     });
+    if (user && isAccountBlocked(user)) {
+        await prisma.session.deleteMany({ where: { id, userId } });
+        throw new APIError("FORBIDDEN", { message: "This account is no longer active" });
+    }
+};
+
+// These change an account in ways the admin's customer pages have their own rules for.
+// Drivers and admins have no such pages, so for them they still work
+const customerRulePaths = ["/admin/ban-user", "/admin/unban-user", "/admin/update-user"];
+
+const refuseForCustomers = async (userId: string) => {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+    if (user?.role === "user") {
+        throw new APIError("FORBIDDEN", { message: "Manage customer accounts from the customers page" });
+    }
+};
+
+// Runs when a session is about to be saved, so only after the password was checked
+const checkBeforeSession = async ({ userId }: { userId: string }) => {
+    // The admin plugin clears an ended temporary ban without checking again as it writes, so it could undo
+    // a suspension saved just before. Clearing it here, only if it has really ended, leaves it nothing to write
+    await prisma.user.updateMany({
+        where: { id: userId, archivedAt: null, banned: true, banExpires: { lt: new Date() } },
+        data: { banned: false, banReason: null, banExpires: null },
+    });
+
+    // The admin plugin doesn't know about archived accounts. Refusing here also keeps their ban as it was
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { archivedAt: true } });
     if (user?.archivedAt) {
         throw new APIError("FORBIDDEN", { message: "This account is no longer active" });
     }
 };
+
+// A plugin only so it runs before the admin plugin's own check. Keep it above admin() in "plugins"
+const accountRules = {
+    id: "account-rules",
+    init: () => ({
+        options: { databaseHooks: { session: { create: { before: checkBeforeSession } } } },
+    }),
+} satisfies BetterAuthPlugin;
 
 export const auth = betterAuth({
     database: prismaAdapter(prisma, {
@@ -50,10 +87,15 @@ export const auth = betterAuth({
     databaseHooks: {
         user: {
             create: { before: checkUser },
-            update: { before: checkUser },
+            update: {
+                before: async (user, ctx) => {
+                    if (ctx && customerRulePaths.includes(ctx.path)) await refuseForCustomers(ctx.body.userId);
+                    return checkUser(user);
+                },
+            },
         },
         session: {
-            create: { before: refuseArchived },
+            create: { after: dropBlockedSession },
         },
     },
 
@@ -80,10 +122,18 @@ export const auth = betterAuth({
 
     plugins: [
         username(),
+        accountRules,
         admin({ roles }),
         // For mobile apps. Only the signed token works, not the raw one saved in the database
         bearer({ requireSignature: true }),
     ],
-    // It would tell anyone which driver usernames exist
-    disabledPaths: ["/is-username-available"],
+    disabledPaths: [
+        // It would tell anyone which driver usernames exist
+        "/is-username-available",
+        // Nothing uses these. Customers are never deleted, admins don't manage passwords,
+        // and signing in as someone else would skip every account rule
+        "/admin/remove-user",
+        "/admin/set-user-password",
+        "/admin/impersonate-user",
+    ],
 });
