@@ -1,3 +1,5 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { adminOrdersKeys } from "@/features/admin-orders/_utils/admin-orders-query.utils";
 import type { AdminDriversQuery } from "../_types/admin-drivers.types";
 
 // The key and the request both go through this, so the same filters never load twice
@@ -33,3 +35,13 @@ export const adminDriversKeys = {
   history: (userId: string, driverId: string, page: number) =>
     [...adminDriversKeys.allHistory(userId, driverId), page] as const,
 };
+
+// Everywhere a driver's name, phone, account or availability can show: their page, the drivers lists
+// and statistics, every order's page, list, board and driver choices, and the orders filter.
+// The history rows have none of these
+export function refreshDriver(client: QueryClient, userId: string, driverId: string) {
+  void client.invalidateQueries({ queryKey: adminDriversKeys.detail(userId, driverId), exact: true });
+  void client.invalidateQueries({ queryKey: adminDriversKeys.lists(userId) });
+  void client.invalidateQueries({ queryKey: adminOrdersKeys.orders(userId) });
+  void client.invalidateQueries({ queryKey: adminOrdersKeys.deliveryOptions(userId) });
+}

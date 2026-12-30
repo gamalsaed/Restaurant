@@ -1,9 +1,13 @@
+import type { AccountChange } from "@/features/admin-customers/_types/admin-customers.types";
 import type {
   DriverAccountConflictCode,
   DriverEditConflictCode,
+  DriverManageConflictCode,
 } from "@/shared/_utils/service-error.utils";
 import { adminDriverParamsSchema } from "../_schemas/admin-drivers.schema";
 import type {
+  AdminDriverAccountResponse,
+  AdminDriverAvailabilityResponse,
   AdminDriverHistoryResponse,
   AdminDriverResponse,
   AdminDriversQuery,
@@ -12,6 +16,7 @@ import type {
   CreateDriverRequest,
   CreateDriverResponse,
   UpdateAdminDriverRequest,
+  UpdateDriverAvailability,
 } from "../_types/admin-drivers.types";
 import { serializeAdminDriversQuery } from "../_utils/admin-drivers-query.utils";
 
@@ -91,4 +96,41 @@ export async function updateDriver(driverId: string, data: UpdateAdminDriverRequ
   }
   const result: AdminDriverUpdateResponse = await response.json();
   return result.data;
+}
+
+// From an account action or the availability switch
+export class DriverManageError extends Error {
+  constructor(
+    status: number,
+    // Only with a 409
+    public readonly code?: DriverManageConflictCode,
+  ) {
+    super("Request failed", { cause: status });
+  }
+}
+
+async function sendChange<T>(url: string, method: "POST" | "PATCH", data: object) {
+  const response = await fetch(url, {
+    method,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) {
+    // A proxy can answer with a page instead of JSON
+    const body = await response.json().catch(() => null);
+    throw new DriverManageError(response.status, body?.code);
+  }
+  const result: T = await response.json();
+  return result;
+}
+
+// The action is the last part of the path, only a suspension has something to send
+export async function changeDriverAccount(driverId: string, { action, ...data }: AccountChange) {
+  const url = `${getDriverUrl(driverId)}/${action}`;
+  return (await sendChange<AdminDriverAccountResponse>(url, "POST", data)).data;
+}
+
+export async function updateDriverAvailability(driverId: string, data: UpdateDriverAvailability) {
+  const url = `${getDriverUrl(driverId)}/availability`;
+  return (await sendChange<AdminDriverAvailabilityResponse>(url, "PATCH", data)).data;
 }

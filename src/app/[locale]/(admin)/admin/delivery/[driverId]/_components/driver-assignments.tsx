@@ -4,9 +4,9 @@ import { Link } from "@/i18n/navigation";
 import { OrderSection } from "../../../orders/[orderId]/_components/order-section";
 import { useOrderFormat } from "../../../orders/[orderId]/_hooks/use-order-format";
 import { AvailabilityBadge } from "../../_components/availability-badge";
-import type { DriverSectionProps } from "../_types/driver-details.types";
+import type { DriverAssignmentsProps } from "../_types/driver-details.types";
 
-export function DriverAssignments({ driver, ...settings }: DriverSectionProps) {
+export function DriverAssignments({ driver, children, ...settings }: DriverAssignmentsProps) {
   const t = useTranslations("Admin.Drivers.Details.Assignments");
   const format = useOrderFormat(settings);
   const { availability, activeAssignments } = driver;
@@ -39,6 +39,7 @@ export function DriverAssignments({ driver, ...settings }: DriverSectionProps) {
           ))}
         </ul>
       )}
+      {children}
     </OrderSection>
   );
 }

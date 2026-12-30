@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type {
   AccountStatus,
   AdminCustomer,
+  AdminCustomerAccountResponse,
 } from "@/features/admin-customers/_types/admin-customers.types";
 import type { DriverAvailability } from "@/features/admin-orders/_types/admin-order-drivers.types";
 import type { Pagination } from "@/features/admin-orders/_types/admin-orders.types";
@@ -15,6 +16,7 @@ import type {
   adminDriverHistoryQuerySchema,
   adminDriversQuerySchema,
   createDriverSchema,
+  driverAvailabilitySchema,
   updateDriverSchema,
 } from "../_schemas/admin-drivers.schema";
 
@@ -112,8 +114,13 @@ export type AdminDriver = AdminDriverListItem & {
   suspension: AdminCustomer["suspension"];
   // Every one, whatever history page is open
   activeAssignments: AdminDriverAssignment[];
-  // The account's updatedAt as an ISO date. An edit sends it back, so it can't act on an old copy
+  // The account's updatedAt as an ISO date. Edits and account actions send it back, so they can't
+  // act on an old copy
   version: string;
+  // The same for the switch, from the driver profile's updatedAt
+  availabilityVersion: string;
+  // False for an account that is also an admin, its account can't be managed here
+  canManage: boolean;
 };
 
 export type AdminDriverResponse = { success: true; data: AdminDriver };
@@ -147,3 +154,15 @@ export type UpdatedDriver = Pick<
 >;
 
 export type AdminDriverUpdateResponse = { success: true; data: UpdatedDriver };
+
+// Account actions answer the same way for drivers and customers
+export type AdminDriverAccountResponse = AdminCustomerAccountResponse;
+
+export type UpdateDriverAvailability = z.output<typeof driverAvailabilitySchema>;
+
+export type ChangedDriverAvailability = Pick<
+  AdminDriver,
+  "id" | "isAvailable" | "availability" | "availabilityVersion"
+>;
+
+export type AdminDriverAvailabilityResponse = { success: true; data: ChangedDriverAvailability };

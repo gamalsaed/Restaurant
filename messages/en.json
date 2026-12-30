@@ -1531,8 +1531,10 @@
           "reactivate": "Reactivate account",
           "archive": "Archive account",
           "restore": "Restore account",
-          "unavailable": "Suspending, archiving and restoring drivers isn't available yet.",
-          "archivedEdit": "An archived driver can't be edited."
+          "archivedEdit": "An archived driver can't be edited.",
+          "notForStatus": "Not available for this account status",
+          "notManageable": "This account is also an administrator, so it can't be suspended, archived or restored here.",
+          "activeDelivery": "This driver has an order in hand. They can't be suspended or archived until it is delivered, fails or is moved to another driver."
         },
         "Notice": {
           "archived": "Archived account",
@@ -1588,6 +1590,84 @@
             "invalid": "These details weren't accepted. Check them and try again.",
             "failed": "The change wasn't saved. Please try again.",
             "unknown": "We couldn't confirm the change was saved. Check your connection and try again."
+          }
+        },
+        "Actions": {
+          "customer": "Driver:",
+          "code": "Driver ID:",
+          "cancel": "Cancel",
+          "check": "Check the account",
+          "missing": "The driver is no longer available.",
+          "suspend": {
+            "title": "Suspend account",
+            "description": "The driver will be signed out of all devices, and can't sign in or take orders until the account is reactivated.",
+            "confirm": "Suspend account",
+            "reason": "Suspension reason",
+            "placeholder": "Why is this account being suspended?",
+            "count": "{length} of {max} characters",
+            "validation": {
+              "required": "Enter a reason",
+              "tooLong": "The reason can't be longer than {max} characters",
+              "invalid": "The reason has characters that can't be saved"
+            }
+          },
+          "reactivate": {
+            "title": "Reactivate account",
+            "description": "The driver will be able to sign in and take orders again.",
+            "confirm": "Reactivate account"
+          },
+          "archive": {
+            "title": "Archive account",
+            "description": "The account moves to the archived accounts and the driver can't sign in. Their details and delivery history are kept.",
+            "confirm": "Archive account",
+            "confirmation": "I understand that the driver won't be able to sign in"
+          },
+          "restore": {
+            "title": "Restore account",
+            "description": "The account returns to the drivers list, keeping its earlier suspension if it had one.",
+            "confirm": "Restore account",
+            "expected": "Status after restoring: {status}"
+          },
+          "success": {
+            "suspend": "The driver's account was suspended.",
+            "reactivate": "The driver's account was reactivated.",
+            "archive": "The driver's account was archived.",
+            "restore": "The account was restored.",
+            "restoredSuspended": "The account was restored, but it's still suspended."
+          },
+          "errors": {
+            "invalid": "The request wasn't accepted. Check what you entered and try again.",
+            "activeOrders": "The account can't be suspended or archived while the driver has an order in hand.",
+            "notManageable": "This account can't be managed here because it is also an administrator.",
+            "failed": "Something went wrong. Check the account before trying again.",
+            "unknown": "We couldn't confirm the change was saved. Check the account before trying again.",
+            "stale": "The account was changed by another administrator. Review the details and try again.",
+            "unavailable": "This action is no longer available for the account's current status."
+          },
+          "status": "Account status:",
+          "review": "Review latest details"
+        },
+        "Availability": {
+          "title": "Manual availability",
+          "on": "On",
+          "off": "Off",
+          "turnOn": "Turn availability on",
+          "turnOff": "Turn availability off",
+          "onHint": "New orders can be assigned to this driver.",
+          "busyHint": "This driver has an order in hand. Turning availability off doesn't cancel it or take it away.",
+          "offHint": "New orders won't be assigned to this driver.",
+          "inactiveHint": "Only an active driver's availability can be changed.",
+          "check": "Check the current state",
+          "success": {
+            "on": "The driver is now available.",
+            "off": "The driver is no longer available."
+          },
+          "errors": {
+            "invalid": "The request wasn't accepted. Refresh the page and try again.",
+            "changed": "Another administrator changed the availability. Check the current state and try again.",
+            "notActive": "The driver's account is no longer active, so the availability wasn't changed.",
+            "failed": "Something went wrong. Check the current state before trying again.",
+            "unknown": "We couldn't confirm the change was saved. Check the current state before trying again."
           }
         }
       },

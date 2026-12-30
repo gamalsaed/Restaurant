@@ -295,7 +295,7 @@ const activeOrder = {
 } satisfies Prisma.OrderWhereInput;
 
 // Archiving and restoring leave the ban as it is, so a restored account comes back as it was
-function getAccountData(change: AccountChange): Prisma.UserUpdateInput {
+export function getAccountData(change: AccountChange): Prisma.UserUpdateInput {
   switch (change.action) {
     case "suspend":
       return { banned: true, banReason: change.reason, banExpires: null };

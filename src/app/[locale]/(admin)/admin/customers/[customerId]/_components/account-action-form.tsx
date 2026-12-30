@@ -22,6 +22,8 @@ import type { AccountActionFormProps } from "../_types/customer-details.types";
 
 // The inside of the dialog. It goes away when the dialog closes, and what was typed with it
 export function AccountActionForm({
+  namespace = "Admin.Customers.Details.Actions",
+  getCode = getCustomerCode,
   action,
   reviewed,
   error,
@@ -32,7 +34,7 @@ export function AccountActionForm({
   onConfirm,
   onReload,
 }: AccountActionFormProps) {
-  const t = useTranslations("Admin.Customers.Details.Actions");
+  const t = useTranslations(namespace);
   const tStatus = useTranslations("Admin.Customers.Status");
   const id = useId();
   const [isConfirmed, setConfirmed] = useState(false);
@@ -85,7 +87,7 @@ export function AccountActionForm({
         <div className="flex flex-wrap gap-x-2">
           <dt className="text-muted-foreground">{t("code")}</dt>
           <dd dir="ltr" className="font-bold">
-            {getCustomerCode(reviewed.number)}
+            {getCode(reviewed.number)}
           </dd>
         </div>
         <div className="flex flex-wrap gap-x-2">

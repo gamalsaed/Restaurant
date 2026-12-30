@@ -2224,3 +2224,91 @@ Protected, admins only (`requireAdminMutation`, cookie with a trusted origin or 
 - Edit an active, a suspended and a busy driver; open two tabs and save in both; an archived driver.
 - The new name and phone on the order page, board, driver choices and the customer's tracking page.
 - Arabic and English, phone and desktop, keyboard only (focus into the dialog and back to the button).
+
+## 28. Admin Delivery Drivers Management — TASK 06: Account lifecycle and manual availability
+
+**Written, not run.** No tests, type check, lint or build. TASK 05 was verified separately before this (850/850 tests, type check, lint, build, PostgreSQL concurrency).
+
+On `/admin/delivery/[driverId]` an admin can now suspend, reactivate, archive and restore a driver, and turn their availability on or off.
+
+### API
+
+All are protected, admins only (`requireAdminMutation`, cookie with a trusted origin or Bearer), `private, no-store`, strict bodies.
+
+| Request | Body | `data` in the answer |
+| --- | --- | --- |
+| `POST /api/admin/drivers/[driverId]/suspend` | `{ reason, expected }` | `{ id, accountStatus, version }` |
+| `POST …/reactivate`, `…/archive`, `…/restore` | `{ expected }` | `{ id, accountStatus, version }` |
+| `PATCH …/availability` | `{ isAvailable, expected: { availabilityVersion } }` | `{ id, isAvailable, availability, availabilityVersion }` |
+
+- `expected` is `{ version, status, isSuspended }`, the customers' schema and reason rules.
+- `GET …/[driverId]` also returns `availabilityVersion` (the profile's `updatedAt`) and `canManage`.
+- Errors: 400, 401, 403, 404 (no profile or no driver role), 415, 500, and 409:
+  - `DRIVER_CHANGED`: the account or the switch changed since it was read.
+  - `DRIVER_INVALID_TRANSITION`: the status doesn't allow the action.
+  - `DRIVER_HAS_ACTIVE_DELIVERY`: suspend or archive with an `ASSIGNED` attempt.
+  - `DRIVER_NOT_MANAGEABLE`: the account is also an admin (account actions only).
+  - `DRIVER_NOT_ACTIVE`: availability of a suspended or archived driver.
+
+### State transitions
+
+| Action | From | To | Writes |
+| --- | --- | --- | --- |
+| suspend | ACTIVE | SUSPENDED | `banned`, `banReason`, no end date |
+| reactivate | SUSPENDED | ACTIVE | clears the three ban fields |
+| archive | ACTIVE, SUSPENDED | ARCHIVED | `archivedAt` |
+| restore | ARCHIVED | what it was: ACTIVE or SUSPENDED | clears `archivedAt` |
+
+Every action deletes the driver's sessions. Nothing else is deleted. The profile, its number, the switch, orders and attempts are never written by these actions. The switch never cancels a delivery, and assigning, replacing or finishing one never turns it. BUSY is still worked out, not saved.
+
+### Locking
+
+- Every change to a driver (edit, the four actions, availability) locks `DriverProfile` and then `user`, both `FOR UPDATE`, in a `ReadCommitted` transaction, and reads after the locks.
+- Assignment, reassignment and replacement already lock in that order (`lockFreeDriver`), so they wait for each other. Editing used to lock only the account.
+- Active deliveries are counted after the locks. A replacement that isn't saved yet still counts for the old driver, so the suspension is refused.
+
+### Security correction
+
+`POST /api/auth/admin/ban-user` could suspend a driver with a delivery in hand. In `lib/auth.ts`:
+
+- A **managed driver** (has a driver profile, not an admin) is refused (403) on `ban-user`, `unban-user`, `update-user` and `set-role`.
+- The driver role and a driver profile stay together: `set-role`, `update-user` and `create-user` can't add the role to an account without a profile, or take it from one with a profile.
+- Customers, admins and old driver accounts without a profile keep what they had.
+- Sessions: `requireUser` already reads the ban and archive date on every request, for cookies and Bearer tokens, and the sign-in hooks already refuse blocked accounts. Nothing changed there.
+
+Docs used: <https://better-auth.com/docs/concepts/database>, <https://better-auth.com/docs/plugins/admin>. `ctx.path` and `ctx.body` in database hooks were already used here, the database page doesn't list them.
+
+### Screen
+
+- Account card: the four actions with the customers' confirmation window (now `ReviewedAccountDialog`, shared), the drivers' texts, and a written reason when a button is off.
+- "Availability and assignments": the manual switch with its state, a hint, and "Check the current state" after an answer that may have been lost.
+- No optimistic updates or retries. Success makes old: details, drivers lists and statistics, every order query and the orders filter. Archive goes back to the same list.
+
+### Files
+
+- New: the five routes, `availability-control.tsx`, `driver-account-action-dialog.tsx`, `use-driver-account-action.ts`, `use-driver-availability.ts`.
+- Changed: drivers service, client service, schema, types, query utils and update hook; the driver card, details, assignments and types; the customers' `account-action-dialog.tsx`, `account-action-form.tsx` and types (made shared, customers behave the same); `getAccountData` exported; `lib/auth.ts`, `lib/permissions.ts` (`hasRole`), `service-error.utils.ts`; `messages/ar.json` and `en.json`.
+
+### Tests (not run)
+
+- `tests/admin-driver-accounts.test.mjs`: transitions, deliveries in hand, sessions and sign-in, permissions, bad bodies, availability, assignment and replacement, pairs at once, the admin plugin.
+- `tests/admin-driver-accounts-ui.test.mjs`: cache, refused and offline changes, buttons, switch texts, same texts as customers.
+- `tests/admin-driver-accounts-dialog.test.mjs`: the window's messages and requests, double presses, the check after a lost answer.
+- `tests/admin-driver-edit-ui.test.mjs`: the "only Edit is on" test now checks Edit only, the other buttons work.
+
+### Known limits
+
+- An account that is **both admin and driver** can't be managed from the driver page, and the admin plugin still bans it, also with a delivery in hand.
+- A driver account without a profile isn't on any page, so the admin plugin is still its only control.
+- A signed-in active driver can still change their own name and phone through Better Auth's `/update-user`, as before.
+- The "at once" tests run on a database that takes one transaction at a time.
+- Focus, keyboard and layout have no automated test.
+
+### To check
+
+- `npm test`.
+- `npx next typegen` (the new routes need their types), then `npx tsc --noEmit`, `npx eslint src tests`, `npm run build`.
+- On real PostgreSQL, each pair at once: suspend or archive with assign; the switch with assign; replace with suspending the old and the new driver; edit with suspend.
+- Sign in as a driver on two devices, suspend, and try both. Repeat with archive and restore.
+- Customer suspend and archive still work from the customers page.
+- Arabic and English, phone and desktop, keyboard only: the four windows and the switch.

@@ -17,6 +17,7 @@ import { AccountProblem } from "../../../../_components/account-problem";
 import { ltr } from "../../../orders/[orderId]/_components/order-details-header";
 import { getDriverCode } from "../../../orders/[orderId]/_utils/driver-dialog.utils";
 import type { DriverDetailsProps } from "../_types/driver-details.types";
+import { AvailabilityControl } from "./availability-control";
 import { DriverAccountCard } from "./driver-account-card";
 import { DriverAssignments } from "./driver-assignments";
 import { DriverDeliveryHistory } from "./driver-delivery-history";
@@ -90,9 +91,16 @@ export function DriverDetails({ userId, driverId, ...settings }: DriverDetailsPr
               <DriverPersonalInfo driver={driver} {...settings} />
               <DriverPerformance driver={driver} />
               <DriverDeliveryHistory userId={userId} driverId={driverId} {...settings} />
-              <DriverAssignments driver={driver} {...settings} />
+              <DriverAssignments driver={driver} {...settings}>
+                <AvailabilityControl userId={userId} driver={driver} onReload={reload} />
+              </DriverAssignments>
             </Card>
-            <DriverAccountCard userId={userId} driver={driver} onReload={reload} />
+            <DriverAccountCard
+              userId={userId}
+              driver={driver}
+              onReload={reload}
+              listHref={getDriversHref(url)}
+            />
           </div>
         </>
       )}

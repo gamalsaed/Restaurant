@@ -18,6 +18,10 @@ export function isAccountBlocked(
 // user = customer. A driver has no admin-plugin permissions, same as a customer.
 export const roles = { user: userAc, driver: userAc, admin: adminAc };
 
+// The same question as withRole, about an account that was already read
+export const hasRole = (role: unknown, name: keyof typeof roles) =>
+    typeof role === "string" && role.split(",").includes(name);
+
 // Has this role. Better Auth saves several roles as "user,driver", and a plain "contains"
 // would also match "non_driver"
 export const withRole = (role: keyof typeof roles) =>

@@ -6,7 +6,7 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { sendPasswordResetEmail } from "@/lib/email";
-import { isAccountBlocked, roles } from "@/lib/permissions";
+import { hasRole, isAccountBlocked, roles } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 
 // Same rules as the sign-up and account forms, for requests that skip the forms
@@ -34,14 +34,32 @@ const dropBlockedSession = async ({ id, userId }: { id: string; userId: string }
     }
 };
 
-// These change an account in ways the admin's customer pages have their own rules for.
-// Drivers and admins have no such pages, so for them they still work
-const customerRulePaths = ["/admin/ban-user", "/admin/unban-user", "/admin/update-user"];
+// The admin plugin's endpoints that change an account. Customers and drivers have pages of their own,
+// with rules it doesn't know about
+const accountPaths = ["/admin/ban-user", "/admin/unban-user", "/admin/update-user"];
+const rolePath = "/admin/set-role";
 
-const refuseForCustomers = async (userId: string) => {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
-    if (user?.role === "user") {
-        throw new APIError("FORBIDDEN", { message: "Manage customer accounts from the customers page" });
+const forbid = (message: string): never => {
+    throw new APIError("FORBIDDEN", { message });
+};
+
+// `role` is the new one, when the request changes it. Admins, and driver accounts without a profile,
+// have no page of their own, so these endpoints still work for them
+const checkAdminChange = async (path: string, userId: string, role: unknown) => {
+    const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { role: true, driverProfile: { select: { userId: true } } },
+    });
+    if (!user) return;
+
+    if (user.role === "user" && accountPaths.includes(path)) {
+        forbid("Manage customer accounts from the customers page");
+    }
+    const hasProfile = user.driverProfile !== null;
+    if (hasProfile && !hasRole(user.role, "admin")) forbid("Manage driver accounts from the delivery pages");
+    // The driver role and a driver profile go together, or the account is only half a driver
+    if (role !== undefined && hasRole(role, "driver") !== hasProfile) {
+        forbid("The driver role can't be given or taken away");
     }
 };
 
@@ -86,10 +104,20 @@ export const auth = betterAuth({
     // Runs before saving a new user or a change to one
     databaseHooks: {
         user: {
-            create: { before: checkUser },
+            create: {
+                before: async (user, ctx) => {
+                    // Drivers are made from the delivery page, with their profile
+                    if (ctx?.path === "/admin/create-user" && hasRole(user.role, "driver")) {
+                        forbid("Create drivers from the delivery page");
+                    }
+                    return checkUser(user);
+                },
+            },
             update: {
                 before: async (user, ctx) => {
-                    if (ctx && customerRulePaths.includes(ctx.path)) await refuseForCustomers(ctx.body.userId);
+                    if (ctx && [...accountPaths, rolePath].includes(ctx.path)) {
+                        await checkAdminChange(ctx.path, ctx.body.userId, user.role);
+                    }
                     return checkUser(user);
                 },
             },

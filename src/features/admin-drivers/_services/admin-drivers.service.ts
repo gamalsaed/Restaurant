@@ -3,10 +3,20 @@ import "server-only";
 import { generateId } from "better-auth";
 import {
   accountStateSelect,
+  getAccountData,
   getAccountState,
   getAccountStatus,
 } from "@/features/admin-customers/_services/admin-customers.service";
-import type { AccountStatus } from "@/features/admin-customers/_types/admin-customers.types";
+import type {
+  AccountChange,
+  AccountStatus,
+  ChangedAccount,
+} from "@/features/admin-customers/_types/admin-customers.types";
+import {
+  getExpectedAccount,
+  isAllowedFrom,
+  isSameAccount,
+} from "@/features/admin-customers/_utils/customer.utils";
 import { isActiveDriver } from "@/features/admin-orders/_services/delivery-options.service";
 import { getDriverAvailability } from "@/features/admin-orders/_utils/driver-availability.utils";
 import { parseDriverNumber } from "@/features/admin-orders/_utils/driver-number.utils";
@@ -14,7 +24,7 @@ import { getPagination } from "@/features/admin-orders/_utils/pagination.utils";
 import { Prisma } from "@/generated/prisma/client";
 import type { DeliveryAttemptStatus } from "@/generated/prisma/enums";
 import { auth } from "@/lib/auth";
-import { withActiveBan, withoutActiveBan, withRole } from "@/lib/permissions";
+import { hasRole, withActiveBan, withoutActiveBan, withRole } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 import { ConflictError, ServiceError } from "@/shared/_utils/service-error.utils";
 import type {
@@ -25,10 +35,12 @@ import type {
   AdminDriverListItem,
   AdminDriversPage,
   AdminDriversQuery,
+  ChangedDriverAvailability,
   CreatedDriver,
   CreateDriverData,
   UpdateAdminDriver,
   UpdatedDriver,
+  UpdateDriverAvailability,
 } from "../_types/admin-drivers.types";
 
 // Who counts in the statistics and the default list. Suspended ones do, archived ones don't.
@@ -62,7 +74,8 @@ const driverNotFound = () => new ServiceError("not-found", "Driver not found");
 
 const driverDetailsSelect = {
   ...driverSelect,
-  user: { select: { ...driverSelect.user.select, ...accountStateSelect } },
+  updatedAt: true,
+  user: { select: { ...driverSelect.user.select, ...accountStateSelect, role: true } },
 } satisfies Prisma.DriverProfileSelect;
 
 const assignmentSelect = {
@@ -295,6 +308,8 @@ export async function getAdminDriver(driverId: string): Promise<AdminDriver> {
       return {
         ...toDriver(driver, countFor, now),
         version,
+        availabilityVersion: driver.updatedAt.toISOString(),
+        canManage: !hasRole(driver.user.role, "admin"),
         withdrawnCount: countFor(driverId, "CANCELLED"),
         isAvailable: driver.isAvailable,
         archivedAt: driver.user.archivedAt?.toISOString() ?? null,
@@ -306,6 +321,28 @@ export async function getAdminDriver(driverId: string): Promise<AdminDriver> {
   );
 }
 
+// Whatever changes a driver locks in one order, the profile and then the account, the same as giving
+// them an order does. So none of them can wait for each other in a circle.
+// Run it in a ReadCommitted transaction, so it sees what was saved while it waited
+async function lockDriver(tx: Prisma.TransactionClient, driverId: string) {
+  await tx.$queryRaw`SELECT "userId" FROM "DriverProfile" WHERE "userId" = ${driverId} FOR UPDATE`;
+  await tx.$queryRaw`SELECT "id" FROM "user" WHERE "id" = ${driverId} FOR UPDATE`;
+
+  // Read after the locks, so nothing decided with it can be out of date
+  const driver = await tx.driverProfile.findFirst({
+    where: driverWithId(driverId),
+    select: { updatedAt: true, user: { select: { ...accountStateSelect, role: true } } },
+  });
+  if (!driver) throw driverNotFound();
+  return driver;
+}
+
+const driverChanged = () =>
+  new ConflictError("DRIVER_CHANGED", "The driver was changed by someone else");
+
+const countActiveDeliveries = (tx: Prisma.TransactionClient, driverId: string) =>
+  tx.deliveryAttempt.count({ where: { driverId, status: "ASSIGNED" } });
+
 // Only the name and the phone. Deliveries point at the account, and sessions stay open.
 // Check requireAdminMutation before calling it
 export async function updateAdminDriver(
@@ -314,21 +351,11 @@ export async function updateAdminDriver(
 ): Promise<UpdatedDriver> {
   return prisma.$transaction(
     async (tx) => {
-      // Another change to this account waits until this one is saved
-      await tx.$queryRaw`SELECT "id" FROM "user" WHERE "id" = ${driverId} FOR UPDATE`;
-
-      // Read after the lock, so nothing below can be out of date
-      const driver = await tx.driverProfile.findFirst({
-        where: driverWithId(driverId),
-        select: { user: { select: accountStateSelect } },
-      });
-      if (!driver) throw driverNotFound();
+      const driver = await lockDriver(tx, driverId);
       if (driver.user.archivedAt) {
         throw new ConflictError("DRIVER_ARCHIVED", "An archived driver can't be edited");
       }
-      if (getAccountState(driver.user).version !== expected.version) {
-        throw new ConflictError("DRIVER_CHANGED", "The driver was changed by someone else");
-      }
+      if (getAccountState(driver.user).version !== expected.version) throw driverChanged();
 
       const updated = await tx.user.update({
         // The id was checked above, and the row is locked
@@ -343,7 +370,80 @@ export async function updateAdminDriver(
         ...getAccountState(updated),
       };
     },
-    // Has to see what was saved while we waited for the row
+    { isolationLevel: "ReadCommitted" },
+  );
+}
+
+// Suspends, reactivates, archives or restores a driver, and signs them out everywhere. Nothing is
+// deleted but the sessions: the profile, the switch and the deliveries stay as they are.
+// Check requireAdminMutation before calling it
+export async function changeDriverAccount(
+  driverId: string,
+  change: AccountChange,
+): Promise<ChangedAccount> {
+  return prisma.$transaction(
+    async (tx) => {
+      // A new sign-in and a new assignment wait here too
+      const { user } = await lockDriver(tx, driverId);
+      if (hasRole(user.role, "admin")) {
+        throw new ConflictError("DRIVER_NOT_MANAGEABLE", "This account can't be managed here");
+      }
+
+      // Before anything is written or anyone is signed out: what the admin reviewed must still be true
+      const current = getAccountState(user);
+      if (!isSameAccount(change.expected, getExpectedAccount(current))) throw driverChanged();
+      if (!isAllowedFrom(change.action, current.accountStatus)) {
+        throw new ConflictError("DRIVER_INVALID_TRANSITION", "The account status doesn't allow this");
+      }
+      const stopsWork = change.action === "suspend" || change.action === "archive";
+      if (stopsWork && (await countActiveDeliveries(tx, driverId)) > 0) {
+        throw new ConflictError("DRIVER_HAS_ACTIVE_DELIVERY", "The driver has a delivery in hand");
+      }
+
+      const updated = await tx.user.update({
+        where: { id: driverId },
+        data: getAccountData(change),
+        select: { id: true, ...accountStateSelect },
+      });
+      // Also when access comes back, so an old cookie or token never works again
+      await tx.session.deleteMany({ where: { userId: driverId } });
+
+      const { accountStatus, version } = getAccountState(updated);
+      return { id: updated.id, accountStatus, version };
+    },
+    { isolationLevel: "ReadCommitted" },
+  );
+}
+
+// The driver's switch, turned by an admin. An order already in hand stays with them.
+// Check requireAdminMutation before calling it
+export async function updateDriverAvailability(
+  driverId: string,
+  { isAvailable, expected }: UpdateDriverAvailability,
+): Promise<ChangedDriverAvailability> {
+  return prisma.$transaction(
+    async (tx) => {
+      const driver = await lockDriver(tx, driverId);
+      if (getAccountStatus(driver.user) !== "ACTIVE") {
+        throw new ConflictError("DRIVER_NOT_ACTIVE", "Only an active driver's availability can change");
+      }
+      if (driver.updatedAt.toISOString() !== expected.availabilityVersion) throw driverChanged();
+
+      const updated = await tx.driverProfile.update({
+        where: { userId: driverId },
+        data: { isAvailable },
+        select: { isAvailable: true, updatedAt: true },
+      });
+      return {
+        id: driverId,
+        isAvailable: updated.isAvailable,
+        availability: getDriverAvailability(
+          updated.isAvailable,
+          await countActiveDeliveries(tx, driverId),
+        ),
+        availabilityVersion: updated.updatedAt.toISOString(),
+      };
+    },
     { isolationLevel: "ReadCommitted" },
   );
 }

@@ -45,7 +45,7 @@ const version = "2026-06-27T13:00:00.000Z";
 const driver = (data) => ({
     id: "d1", number: 1, name: "Karim", username: "karim", email: "karim@example.com", phoneNumber: "01012345678",
     accountStatus: "ACTIVE", availability: "AVAILABLE", activeCount: 0, deliveredCount: 0, failedCount: 0, withdrawnCount: 0,
-    isAvailable: true, archivedAt: null, suspension: null, activeAssignments: [], createdAt: "2026-06-01T10:00:00.000Z",
+    isAvailable: true, canManage: true, archivedAt: null, suspension: null, activeAssignments: [], createdAt: "2026-06-01T10:00:00.000Z",
     version: "2026-06-27T12:00:00.000Z", ...data,
 });
 const detailKey = adminDriversKeys.detail("a", "d1");
@@ -127,15 +127,16 @@ test("both languages have the same driver texts", () => {
     assert.deepEqual(paths(words("ar")).sort(), paths(words("en")).sort());
 });
 
-test("only Edit is on, and not for an archived driver", () => {
+test("Edit is on, and not for an archived driver", () => {
     for (const locale of locales) {
         const t = words(locale).Account;
-        const card = (data) => render(locale, h(DriverAccountCard, { userId: "a", driver: data, onReload: async () => data }));
+        const card = (data) =>
+            render(locale, h(DriverAccountCard, { userId: "a", driver: data, onReload: async () => data, listHref: "/admin/delivery" }));
         for (const data of [driver(), driver({ accountStatus: "SUSPENDED", suspension: { reason: "Late", until: null } })]) {
-            assert.deepEqual(buttons(card(data)), [[t.edit, true], [t.suspend, false], [t.reactivate, false], [t.archive, false]]);
+            assert.deepEqual(buttons(card(data))[0], [t.edit, true]);
         }
         const html = card(driver({ accountStatus: "ARCHIVED", archivedAt: "2026-06-20T10:00:00.000Z" }));
-        assert.deepEqual(buttons(html), [[t.edit, false], [t.suspend, false], [t.reactivate, false], [t.archive, false], [t.restore, false]]);
+        assert.deepEqual(buttons(html)[0], [t.edit, false]);
         assert.ok(getText(html).includes(getText(t.archivedEdit)));
     }
 });

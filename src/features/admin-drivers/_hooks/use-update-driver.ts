@@ -1,25 +1,14 @@
 import { mutationOptions, type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  adminOrdersKeys,
-  hideDataOnAccessError,
-} from "@/features/admin-orders/_utils/admin-orders-query.utils";
+import { hideDataOnAccessError } from "@/features/admin-orders/_utils/admin-orders-query.utils";
 import { updateDriver } from "../_services/admin-drivers-client.service";
 import type { UpdateAdminDriverRequest } from "../_types/admin-drivers.types";
-import { adminDriversKeys } from "../_utils/admin-drivers-query.utils";
+import { refreshDriver } from "../_utils/admin-drivers-query.utils";
 import { adminDriverOptions } from "./use-admin-driver";
 
 export const updateDriverOptions = (client: QueryClient, userId: string, driverId: string) => {
   const mutationKey = ["admin", userId, "drivers", "update", driverId] as const;
   const { queryKey } = adminDriverOptions(userId, driverId);
-
-  // Everywhere the name or the phone can show: this page, the drivers lists, every order's page,
-  // list, board and driver choices, and the orders filter. The history rows have neither
-  const refresh = () => {
-    void client.invalidateQueries({ queryKey, exact: true });
-    void client.invalidateQueries({ queryKey: adminDriversKeys.lists(userId) });
-    void client.invalidateQueries({ queryKey: adminOrdersKeys.orders(userId) });
-    void client.invalidateQueries({ queryKey: adminOrdersKeys.deliveryOptions(userId) });
-  };
+  const refresh = () => refreshDriver(client, userId, driverId);
 
   return mutationOptions({
     mutationKey,

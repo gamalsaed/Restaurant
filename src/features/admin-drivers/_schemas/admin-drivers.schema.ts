@@ -61,6 +61,12 @@ export const updateDriverSchema = z
     "Nothing to change",
   );
 
+// The switch, and the profile's updatedAt as the admin saw it
+export const driverAvailabilitySchema = z.strictObject({
+  isAvailable: z.boolean(),
+  expected: z.strictObject({ availabilityVersion: accountVersionSchema }),
+});
+
 type DriverFormMessages = {
   invalidName: string;
   invalidUsername: string;
