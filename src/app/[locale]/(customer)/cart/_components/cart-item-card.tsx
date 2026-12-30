@@ -2,6 +2,7 @@ import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
 import { useContext } from "react";
 import { cn } from "cn";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
@@ -17,16 +18,16 @@ export function CartItemCard({ item, product, unitPrice, editsOnPage }: CartItem
   const isEnglish = useLocale() === "en";
   const { setQuantity, removeItem } = useContext(CartContext);
 
-  const name = (isEnglish && product.nameEn) || product.nameAr;
-  const variant = product.variants.find(({ id }) => id === item.variantId);
-  const imageUrl = variant?.imageUrl ?? product.imageUrl;
+  const name = (isEnglish && product?.nameEn) || product?.nameAr || t("unavailable.unknownName");
+  const variant = product?.variants.find(({ id }) => id === item.variantId);
+  const imageUrl = variant?.imageUrl ?? product?.imageUrl;
 
-  const choices = product.extras
+  const choices = (product?.extras ?? [])
     .filter((extra) => item.extraSlugs.includes(extra.slug))
     .map((extra) => (isEnglish && extra.nameEn) || extra.nameAr);
   if (variant) {
     choices.unshift(
-      tProduct(`optionLabel.${product.variantType ?? "OTHER"}`, {
+      tProduct(`optionLabel.${product?.variantType ?? "OTHER"}`, {
         name: (isEnglish && variant.nameEn) || variant.nameAr,
       }),
     );
@@ -64,9 +65,18 @@ export function CartItemCard({ item, product, unitPrice, editsOnPage }: CartItem
               {t("notes", { notes: item.customerNotes })}
             </p>
           )}
-          <p className="font-bold text-secondary-foreground">
-            {t("unitPrice", { price: unitPrice })}
-          </p>
+          {unitPrice === null ? (
+            <>
+              <p className="text-muted-foreground">
+                {t("unavailable.quantity", { quantity: item.quantity })}
+              </p>
+              <Badge variant="error">{t("unavailable.badge")}</Badge>
+            </>
+          ) : (
+            <p className="font-bold text-secondary-foreground">
+              {t("unitPrice", { price: unitPrice })}
+            </p>
+          )}
         </div>
       </div>
 
@@ -78,22 +88,26 @@ export function CartItemCard({ item, product, unitPrice, editsOnPage }: CartItem
         >
           {t("remove")}
         </Button>
-        <Link
-          href={`/products/${product.slug}?edit=${getItemKey(item)}`}
-          onNavigate={(event) => {
-            if (!editsOnPage) return;
-            event.preventDefault();
-            openProduct(product.slug, getItemKey(item));
-          }}
-          aria-label={t("editProduct", { name })}
-          className={cn(buttonVariants({ variant: "link" }))}
-        >
-          {t("edit")}
-        </Link>
-        <QuantityInput
-          quantity={item.quantity}
-          onQuantityChange={(quantity) => setQuantity(item.id, quantity)}
-        />
+        {unitPrice !== null && (
+          <>
+            <Link
+              href={`/products/${item.productSlug}?edit=${getItemKey(item)}`}
+              onNavigate={(event) => {
+                if (!editsOnPage) return;
+                event.preventDefault();
+                openProduct(item.productSlug, getItemKey(item));
+              }}
+              aria-label={t("editProduct", { name })}
+              className={cn(buttonVariants({ variant: "link" }))}
+            >
+              {t("edit")}
+            </Link>
+            <QuantityInput
+              quantity={item.quantity}
+              onQuantityChange={(quantity) => setQuantity(item.id, quantity)}
+            />
+          </>
+        )}
       </div>
     </Card>
   );

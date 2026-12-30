@@ -1,4 +1,4 @@
-import { getCartLines } from "@/app/[locale]/(customer)/cart/_utils/cart.utils";
+import { getCartLines, getUnavailableItems } from "@/app/[locale]/(customer)/cart/_utils/cart.utils";
 import type { CartItem } from "@/app/[locale]/(customer)/cart/_types/cart.types";
 import type { DiscountedProduct } from "@/app/[locale]/(customer)/products/_types/product.types";
 import type { Address } from "@/shared/_types/address.types";
@@ -16,17 +16,22 @@ export function getCheckoutItems(contextItems: CartItem[], serverItems: CartItem
   return getUnsignedUserItems();
 }
 
-export function getSummaryLines(
+// The same rule as the cart, so both agree on what can be ordered and what it costs
+export function getSummary(
   items: CartItem[],
   products: DiscountedProduct[],
   isEnglish: boolean,
-): OrderSummaryLine[] {
-  return getCartLines(items, products).map(({ item, product, unitPrice }) => ({
-    id: item.id,
-    name: (isEnglish && product.nameEn) || product.nameAr,
-    quantity: item.quantity,
-    total: unitPrice * item.quantity,
-  }));
+): { lines: OrderSummaryLine[]; hasUnavailable: boolean } {
+  const cartLines = getCartLines(items, products);
+  return {
+    lines: cartLines.map(({ item, product, unitPrice }) => ({
+      id: item.id,
+      name: (isEnglish && product.nameEn) || product.nameAr,
+      quantity: item.quantity,
+      total: unitPrice * item.quantity,
+    })),
+    hasUnavailable: getUnavailableItems(items, cartLines).length > 0,
+  };
 }
 
 export function getOrderTotal(lines: OrderSummaryLine[], deliveryFee: number | null) {

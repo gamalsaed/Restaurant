@@ -12,9 +12,10 @@ import {
 import { DiscountContext } from "@/app/[locale]/(customer)/_components/discount-provider";
 import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import { Link } from "@/i18n/navigation";
+import { ErrorBox } from "@/shared/components/error-box";
 import { CartContext } from "@/shared/providers/cart-provider";
 import type { CartSheetProps } from "../_types/cart.types";
-import { getCartLines } from "../_utils/cart.utils";
+import { getCartLines, getUnavailableItems } from "../_utils/cart.utils";
 import { CartItemCard } from "./cart-item-card";
 import { CartSummary } from "./cart-summary";
 
@@ -25,6 +26,7 @@ export function CartSheet({ products, open, onOpenChange, staysOnPage }: CartShe
   const { items } = useContext(CartContext);
   const now = useContext(DiscountContext);
   const lines = getCartLines(items, products.map((product) => checkDiscount(product, now)));
+  const hasUnavailable = getUnavailableItems(items, lines).length > 0;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -43,7 +45,10 @@ export function CartSheet({ products, open, onOpenChange, staysOnPage }: CartShe
             <CartItemCard key={line.item.id} {...line} />
           ))}
 
-          {lines.length > 0 ? (
+          {/* The cart page lists them and lets the customer remove them */}
+          {hasUnavailable && <ErrorBox error={t("unavailable.sheetNotice")} />}
+
+          {items.length > 0 ? (
             <CartSummary lines={lines}>
               <Link href="/cart" className={buttonVariants()}>
                 {t("viewCart")}

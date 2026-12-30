@@ -117,7 +117,14 @@
     "edit": "Edit",
     "editProduct": "Edit {name}",
     "close": "Close",
-    "viewCart": "View full cart"
+    "viewCart": "View full cart",
+    "unavailable": {
+      "notice": "Some items in your cart aren't available right now and aren't in the total. Remove them to continue.",
+      "sheetNotice": "Some items in your cart aren't available right now and aren't in the total. View the full cart to review them.",
+      "badge": "Not available now",
+      "unknownName": "Item no longer on the menu",
+      "quantity": "Quantity: {quantity, number}"
+    }
   },
   "AccountPage": {
     "metaTitle": "{page} | El Beida Abu Shahd",
@@ -253,6 +260,8 @@
       "sampleData": "Sample data and prices, for preview only"
     },
     "loadError": "We couldn’t load your order details. Please try again.",
+    "unavailable": "Some items in your cart aren't available right now and aren't in the total. Remove them from the cart before you confirm.",
+    "reviewCart": "Review the cart",
     "confirm": "Confirm order",
     "confirmHint": "Press once. Wait for the order confirmation before trying again.",
     "validation": {

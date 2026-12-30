@@ -16,7 +16,7 @@ import { Link } from "@/i18n/navigation";
 import { ErrorBox } from "@/shared/components/error-box";
 import { useCheckout } from "../_hooks/use-checkout";
 import type { CheckoutContentProps } from "../_types/checkout.types";
-import { getSummaryLines } from "../_utils/checkout";
+import { getSummary } from "../_utils/checkout";
 import { CheckoutForm } from "./checkout-form";
 
 export function CheckoutContent({ products, userId }: CheckoutContentProps) {
@@ -29,13 +29,13 @@ export function CheckoutContent({ products, userId }: CheckoutContentProps) {
   if (isLoading) return <div className="min-h-dvh" />;
   if (isError) return <ErrorBox error={t("loadError")} />;
 
-  const lines = getSummaryLines(
+  const { lines, hasUnavailable } = getSummary(
     items,
     products.map((product) => checkDiscount(product, now)),
     isEnglish,
   );
 
-  if (lines.length === 0) {
+  if (items.length === 0) {
     return (
       <Empty>
         <EmptyHeader>
@@ -52,5 +52,5 @@ export function CheckoutContent({ products, userId }: CheckoutContentProps) {
   }
 
   // The key starts the form again when a new address is added, so it gets picked
-  return <CheckoutForm key={addresses[0]?.id} lines={lines} addresses={addresses} />;
+  return <CheckoutForm key={addresses[0]?.id} lines={lines} hasUnavailable={hasUnavailable} addresses={addresses} />;
 }
