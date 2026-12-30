@@ -1,9 +1,25 @@
+import { adminOrderParamsSchema } from "../_schemas/admin-order-details.schema";
+import type {
+  AdminOrderActionErrorResponse,
+  AdminOrderActionResponse,
+  AdminOrderActionResult,
+  CloseFailureResponse,
+  OrderActionRequest,
+} from "../_types/admin-order-actions.types";
+import type {
+  AssignDriverErrorResponse,
+  AssignDriverResponse,
+  DriverOptionsQuery,
+  DriverOptionsResponse,
+} from "../_types/admin-order-drivers.types";
+import type { AdminOrderDetailsResponse } from "../_types/admin-order-details.types";
 import type {
   AdminOrdersQuery,
   AdminOrdersResponse,
   DeliveryOptionsResponse,
 } from "../_types/admin-orders.types";
-import { serializeAdminOrdersQuery } from "../_utils/admin-orders-query.utils";
+import { OrderActionError } from "../_utils/admin-order-actions.utils";
+import { serializeAdminOrdersQuery, serializeDriverOptionsQuery } from "../_utils/admin-orders-query.utils";
 
 // Runs in the browser. The other services in this folder are server only
 
@@ -16,6 +32,52 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
 
 export const fetchAdminOrders = (filters: AdminOrdersQuery, signal?: AbortSignal) =>
   getJson<AdminOrdersResponse>(`/api/admin/orders?${serializeAdminOrdersQuery(filters)}`, signal);
+
+export async function fetchAdminOrderDetails(orderId: string, signal?: AbortSignal) {
+  // A broken link. It fails the way the API would answer, without asking it
+  if (!adminOrderParamsSchema.safeParse({ orderId }).success) {
+    throw new Error("Invalid order id", { cause: 400 });
+  }
+  return getJson<AdminOrderDetailsResponse>(
+    `/api/admin/orders/${encodeURIComponent(orderId)}`,
+    signal,
+  );
+}
+
+export async function sendOrderAction(
+  orderId: string,
+  { action, ...body }: OrderActionRequest,
+): Promise<AdminOrderActionResult> {
+  const response = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}/${action}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    // A proxy can answer with a page instead of JSON
+    const error: Partial<AdminOrderActionErrorResponse | AssignDriverErrorResponse> | null = await response
+      .json()
+      .catch(() => null);
+    throw new OrderActionError(response.status, error?.code);
+  }
+
+  const result: AdminOrderActionResponse | CloseFailureResponse | AssignDriverResponse =
+    await response.json();
+  // Not our API's answer, so we don't know what happened
+  if (result?.success !== true) throw new OrderActionError(undefined);
+  return result.data;
+}
+
+export const fetchDriverOptions = (
+  orderId: string,
+  query: DriverOptionsQuery,
+  signal?: AbortSignal,
+) =>
+  getJson<DriverOptionsResponse>(
+    `/api/admin/orders/${encodeURIComponent(orderId)}/driver-options?${serializeDriverOptionsQuery(query)}`,
+    signal,
+  );
 
 export const fetchDeliveryOptions = (signal?: AbortSignal) =>
   getJson<DeliveryOptionsResponse>("/api/admin/delivery-options", signal);

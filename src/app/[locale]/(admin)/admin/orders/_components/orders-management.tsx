@@ -1,8 +1,11 @@
 "use client";
 
+import { useCallback } from "react";
 import { useAdminOrders } from "@/features/admin-orders/_hooks/use-admin-orders";
 import { useDeliveryOptions } from "@/features/admin-orders/_hooks/use-delivery-options";
 import { useOrdersFilters } from "@/features/admin-orders/_hooks/use-orders-filters";
+import { getOrderHref } from "@/features/admin-orders/_utils/orders-filters.utils";
+import { useRouter } from "@/i18n/navigation";
 import type { OrdersManagementProps } from "../_types/orders-filters.types";
 import { movePagination } from "../_utils/orders-table.utils";
 import { OrdersFilters } from "./orders-filters";
@@ -25,6 +28,13 @@ export function OrdersManagement({ userId, timeZone, currency }: OrdersManagemen
   } = useOrdersFilters();
   const orders = useAdminOrders({ userId, filters });
   const deliveryOptions = useDeliveryOptions(userId);
+
+  // The same function between renders, or the table builds its columns again on every key press
+  const router = useRouter();
+  const viewOrder = useCallback(
+    (orderId: string) => router.push(getOrderHref(orderId, filters)),
+    [router, filters],
+  );
 
   const pagination = orders.data?.pagination;
 
@@ -68,6 +78,7 @@ export function OrdersManagement({ userId, timeZone, currency }: OrdersManagemen
         onRetry={orders.refetch}
         timeZone={timeZone}
         currency={currency}
+        onViewOrder={viewOrder}
       />
     </div>
   );

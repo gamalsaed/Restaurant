@@ -1,0 +1,39 @@
+import type {
+  AdminOrderActionResult,
+  DriverActionName,
+  OrderReasonAction,
+} from "@/features/admin-orders/_types/admin-order-actions.types";
+import type { AdminOrderDetails } from "@/features/admin-orders/_types/admin-order-details.types";
+
+export type OrderActionsProps = {
+  userId: string;
+  order: AdminOrderDetails;
+  backHref: string;
+  onRefresh: () => void;
+  isRefreshing: boolean;
+};
+
+export type OrderDialogProps = {
+  order: AdminOrderDetails;
+  isPending: boolean;
+  // Already translated
+  error: string | undefined;
+  // We don't know the order's real status, so confirming has to wait
+  isOutdated: boolean;
+  onRefresh: () => void;
+  isRefreshing: boolean;
+};
+
+export type OrderActionFormProps = OrderDialogProps & {
+  action: OrderReasonAction;
+  onConfirm: (reason: string) => void;
+};
+
+export type OrderActionSuccessProps = (
+  | { action: OrderReasonAction; reason: string }
+  | { action: DriverActionName; driverName: string }
+) & {
+  result: AdminOrderActionResult;
+  isOutdated: boolean;
+  backHref: string;
+};

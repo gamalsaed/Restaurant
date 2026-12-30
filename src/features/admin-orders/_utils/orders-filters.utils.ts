@@ -1,4 +1,4 @@
-import { createParser, type inferParserType } from "nuqs/server";
+import { createParser, createSerializer, type inferParserType } from "nuqs/server";
 import type { z } from "zod";
 import type { DataTableSorting } from "@/shared/_types/data-table.types";
 import { adminOrdersQuerySchema } from "../_schemas/admin-orders.schema";
@@ -29,6 +29,15 @@ export const ordersUrlParsers = {
 };
 
 export type OrdersUrlState = inferParserType<typeof ordersUrlParsers>;
+
+const addToUrl = createSerializer(ordersUrlParsers);
+
+// The order's page carries the list's filters, so "back" can open the same list after a refresh too.
+// Only the parsers' own fields get in. That keeps the search text out
+export const getOrderHref = (orderId: string, filters: AdminOrdersQuery) =>
+  addToUrl(`/admin/orders/${encodeURIComponent(orderId)}`, filters);
+
+export const getOrdersHref = (url: OrdersUrlState) => addToUrl("/admin/orders", url);
 
 export const parseSearch = (input: string) => shape.search.safeParse(input).data;
 
