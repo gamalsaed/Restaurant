@@ -1,0 +1,102 @@
+import {
+  mutationOptions,
+  type QueryClient,
+  queryOptions,
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
+  hideDataOnAccessError,
+  shouldRetry,
+} from "@/features/admin-orders/_utils/admin-orders-query.utils";
+import type { AdminProductsQuery, ProductData } from "@/shared/_schemas/admin-products.schema";
+import type { AdminProduct, ProductAction } from "@/shared/_types/admin-products.types";
+import { fetchProduct, fetchProducts, runProductAction, saveProduct } from "../_services/products-client.service";
+
+// userId is in every key so two accounts on one browser never share data.
+// hideDataOnAccessError needs them to start with "admin" and the userId
+const listsKey = (userId: string) => ["admin", userId, "products", "list"] as const;
+
+const isSameListExceptPage = (a: AdminProductsQuery, b: AdminProductsQuery) =>
+  a.search === b.search && a.categoryId === b.categoryId && a.availability === b.availability;
+
+export const productsOptions = (userId: string, query: AdminProductsQuery) =>
+  queryOptions({
+    queryKey: [...listsKey(userId), query] as const,
+    queryFn: userId
+      ? (context) => hideDataOnAccessError(context, userId, fetchProducts(query, context.signal))
+      : skipToken,
+    // Keep the old page only while moving to another page of the same list.
+    // This has to stay an inline function, or TanStack Query reuses the old result without asking again
+    placeholderData: (previousData, previousQuery) => {
+      if (!previousQuery) return undefined;
+      const [, previousUserId, , , previous] = previousQuery.queryKey;
+      return previousUserId === userId && isSameListExceptPage(previous, query) ? previousData : undefined;
+    },
+    retry: shouldRetry,
+  });
+
+export const productOptions = (userId: string, productId = "") =>
+  queryOptions({
+    queryKey: ["admin", userId, "products", "detail", productId] as const,
+    queryFn:
+      userId && productId
+        ? (context) => hideDataOnAccessError(context, userId, fetchProduct(productId, context.signal))
+        : skipToken,
+    retry: shouldRetry,
+    // A form is open on this data. Loading it again by itself would throw away what the admin typed,
+    // and the server refuses an old copy anyway. Each visit loads it fresh
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+  });
+
+export const useProducts = (userId: string, query: AdminProductsQuery) =>
+  useQuery(productsOptions(userId, query));
+
+export const useProduct = (userId: string, productId?: string) =>
+  useQuery(productOptions(userId, productId));
+
+function changeOptions<T>(
+  client: QueryClient,
+  userId: string,
+  change: (input: T) => ReturnType<typeof saveProduct>,
+  opened?: AdminProduct,
+) {
+  return mutationOptions({
+    mutationFn: change,
+    // Fail right away without internet, instead of waiting and saving later by surprise
+    networkMode: "always",
+    onSuccess: (saved) => {
+      if (opened) client.setQueryData(productOptions(userId, opened.id).queryKey, saved);
+    },
+    // After a failure too: the answer may be lost after the save, or a category was turned off
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: listsKey(userId) });
+      void client.invalidateQueries({ queryKey: ["admin", userId, "categories"] });
+    },
+  });
+}
+
+export const saveProductOptions = (client: QueryClient, userId: string, opened?: AdminProduct) =>
+  changeOptions(client, userId, (data: ProductData) => saveProduct(data, opened), opened);
+
+export const productActionOptions = (client: QueryClient, userId: string, opened?: AdminProduct) =>
+  changeOptions(
+    client,
+    userId,
+    async (action: ProductAction) => {
+      if (!opened) throw new Error("No product is open");
+      return runProductAction(action, opened);
+    },
+    opened,
+  );
+
+export const useSaveProduct = (userId: string, opened?: AdminProduct) =>
+  useMutation(saveProductOptions(useQueryClient(), userId, opened));
+
+export const useProductAction = (userId: string, opened?: AdminProduct) =>
+  useMutation(productActionOptions(useQueryClient(), userId, opened));

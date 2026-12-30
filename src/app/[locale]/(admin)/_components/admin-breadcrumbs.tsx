@@ -16,8 +16,13 @@ import { isActiveRoute } from "../_utils/sidebar.utils";
 export function AdminBreadcrumbs() {
   const t = useTranslations("Admin");
   const pathname = usePathname();
-  const isOrderPage = pathname.startsWith("/admin/orders/");
   const page = sidebarNavigation.find(({ href }) => isActiveRoute(pathname, href));
+
+  // The name of a page inside one of the sidebar's pages
+  let innerPage: string | undefined;
+  if (pathname.startsWith("/admin/orders/")) innerPage = t("Orders.Details.title");
+  else if (pathname === "/admin/menu/new") innerPage = t("Products.Form.newTitle");
+  else if (pathname.startsWith("/admin/menu/")) innerPage = t("Products.Form.editPage");
 
   return (
     <Breadcrumb aria-label={t("Header.breadcrumb")} className="min-w-0">
@@ -29,7 +34,7 @@ export function AdminBreadcrumbs() {
         {page && (
           <>
             <BreadcrumbSeparator className="max-sm:hidden" />
-            {isOrderPage && (
+            {innerPage && (
               <>
                 <BreadcrumbItem className="max-sm:hidden">
                   <BreadcrumbLink render={<Link href={page.href} />}>
@@ -41,7 +46,7 @@ export function AdminBreadcrumbs() {
             )}
             <BreadcrumbItem className="min-w-0">
               <BreadcrumbPage className="truncate font-bold">
-                {isOrderPage ? t("Orders.Details.title") : t(`Sidebar.nav.${page.label}`)}
+                {innerPage ?? t(`Sidebar.nav.${page.label}`)}
               </BreadcrumbPage>
             </BreadcrumbItem>
           </>

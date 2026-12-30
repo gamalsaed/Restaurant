@@ -1089,3 +1089,91 @@ The project owner tested the customer order lifecycle by hand. This task moved t
 **Seen, not changed:** tests print a `pg` warning about concurrent queries on one connection, from Prisma loading relations inside a transaction. It was there before this task. Check it before moving to `pg` 9.
 
 No application bug was found.
+
+---
+
+## 10. Admin Products Management
+
+Branch `feat/adminMenu`, on top of `a5523d7`. Everything here is **uncommitted** and waits for an independent review. "Verified" means checked by the author, not approved.
+
+### Corrections from the scope audit (01A)
+
+- The database already had everything this phase needs, so there is no migration and no new library.
+- The customer menu reads the database only (TASK 13.2). A product shows there when it is published and available, in an active category. Its price shows only after it is confirmed.
+- Figma's sandwich and plate screens have editable choices. That is OPT work, so those screens are not finished here.
+
+### Decisions (approved by Osama)
+
+1. Any admin can confirm a price and publish. They are two buttons: confirm first, then publish.
+2. DRAFT → PUBLISHED, and DRAFT or PUBLISHED → ARCHIVED. No restore. Hiding for a while is "unavailable".
+3. Changing a price clears its confirmation. Typing a price never confirms it.
+4. A price of zero is refused. Empty means unknown and is never shown as zero.
+5. A product by the kilo has a price per kilo.
+6. A sandwich or plate can be saved as a draft without choices. It can't be published from here until OPT.
+7. A picture is a path inside this site. An outside address needs a separate approval.
+8. An inactive category is refused for a new product, a move or publishing. A product already in one stays.
+9. Fixed add-ons also show as normal products.
+10. Archiving an extra warns with the number of linked products. A product in a live combo can't be archived.
+11. The SKU (`PRD-XXXXXXXX`) and the slug are made once by the server and never change. An Arabic-only name gets `product-xxxxxxxx`.
+
+### Contracts
+
+`GET/POST /api/admin/products`, `GET/PATCH /api/admin/products/[productId]`, `POST …/[productId]/{verify-price,publish,archive}`. Types are in `src/shared/_types/admin-products.types.ts`, input rules in `src/shared/_schemas/admin-products.schema.ts`. Every change sends the `updatedAt` it started from; an old one gets 409 `PRODUCT_CHANGED`.
+
+- **Missing price:** `kind: "FIXED", basePrice: null, priceVerified: false, status: "DRAFT"`. The admin sees that the price is unknown, and confirming and publishing are both refused.
+- **Choices:** `kind: "SANDWICH", pricingType: "VARIANT", variantType: "BREAD", basePrice: null`, with `variants: [{ price: "40.00", priceVerified: true }, { price: null, priceVerified: false }]`. Each price is the full price of that choice. The admin sees 40 and "needs checking".
+
+### Checklist
+
+| ID | State | Evidence | Next |
+| --- | --- | --- | --- |
+| 01A | verified | Audit, corrections above | 01B |
+| 01B | verified | Decisions and contracts above | 02A, 03A |
+| 02A–02B | verified | API tests: stable SKU and slug, Arabic-only and repeated names, extra fields ignored | 03A |
+| 03A–03B | verified | API tests: search, filters, ties, totals, missing session, forbidden accounts | 04A |
+| 04A–04B | verified | UI tests and browser: pages, filters, back and forward, no matches | 05A |
+| 05A–05B | verified | API and UI tests: no categories, inactive or missing category | 06A |
+| 06A–06B | verified | API tests and browser: draft created, errors keep the input, saved screen | 07A |
+| 07A–07B | verified | API and UI tests: decimals, zero, per kilo, choices kept as they are | 08A |
+| 08A–08B | verified | API tests and browser: stale copy refused, latest version loaded, filters kept | 09A |
+| 09A–09B | verified | API tests and browser: cancel, archive, publish, unavailable, price change | 10A |
+| 10A | verified | Browser journey on a temporary database, 360 to 1440 px, Arabic and English | 10B |
+| 10B | verified, two older test files fail | See below | Independent review |
+
+### Checks
+
+- `npm test`: 589 of 591 pass. `catalog.test.mjs` and `customer-menu.test.mjs` crash while loading `next/navigation`. The same happens on a clean copy of `a5523d7`, with Node 22.15.0. With `node --require next/navigation` all 28 of their tests pass.
+- Products: 35 API tests and 18 UI tests pass. `npx next typegen`, `npx tsc --noEmit` and `npx eslint src tests` are clean.
+- `npm run build` passes in a separate copy, on an in-memory database and without any `.env` file.
+- On that production build the customer menu showed each change on the next read: publish, new price, confirm, unavailable, move and archive. A product archived while in a cart shows as no longer on the menu and leaves the total.
+- Browser: `/admin/menu`, the new page and the edit page at 360, 390, 414, 768 and 1024 px in both languages, no sideways scroll of the page and no overlaps. 1440 px was checked by eye.
+
+### Follow-up: old prices, test loading, build and speed (2026-12-30)
+
+| ID | State | Evidence |
+| --- | --- | --- |
+| 01 Baseline | verified | The form refused a new name on a 91.75 product. Both test files failed alone and together. The old version was built and timed first |
+| 02 Old prices | verified | API and UI tests, and a browser save and reload: 91.75 and its confirmation stay |
+| 03 Test loading | verified | `catalog` 15 and `customer-menu` 13 pass, alone and in the full run |
+| 04 Checks and build | verified | See below |
+| 05 Speed audit | measured, nothing optimized | See below |
+
+- **Old prices:** the form accepts the saved price as it is, and the client leaves out a price that didn't change. The API is as strict as before: it refuses any sent fraction.
+- **Test loading:** Node 22.15 breaks when an import reaches a CommonJS file that requires an ES module, which `next/navigation` does with `@swc/helpers`. `tests/setup.mjs` now loads it with a plain `require` first.
+- **Checks:** `npm test` 621 of 621, none skipped or cancelled. Products: 37 API and 19 UI tests. Typegen, `tsc --noEmit`, ESLint on `src tests` and `git diff --check` are clean. `npm run build` and `next start` work in a separate copy with an in-memory database and no `.env`.
+- **Speed** (that build, 120 products, 15 warm requests per page, median of the full response): customer pages 4 to 9 ms, admin pages 26 to 30 ms, products API 7 to 14 ms. The same before and after the fix. The database was in the same machine, so this says nothing about a remote one.
+- **Database round trips per request:** customer pages 0 when cached, `/admin/menu` 7, products list API 10, categories 4, notifications 7. Each one costs a full trip to a remote database.
+
+### Known limits
+
+- The tests use PGlite with one connection, so two admins saving at the same instant were not tested on a real PostgreSQL.
+- If the answer to "save" is lost, the draft may exist already. The form says to check the list before trying again.
+- The list doesn't update by itself when another admin changes something, and an open customer tab changes on its next load.
+- Prices are whole pounds only, so the admin form and API refuse 91.75. The menu, cart and checkout all round with `applyDiscount`, so their totals match. A price with piasters saved before this rule still shows rounded until someone changes it, and editing the other fields keeps it as it is.
+- On a tablet the table scrolls sideways, like Orders. Below 768 px it becomes cards.
+
+### For OPT
+
+- Adding and editing bread and size choices, their prices and their confirmation, and linking extras.
+- Publishing a product with choices. `publishProduct` refuses it now, that is the place to add the rule.
+- Saving the basic details never touches `variants`. Keep that, and use the same `updatedAt` check.

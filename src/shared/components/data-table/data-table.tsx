@@ -10,7 +10,7 @@ import {
 import { cn } from "cn";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -35,6 +35,7 @@ export function DataTable<TData extends RowData>({
   data = noRows,
   columns,
   getRowId,
+  renderCard,
   label,
   pagination,
   onPageChange,
@@ -72,6 +73,7 @@ export function DataTable<TData extends RowData>({
 
   const leafColumns = table.getAllLeafColumns();
   const { rows } = table.getRowModel();
+  const columnsClassName = renderCard && "max-md:hidden";
 
   return (
     <div className="@container flex min-w-0 flex-col gap-4">
@@ -80,7 +82,7 @@ export function DataTable<TData extends RowData>({
       </p>
 
       <Table aria-label={label} aria-busy={isLoading || isFetching}>
-        <TableHeader className="bg-background">
+        <TableHeader className={cn("bg-background", columnsClassName)}>
           {table.getHeaderGroups().map((group) => (
             <TableRow key={group.id} className="hover:bg-transparent">
               {group.headers.map((header) => {
@@ -121,8 +123,12 @@ export function DataTable<TData extends RowData>({
           {isLoading &&
             Array.from({ length: skeletonRows }, (_, index) => (
               <TableRow key={index} className="hover:bg-transparent">
-                {leafColumns.map((column) => (
-                  <TableCell key={column.id} className={column.columnDef.meta?.className}>
+                {leafColumns.map((column, index) => (
+                  <TableCell
+                    key={column.id}
+                    // Two are enough to look like a card on a phone
+                    className={cn(column.columnDef.meta?.className, index > 1 && columnsClassName)}
+                  >
                     <Skeleton className="inline-block h-4 w-full max-w-24 min-w-10 align-middle" />
                   </TableCell>
                 ))}
@@ -149,13 +155,22 @@ export function DataTable<TData extends RowData>({
 
           {!isLoading &&
             rows.map((row) => (
-              <TableRow key={row.id}>
-                {row.getAllCells().map((cell) => (
-                  <TableCell key={cell.id} className={cell.column.columnDef.meta?.className}>
-                    <table.FlexRender cell={cell} />
-                  </TableCell>
-                ))}
-              </TableRow>
+              <Fragment key={row.id}>
+                <TableRow className={columnsClassName}>
+                  {row.getAllCells().map((cell) => (
+                    <TableCell key={cell.id} className={cell.column.columnDef.meta?.className}>
+                      <table.FlexRender cell={cell} />
+                    </TableCell>
+                  ))}
+                </TableRow>
+                {renderCard && (
+                  <TableRow className="hover:bg-transparent md:hidden">
+                    <TableCell colSpan={leafColumns.length} className="p-0 whitespace-normal first:ps-0 last:pe-0">
+                      {renderCard(row.original)}
+                    </TableCell>
+                  </TableRow>
+                )}
+              </Fragment>
             ))}
         </TableBody>
       </Table>

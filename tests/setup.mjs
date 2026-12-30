@@ -9,7 +9,12 @@ import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 const root = path.resolve(import.meta.dirname, "..");
-const ts = createRequire(import.meta.url)("typescript");
+const require = createRequire(import.meta.url);
+const ts = require("typescript");
+
+// Node 22.15 breaks when an import reaches a CommonJS file that requires an ES module, and Next's navigation
+// does that with @swc/helpers. A plain require can do it, and the imports after it reuse the loaded file
+require("next/navigation.js");
 
 export const requestHeaders = new AsyncLocalStorage();
 globalThis.testHeaders = requestHeaders;
