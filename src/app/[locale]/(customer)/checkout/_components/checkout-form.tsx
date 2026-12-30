@@ -48,7 +48,9 @@ export function CheckoutForm({
   return (
     <form
       noValidate
-      onSubmit={handleSubmit((values) => onSubmit(values))}
+      onSubmit={handleSubmit((values) => {
+        if (!isBlocked && !isPending) onSubmit(values);
+      })}
       className="grid items-start gap-4.5 md:gap-6 lg:grid-cols-[1fr_minmax(0,25rem)]"
     >
       <div className="flex min-w-0 flex-col gap-4.5">

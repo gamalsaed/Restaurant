@@ -18,6 +18,7 @@ export type NewCartItem = Omit<CartItem, "id">;
 
 export type CartContextValue = {
   items: CartItem[];
+  // Every piece the cart page lists, the unavailable ones too
   count: number;
   // False until the saved cart is read, so the page doesn't show "empty" by mistake
   isLoaded: boolean;
@@ -34,6 +35,8 @@ export type CartContextValue = {
 
 export type CartContentProps = {
   products: Product[];
+  // Not on the menu now, only for the names of unavailable items
+  hiddenProducts: Product[];
 };
 
 // A cart item with what the menu knows about it
@@ -43,7 +46,12 @@ export type CartLine = {
   unitPrice: number;
 };
 
-export type CartItemCardProps = CartLine & {
+export type CartItemCardProps = {
+  item: CartItem;
+  // Undefined when the product was removed for good
+  product: Product | undefined;
+  // Null when the item can't be ordered now
+  unitPrice: number | null;
   // Opens "edit" over the cart page instead of going to the product page
   editsOnPage?: boolean;
 };

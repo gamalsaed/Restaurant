@@ -1,3 +1,4 @@
+import type { CategoryConflictCode } from "../_types/admin-categories.types";
 import type { DeliveryProblem } from "../_types/delivery-zone.types";
 
 export type ServiceErrorCode = "not-found" | DeliveryProblem;
@@ -34,7 +35,7 @@ export type OrderConflictCode = "ORDER_NOT_SAVED";
 // The request is fine, but what is saved now doesn't allow it
 export class ConflictError extends Error {
   constructor(
-    public readonly code: ConflictCode | DriverConflictCode | OrderConflictCode,
+    public readonly code: ConflictCode | DriverConflictCode | OrderConflictCode | CategoryConflictCode,
     message: string,
   ) {
     super(message);

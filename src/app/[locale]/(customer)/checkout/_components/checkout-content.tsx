@@ -18,7 +18,7 @@ import { CartContext } from "@/shared/providers/cart-provider";
 import { usePlaceOrder } from "../_hooks/use-place-order";
 import { useCheckout } from "../_hooks/use-checkout";
 import type { CheckoutContentProps } from "../_types/checkout.types";
-import { getSummaryLines } from "../_utils/checkout";
+import { getSummary } from "../_utils/checkout";
 import { getProblem, isSameCart, isUnsuccessful } from "../_utils/place-order.utils";
 import { CheckoutForm } from "./checkout-form";
 import { MissingItemsAlert } from "./missing-items-alert";
@@ -81,7 +81,7 @@ export function CheckoutContent({ products, userId }: CheckoutContentProps) {
   if (isLoading) return <div className="min-h-dvh" />;
   if (isError) return <ErrorBox error={t("loadError")} />;
 
-  const lines = getSummaryLines(
+  const { lines, hasUnavailable } = getSummary(
     items,
     products.map((product) => checkDiscount(product, now)),
     isEnglish,
@@ -118,7 +118,6 @@ export function CheckoutContent({ products, userId }: CheckoutContentProps) {
   const missingAlert = missingItems.length > 0 && (
     <MissingItemsAlert count={missingItems.length} onRemove={() => removeItems(missingItems)} />
   );
-  if (lines.length === 0) return missingAlert;
 
   const problem = error && getProblem(error);
   // After the cart changes, an old error could name an item that is already fixed
@@ -137,9 +136,17 @@ export function CheckoutContent({ products, userId }: CheckoutContentProps) {
         onSubmit={(values) => placeOrder(values, items)}
         onAddressChange={reset}
         isPending={isPending}
-        isBlocked={missingItems.length > 0}
+        isBlocked={hasUnavailable}
       >
-        {missingAlert}
+        {hasUnavailable && (
+          <>
+            <ErrorBox error={t("unavailable")} />
+            <Link href="/cart" className={buttonVariants({ variant: "outline" })}>
+              {t("reviewCart")}
+            </Link>
+            {missingAlert}
+          </>
+        )}
         {error && isErrorShown && (
           <PlaceOrderErrorAlert error={error} sentItems={sentItems} lines={lines} />
         )}

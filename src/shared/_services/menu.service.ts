@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
+import { categoryOrder } from "./admin-categories.service";
 
 const categorySelect = { slug: true, nameAr: true, nameEn: true } satisfies Prisma.CategorySelect;
 
@@ -110,7 +111,7 @@ export async function findMenuProducts(
 export function findMenuCategories() {
   return prisma.category.findMany({
     where: { isActive: true },
-    orderBy: [{ displayOrder: "asc" }, { slug: "asc" }],
+    orderBy: categoryOrder,
     select: categorySelect,
   });
 }

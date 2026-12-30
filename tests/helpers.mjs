@@ -19,6 +19,7 @@ const orderActionRoutes = {
 const driverOptionsRoute = await load("app/api/admin/orders/[orderId]/driver-options/route.ts");
 const ordersRoute = await load("app/api/orders/route.ts");
 const deliveryOptionsRoute = await load("app/api/admin/delivery-options/route.ts");
+const adminCategoriesRoute = await load("app/api/admin/categories/route.ts");
 const customer = "app/[locale]/(customer)";
 export const accountActions = await load(`${customer}/account/addresses/_actions/address.actions.ts`);
 export const addressService = await load("shared/_services/address.service.ts");
@@ -56,6 +57,7 @@ export const driverOptions = (orderId, query = "", options) =>
     send(driverOptionsRoute, "GET", `/admin/orders/${encodeURIComponent(orderId)}/driver-options${query}`, { ...options, params: { orderId } });
 export const deliveryOptions = (options) => send(deliveryOptionsRoute, "GET", "/admin/delivery-options", options);
 export const placeOrder = (options) => send(ordersRoute, "POST", "/orders", options);
+export const adminCategories = (method, query, options) => send(adminCategoriesRoute, method, `/admin/categories${query}`, options);
 export const authApi = (method, path, options) => send(authRoute, method, `/auth${path}`, options);
 export const run = (headers, action) => requestHeaders.run(new Headers(headers), action);
 

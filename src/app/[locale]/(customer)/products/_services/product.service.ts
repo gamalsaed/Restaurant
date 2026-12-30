@@ -1,14 +1,14 @@
 import "server-only";
 
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { findMenuCategories, findMenuProducts } from "@/shared/_services/menu.service";
 import type { Menu, Product } from "../_types/product.types";
 
 // next/image only takes our own files, any other address would break the whole page
 const getLocalImage = (url: string | null) => (url && /^\/(?!\/)/.test(url) ? url : null);
 
-async function getMenuProducts(): Promise<Product[]> {
-    const rows = await findMenuProducts({ status: "PUBLISHED", isAvailable: true, category: { isActive: true } });
+async function getMenuProducts(isActive = true): Promise<Product[]> {
+    const rows = await findMenuProducts({ status: "PUBLISHED", isAvailable: true, category: { isActive } });
 
     // Field by field, because all of this reaches the browser
     return rows.map((row) => ({
@@ -47,11 +47,25 @@ async function getMenuProducts(): Promise<Product[]> {
 // What the customer sees. Checkout and reorder read the database again, without this cache
 export async function getMenu(): Promise<Menu> {
     "use cache";
+    cacheTag("categories");
     // Like "minutes", but a quiet site can't show a price older than five minutes
     cacheLife({ stale: 300, revalidate: 60, expire: 300 });
 
     const [products, categories] = await Promise.all([getMenuProducts(), findMenuCategories()]);
-    return { products, categories };
+    const visible = new Set(products.map(({ category }) => category.slug));
+    return { products, categories: categories.filter(({ slug }) => visible.has(slug)) };
+}
+
+export async function getCategories() {
+    return (await getMenu()).categories;
+}
+
+// Only previously public products from disabled categories can label saved cart entries.
+export async function getHiddenProducts() {
+    "use cache";
+    cacheTag("categories");
+    cacheLife({ stale: 300, revalidate: 60, expire: 300 });
+    return getMenuProducts(false);
 }
 
 export async function getProducts(): Promise<Product[]> {

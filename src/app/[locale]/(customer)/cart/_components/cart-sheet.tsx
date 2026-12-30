@@ -15,7 +15,7 @@ import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product
 import { Link } from "@/i18n/navigation";
 import { CartContext } from "@/shared/providers/cart-provider";
 import type { CartSheetProps } from "../_types/cart.types";
-import { getCartLines } from "../_utils/cart.utils";
+import { getCartLines, getUnavailableItems } from "../_utils/cart.utils";
 import { CartItemCard } from "./cart-item-card";
 import { CartSummary } from "./cart-summary";
 
@@ -26,7 +26,7 @@ export function CartSheet({ products, open, onOpenChange, staysOnPage }: CartShe
   const { items, removeItems } = useContext(CartContext);
   const now = useContext(DiscountContext);
   const lines = getCartLines(items, products.map((product) => checkDiscount(product, now)));
-  const missingItems = items.filter(({ id }) => !lines.some((line) => line.item.id === id));
+  const missingItems = getUnavailableItems(items, lines);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -52,7 +52,7 @@ export function CartSheet({ products, open, onOpenChange, staysOnPage }: CartShe
             <CartItemCard key={line.item.id} {...line} />
           ))}
 
-          {lines.length > 0 ? (
+          {items.length > 0 ? (
             <CartSummary lines={lines}>
               <Link href="/cart" className={buttonVariants()}>
                 {t("viewCart")}
@@ -60,11 +60,9 @@ export function CartSheet({ products, open, onOpenChange, staysOnPage }: CartShe
               </Link>
             </CartSummary>
           ) : (
-            missingItems.length === 0 && (
-              <p className="py-10 text-center text-[15px] text-muted-foreground">
-                {t("empty.title")}
-              </p>
-            )
+            <p className="py-10 text-center text-[15px] text-muted-foreground">
+              {t("empty.title")}
+            </p>
           )}
 
           <Link
