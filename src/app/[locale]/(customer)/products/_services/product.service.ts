@@ -1,9 +1,12 @@
+import "server-only";
+
 import { cacheLife } from "next/cache";
-import type { Category, Product, ProductExtra, ProductVariant, SampleProduct } from "../_types/product.types";
+import { findMenuCategories, findMenuProducts, hasDatabaseMenu } from "@/shared/_services/menu.service";
+import type { Category, Menu, Product, ProductExtra, ProductVariant, SampleProduct } from "../_types/product.types";
 
-// Sample data, replace it once the menu comes from the database
+// Sample data, only for a database with no menu yet
 
-export const categories: Category[] = [
+const categories: Category[] = [
     { slug: "combos", nameAr: "وجبات كومبو", nameEn: "Combos" },
     { slug: "kebda", nameAr: "الكبدة", nameEn: "Liver" },
     { slug: "hawawshi", nameAr: "الحواوشي", nameEn: "Hawawshi" },
@@ -463,6 +466,7 @@ const products: Product[] = sampleProducts.map((product) => ({
     discountEndsAt: null,
     extras: [],
     isFeatured: false,
+    isSample: true,
     ...product,
     variants: (product.variants ?? []).map((variant) => {
         const photo = `${product.slug}-${variant.id}`;
@@ -470,8 +474,64 @@ const products: Product[] = sampleProducts.map((product) => ({
     }),
 }));
 
+export const sampleMenu: Menu = { products, categories };
+
+// next/image only takes our own files, any other address would break the whole page
+const getLocalImage = (url: string | null) => (url && /^\/(?!\/)/.test(url) ? url : null);
+
+async function getDatabaseProducts(): Promise<Product[]> {
+    const rows = await findMenuProducts({ status: "PUBLISHED", isAvailable: true, category: { isActive: true } });
+
+    // Field by field, because all of this reaches the browser
+    return rows.map((row) => ({
+        slug: row.slug,
+        nameAr: row.nameAr,
+        nameEn: row.nameEn,
+        descriptionAr: row.descriptionAr,
+        descriptionEn: row.descriptionEn,
+        imageUrl: getLocalImage(row.imageUrl),
+        pricingType: row.pricingType,
+        variantType: row.variantType,
+        priceVerified: row.priceVerified,
+        // A price nobody confirmed stays on the server
+        basePrice: row.priceVerified ? row.basePrice : null,
+        isFeatured: row.isFeatured,
+        discountPercent: row.discountPercent,
+        discountStartsAt: row.discountStartsAt,
+        discountEndsAt: row.discountEndsAt,
+        category: { slug: row.category.slug },
+        variants: row.variants.map((variant) => ({
+            id: variant.id,
+            nameAr: variant.nameAr,
+            nameEn: variant.nameEn,
+            price: variant.priceVerified ? variant.price : null,
+            priceVerified: variant.priceVerified,
+            isAvailable: variant.isAvailable,
+            imageUrl: null,
+        })),
+        extras: row.extras.flatMap(({ slug, nameAr, nameEn, price, isAvailable }) =>
+            isAvailable && price !== null ? [{ slug, nameAr, nameEn, price }] : [],
+        ),
+    }));
+}
+
+// What the customer sees. Checkout and reorder read the database again, without this cache
+export async function getMenu(): Promise<Menu> {
+    "use cache";
+    // Like "minutes", but a quiet site can't show a price older than five minutes
+    cacheLife({ stale: 300, revalidate: 60, expire: 300 });
+
+    if (!(await hasDatabaseMenu())) {
+        // The sample prices are made up, so the real site shows an empty menu instead
+        return process.env.NODE_ENV === "production" ? { products: [], categories: [] } : sampleMenu;
+    }
+
+    const [products, menuCategories] = await Promise.all([getDatabaseProducts(), findMenuCategories()]);
+    return { products, categories: menuCategories };
+}
+
 export async function getProducts(): Promise<Product[]> {
-    return products;
+    return (await getMenu()).products;
 }
 
 // Cached for about a minute, the browser moves it forward by itself

@@ -33,7 +33,9 @@ export function OrderSummary({ lines, deliveryFee, children }: OrderSummaryProps
           </dd>
         </div>
       </dl>
-      <p className="text-xs text-muted-foreground">{t("sampleData")}</p>
+      {lines.some(({ isSample }) => isSample) && (
+        <p className="text-xs text-muted-foreground">{t("sampleData")}</p>
+      )}
       {children}
     </Card>
   );

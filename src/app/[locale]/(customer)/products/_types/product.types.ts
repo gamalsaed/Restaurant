@@ -45,6 +45,13 @@ export type Product = Pick<
     category: Pick<Category, "slug">;
     variants: ProductVariant[];
     extras: ProductExtra[];
+    // Made-up name and price, so the pages can say so
+    isSample?: boolean;
+};
+
+export type Menu = {
+    products: Product[];
+    categories: Category[];
 };
 
 // A product after checking its discount dates: discountPercent is only set while the discount is on

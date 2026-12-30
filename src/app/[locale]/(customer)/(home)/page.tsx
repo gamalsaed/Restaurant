@@ -4,7 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { cn } from "cn";
 import { ProductOverlay } from "../products/_components/product-overlay";
-import { categories, getProducts } from "../products/_services/product.service";
+import { getMenu } from "../products/_services/product.service";
 import { CategoryLinks } from "./_components/category-links";
 import { ComboCard } from "./_components/combo-card";
 import { DiscountsSection } from "./_components/discounts-section";
@@ -13,7 +13,7 @@ import { HomeSection } from "./_components/home-section";
 
 export default async function Home() {
   const t = await getTranslations("HomePage");
-  const products = await getProducts();
+  const { products, categories } = await getMenu();
 
   const combos = products.filter(({ category }) => category.slug === "combos");
   const discounts = products.filter(
@@ -26,15 +26,17 @@ export default async function Home() {
       <Hero />
 
       <div className="flex flex-col gap-8 px-4 py-6 md:gap-12 md:px-7 md:py-10 xl:px-14">
-        <HomeSection title={t("combos.title")}>
-          <ul className="grid gap-3 md:gap-4 lg:grid-cols-2">
-            {combos.map((product) => (
-              <li key={product.slug}>
-                <ComboCard product={product} />
-              </li>
-            ))}
-          </ul>
-        </HomeSection>
+        {combos.length > 0 && (
+          <HomeSection title={t("combos.title")}>
+            <ul className="grid gap-3 md:gap-4 lg:grid-cols-2">
+              {combos.map((product) => (
+                <li key={product.slug}>
+                  <ComboCard product={product} />
+                </li>
+              ))}
+            </ul>
+          </HomeSection>
+        )}
 
         <DiscountsSection products={discounts} />
 
@@ -55,7 +57,9 @@ export default async function Home() {
           </Link>
         </HomeSection>
 
-        <p className="text-[13px] text-muted-foreground">{t("sampleData")}</p>
+        {products.some((product) => product.isSample) && (
+          <p className="text-[13px] text-muted-foreground">{t("sampleData")}</p>
+        )}
       </div>
 
       <ProductOverlay products={products} categories={categories} />

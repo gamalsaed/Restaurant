@@ -11,7 +11,11 @@ import { ProductDetailsSkeleton } from "./_components/product-details-skeleton";
 
 // Builds the known product pages ahead of time so they open fast
 export async function generateStaticParams() {
-    return (await getProducts()).map(({ slug }) => ({ slug }));
+    const products = await getProducts();
+    // The build fails on an empty list, and this address only shows "not found"
+    if (products.length === 0) return [{ slug: "__placeholder__" }];
+
+    return products.map(({ slug }) => ({ slug }));
 }
 
 export async function generateMetadata({

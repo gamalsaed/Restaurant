@@ -64,7 +64,10 @@ export async function validateAndPriceCheckout(
   const { formattedAddress, latitude, longitude } = address;
   const zone = await requireDeliveryZone({ latitude, longitude }, db);
 
-  const products = await getCheckoutProducts(items.map(({ productSlug }) => productSlug));
+  const products = await getCheckoutProducts(
+    items.map(({ productSlug }) => productSlug),
+    db,
+  );
   // One time for the whole order, so a discount can't end between two items
   const prices = priceCheckout(items, products, zone.deliveryFee, Date.now());
 

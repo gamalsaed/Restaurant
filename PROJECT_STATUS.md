@@ -898,3 +898,74 @@ Needs the real catalog:
 - [ ] The dialog with keyboard only, right to left, and a long list on a small phone.
 
 **Testing:** left to the project owner/Codex. Nothing was run, and no tests were written or changed.
+
+### Customer Following Up — TASK 13.1: Database menu for the cart, checkout and reorder — written, not tested
+
+**Root cause of “every product is unavailable” on reorder**
+The menu was a list of sample products in `product.service.ts`, and `getCheckoutProducts` gave all of them `null` database ids. Reorder matches old items to today's menu by those ids, so nothing could match. No code read the `Product` table.
+
+**What changed**
+- `src/shared/_services/menu.service.ts` (new) is the only place that reads the menu tables: category, variants without the archived ones, allowed extras with their own product, discount, availability and prices. One `findMany` with a `select`, no query per product.
+- The customer pages (home, menu, product, cart, cart sheet, checkout) get it through `getMenu` / `getProducts`, cached for up to 5 minutes. Only confirmed prices and extras that can be ordered reach the browser.
+- Checkout and reorder get it through `getCheckoutProducts`, never cached. Checkout reads it in the order's transaction.
+- Empty “combos”, “featured” and “rest” headings are now left out, because a real menu may have nothing for them.
+- The pricing engine, the reorder rules, the schema and the order writing are unchanged.
+
+**Which menu is used**
+| Database | Development and tests | Production |
+| --- | --- | --- |
+| At least one `Product` row, any status | database | database |
+| No products | sample menu | empty menu, checkout answers `CATALOG_NOT_READY` |
+
+A failed query is an error, and a product missing from the database is “not found”. Neither falls back to the sample menu.
+
+**Identifiers**
+| Used by | Product | Choice (bread, size) | Extra |
+| --- | --- | --- | --- |
+| Cart and menu | `Product.slug` | `ProductVariant.id` | `Product.slug` |
+| Order rows | `OrderItem.productId` | `OrderItem.variantId` | `OrderItemExtra.extraProductId` |
+
+**Availability rules**
+- Product: `PUBLISHED`, `isAvailable` and an active category. Otherwise it is not on the menu, and checkout answers `PRODUCT_UNAVAILABLE`.
+- Choices: only for `VARIANT` products. An unavailable one shows as disabled, an archived one is gone.
+- Extra: linked in `ProductExtra`, and the extra product is `isAddon`, `FIXED`, `PUBLISHED`, available, price confirmed, in an active category.
+- Prices: only confirmed ones are used. Discounts, weights and quantity limits work as before.
+
+**Checkout and reorder**
+- New orders from database products save the product, variant and extra ids next to the same name and price snapshots as before.
+- A delivered order with those ids can be reordered. Price confirmation, partial availability, the cart limits, notes, duplicate-click protection and the ownership check are unchanged.
+
+**Old orders**
+Orders placed from the sample menu keep their `null` ids and still can't be reordered. Nothing matches them by name, and no order was changed.
+
+**Production safeguards**
+- Sample prices are never shown or charged in production. Before this task, production showed the sample menu with a note, now it shows an empty menu until real products exist.
+- The “sample data” note on home, cart and checkout shows only with sample products. The footer note about contact details is unchanged.
+
+**Remaining limitations**
+- No products were added, and there is no admin screen or seed for them. Until then nothing changes in development.
+- The first `Product` row, even a draft, replaces the whole sample menu.
+- `next build` now needs a reachable database, because the menu pages are built from it.
+- The menu can be up to 5 minutes old. In that time the cart and checkout can show an old price while the order is charged today's price, and a brand new product can be missing from the cart view. There is no price confirmation at checkout.
+- A published product that is unavailable is hidden, there is no “sold out” look. A cart item of it disappears from the cart, and checkout offers to remove it. The same happens to sample items saved in a browser before the switch.
+- Product slugs can only use English letters, numbers, `-` and `_`, checkout refuses others.
+- Only image paths on this site (`/images/...`) are shown. Other addresses need `images.remotePatterns` in `next.config.ts` and a change in `getLocalImage`.
+- The home combos section looks for the category slug `combos`. `ComboItem` is not read, a combo sells at its own price.
+- Choices have no photo of their own in the database.
+- Existing tests expect the sample menu, so they need an empty `Product` table. No test covers the database menu yet.
+
+**Manual verification** (needs real products in a development database)
+- [ ] No products: the sample menu works as before, with its note.
+- [ ] One published, available, price-confirmed product: it shows on home, menu and its own page, and the sample products are gone.
+- [ ] Draft, unavailable, unconfirmed price, inactive category: not orderable.
+- [ ] Sizes, weights, extras and an active and an upcoming discount show the same totals in the cart and on the saved order.
+- [ ] Archived choice: gone. Unavailable choice: disabled.
+- [ ] A new order has `productId`, `variantId` and `extraProductId` filled.
+- [ ] Deliver it, then reorder: items land in the cart next to what was there.
+- [ ] Change a price, then reorder: the old and new totals show. Turn one item off: partial reorder.
+- [ ] An old order with no ids still says it can't be reordered.
+- [ ] Production build: with products the menu shows them, without products it is empty and no sample price appears.
+
+**Testing:** left to the project owner/Codex. No tests, type check, lint, build, server or database command was run.
+
+Docs used (the copies shipped with the installed Next.js, in `node_modules/next/dist/docs/`): [use cache](https://nextjs.org/docs/app/api-reference/directives/use-cache), [cacheLife](https://nextjs.org/docs/app/api-reference/functions/cacheLife), [empty generateStaticParams](https://nextjs.org/docs/messages/empty-generate-static-params).

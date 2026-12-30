@@ -106,7 +106,8 @@ function Menu({ products, categories, category }: MenuProps) {
                     </EmptyContent>
                 </Empty>
             ) : (
-                groups.map((group) => (
+                // A real menu can have nothing featured, then that title is left out
+                groups.filter((group) => group.products.length > 0).map((group) => (
                     <div key={group.title} className="mt-5 md:mt-7">
                         <h2 className="text-[22px] leading-8 font-bold md:text-[27px] md:leading-9.75">
                             {group.title}
