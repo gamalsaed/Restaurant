@@ -296,7 +296,7 @@ Conventions are in `AGENTS.md`: kebab-case files, `_components/_types/_schemas/_
 
 ### Roles
 
-- `user` (customer), `driver`, `admin`, defined in `src/lib/permissions.ts`. An account can hold several, stored like `"user,admin"`, so match a role exactly and never by substring.
+- `user` (customer), `driver`, `admin`, defined in `src/lib/permissions.ts`. An account has exactly one, and the database checks it (section 29).
 - `src/lib/api-auth.ts`: `requireUser`, `requireCustomer`, `requireAdmin`, `requireCustomerMutation`, `requireAdminMutation`. Each re-reads the user on every request and rejects banned or archived accounts.
 - `getAdmin` does the same job for admin pages. It sends guests to `/sign-in`, expired sessions to `/session-expired` and others to `/not-allowed`, and returns only the id.
 
@@ -2298,7 +2298,7 @@ Docs used: <https://better-auth.com/docs/concepts/database>, <https://better-aut
 
 ### Known limits
 
-- An account that is **both admin and driver** can't be managed from the driver page, and the admin plugin still bans it, also with a delivery in hand.
+- An account that is **both admin and driver** can't be managed from the driver page, and the admin plugin still bans it, also with a delivery in hand. (Closed in section 29.)
 - A driver account without a profile isn't on any page, so the admin plugin is still its only control.
 - A signed-in active driver can still change their own name and phone through Better Auth's `/update-user`, as before.
 - The "at once" tests run on a database that takes one transaction at a time.
@@ -2312,3 +2312,140 @@ Docs used: <https://better-auth.com/docs/concepts/database>, <https://better-aut
 - Sign in as a driver on two devices, suspend, and try both. Repeat with archive and restore.
 - Customer suspend and archive still work from the customers page.
 - Arabic and English, phone and desktop, keyboard only: the four windows and the switch.
+
+## 29. TASK 06.1: Single-role architecture
+
+**Written, not run.** No tests, type check, lint, build, server, migration or database command ran (the task said not to). Only a syntax parse (`node --check`) of new test files, an import path check and reading the diff.
+
+Every account has exactly one role: `admin`, `user` (customer) or `driver`. This replaces what earlier sections say about `"user,admin"` accounts.
+
+### Database
+
+- `User.role` is now `String @default("user")`, not optional.
+- New migration `prisma/migrations/20261231000000_single_role`: locks `user`, stops with a list of accounts whose role is missing, combined or unknown, and otherwise adds `NOT NULL` and the `user_role_check` constraint. It is one `DO` block, so it saves everything or nothing. It changes and deletes no rows.
+- The `CHECK` is only in the migration, `schema.prisma` can't express it.
+
+### Before applying it (order matters)
+
+1. On a copy first, then on production, run the preflight. It must return nothing:
+
+   ```sql
+   SELECT "id", "email", "role" FROM "user" WHERE "role" IS NULL OR "role" NOT IN ('admin', 'user', 'driver');
+   ```
+
+2. A person picks one role for each row it returns. Nothing picks for you.
+3. Apply the migration (`npx prisma migrate deploy`), **then** deploy the code. The new code answers 403 to an account without one valid role.
+4. If the migration stopped: fix the rows, run `npx prisma migrate resolve --rolled-back "20261231000000_single_role"`, then `npx prisma migrate deploy`.
+
+Report only, nothing repairs these:
+
+```sql
+-- Driver accounts without a profile: on no page, can't be assigned
+SELECT u."id", u."email" FROM "user" u LEFT JOIN "DriverProfile" d ON d."userId" = u."id"
+WHERE u."role" = 'driver' AND d."userId" IS NULL;
+
+-- Profiles on accounts that aren't drivers, with deliveries still in hand
+SELECT u."id", u."email", u."role", d."number",
+  (SELECT count(*) FROM "DeliveryAttempt" a WHERE a."driverId" = d."userId" AND a."status" = 'ASSIGNED') AS active
+FROM "DriverProfile" d JOIN "user" u ON u."id" = d."userId" WHERE u."role" <> 'driver';
+```
+
+If the second finds a delivery in hand, move the order to another driver from the order page.
+
+### Authentication and authorization
+
+- `lib/permissions.ts`: `isRole` and the `Role` type. `hasRole` and `withRole` are gone, roles are matched exactly.
+- `lib/api-auth.ts`: an account without one valid role gets 403 everywhere, cookie or Bearer.
+- `lib/auth.ts`: sign-up always makes a customer. `create-user`, `set-role` and `update-user` answer 400 to any other role value. `create-user` still can't make a driver.
+- Customers are exactly the role `user` without a driver profile. Drivers are exactly `driver` with a profile.
+- The restaurant's new order notification goes to every active admin. The rule for "an admin who orders" is gone.
+
+### Security issues corrected
+
+- **The verified bypass:** an account that was also an admin, or an admin with a driver profile, could be banned with a delivery in hand through `ban-user` or `update-user` with `banned: true`. Combined roles can't exist now, and a ban is refused (403) for any profile with an `ASSIGNED` attempt. A managed driver is refused on these endpoints with or without a delivery.
+- The admin plugin accepted several roles (an array is saved as `"a,b"`), and names such as `toString` passed its own role check. All are refused now.
+
+### Files
+
+- New: the migration, `tests/single-role.test.mjs`, `tests/single-role-migration.test.mjs`.
+- Changed: `prisma/schema.prisma`; `lib/permissions.ts`, `lib/api-auth.ts`, `lib/auth.ts`; the drivers, customers, place order and notification services; `messages/ar.json` and `en.json` ("not a driver account" texts).
+
+### Tests (not run)
+
+- New: the three roles, database refusals, sign-up and admin plugin with bad values, fail-closed access, the migration on good and bad data.
+- Updated to one role: the other test files under `tests/` that built combined or missing roles. Cases that only made sense with two roles were removed or replaced.
+
+Docs used: <https://better-auth.com/docs/concepts/database>, <https://better-auth.com/docs/plugins/admin>, <https://www.prisma.io/docs/orm/prisma-migrate/workflows/customizing-migrations>, <https://www.prisma.io/docs/orm/prisma-migrate/workflows/patching-and-hotfixing>, <https://www.prisma.io/docs/orm/prisma-migrate/workflows/development-and-production>, <https://www.postgresql.org/docs/current/plpgsql-errors-and-messages.html>.
+
+### Known limits
+
+- "Driver role and profile go together" is kept by the application, not the database. Direct SQL can still mismatch them; such an account can't take a delivery.
+- For an admin with an old profile, the ban guard reads before it writes, without a lock. Such an account can't get a new delivery while it is an admin.
+- `DRIVER_NOT_MANAGEABLE`, `CUSTOMER_NOT_EDITABLE` and both `canManage` flags can't be reached through the services now. They are left as a second check.
+- The docs don't say whether `prisma migrate dev` ever sees the `CHECK` as drift. On a development database, confirm it offers no new migration.
+
+## 30. TASK 07: Integration testing and final review
+
+**Written, not run.** Same as section 29. The review was by reading code; no browser was used.
+
+### Integration issues corrected
+
+- After assign, try again or close a failure, the drivers list, driver details and history could stay old. Only replacement refreshed them.
+- After a lost answer on a delivery action, every driver page of that admin is now marked old, since the change may have been saved.
+
+No other code change came out of the review of listing and statistics, creation, details and history, editing, lifecycle, locking, the driver and order admin routes (admin only, body checks, `private, no-store`) and the translation keys.
+
+### Files
+
+- Changed: `use-admin-order-actions.ts`, `admin-drivers-query.utils.ts`, `tests/setup.mjs`.
+- New: `tests/admin-drivers.test.mjs`, `tests/admin-drivers-ui.test.mjs`, `tests/delivery-concurrency.test.mjs`.
+
+### Tests (not run)
+
+- `admin-drivers`: listing, statistics, search, pages, creation and rollback, details, history.
+- `admin-drivers-ui`: rows, empty and error states, statistics, old rows while loading, the new driver form.
+- `delivery-concurrency`: the pairs from the task, each repeated with both starting orders.
+- `driver-assignment-ui`: which driver pages become old.
+
+### Commands to verify
+
+In PowerShell, with `TEST_DATABASE_URL` not set:
+
+```powershell
+npx prisma generate
+npm test
+npx next typegen
+npx tsc --noEmit
+npx eslint src tests
+npm run build
+```
+
+`npm test` uses PGlite with one connection, so requests sent together run one after the other. That does **not** prove the locking. For that, run the race file on a throwaway PostgreSQL (use production's major version):
+
+```powershell
+docker run --rm -d --name restaurant-test-pg -e POSTGRES_PASSWORD=test -p 55432:5432 postgres:17
+docker exec restaurant-test-pg pg_isready -h 127.0.0.1   # repeat until it accepts connections
+$env:TEST_DATABASE_URL = "postgresql://postgres:test@127.0.0.1:55432/postgres"
+node --test tests/delivery-concurrency.test.mjs
+docker stop restaurant-test-pg
+Remove-Item Env:TEST_DATABASE_URL
+```
+
+The test setup refuses a database that isn't on this computer or isn't empty. Start a new container for every run.
+
+Migration, on a copy of the data: set `$env:DIRECT_URL` to the copy, then `npx prisma migrate status` and `npx prisma migrate deploy`.
+
+### Manual browser checks
+
+- Admin, customer and driver each sign in and reach only their own pages.
+- Create a driver: they can sign in, show on the delivery page and in assignment, and not on the customers page. The admin stays signed in.
+- With the driver's page open: assign, fail and try again, replace. Counts and history follow without a reload.
+- A busy driver: suspend and archive are off with the reason shown.
+- Edit a name and see it on the list, the order, the board, assignment and customer tracking.
+- Arabic and English, phone, tablet and desktop, keyboard only, with very long names and emails.
+
+### Remaining limits
+
+- There is no operation that completes or fails a delivery yet, so those two were not reviewed. Tests set those states directly.
+- A signed-in driver can still change their own name and phone through Better Auth's `/update-user`.
+- Focus, keyboard and layout have no automated test.

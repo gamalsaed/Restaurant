@@ -18,21 +18,11 @@ export function isAccountBlocked(
 // user = customer. A driver has no admin-plugin permissions, same as a customer.
 export const roles = { user: userAc, driver: userAc, admin: adminAc };
 
-// The same question as withRole, about an account that was already read
-export const hasRole = (role: unknown, name: keyof typeof roles) =>
-    typeof role === "string" && role.split(",").includes(name);
+export type Role = keyof typeof roles;
 
-// Has this role. Better Auth saves several roles as "user,driver", and a plain "contains"
-// would also match "non_driver"
-export const withRole = (role: keyof typeof roles) =>
-    ({
-        OR: [
-            { role },
-            { role: { startsWith: `${role},` } },
-            { role: { endsWith: `,${role}` } },
-            { role: { contains: `,${role},` } },
-        ],
-    }) satisfies Prisma.UserWhereInput;
+// An account has exactly one of these, anything else gets no access. The database checks it too
+export const isRole = (role: unknown): role is Role =>
+    typeof role === "string" && Object.hasOwn(roles, role);
 
 // The ban rule of isAccountBlocked for a database query. Every account matches exactly one of these two
 export const withoutActiveBan = (now = new Date()) =>
@@ -47,9 +37,9 @@ export const withActiveBan = (now = new Date()) =>
     }) satisfies Prisma.UserWhereInput;
 
 // Has this role, and isn't blocked
-export const activeWithRole = (role: keyof typeof roles) =>
+export const activeWithRole = (role: Role) =>
     ({
-        AND: withRole(role),
+        role,
         archivedAt: null,
         ...withoutActiveBan(),
     }) satisfies Prisma.UserWhereInput;

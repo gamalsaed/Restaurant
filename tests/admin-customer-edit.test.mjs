@@ -115,20 +115,14 @@ test("only plain customers can be edited", async () => {
     for (const [data, status, code] of [
         [{ role: "admin" }, 404],
         [{ role: "driver" }, 404],
-        [{ role: null }, 404],
         [{ archivedAt: new Date() }, 404],
-        [{ role: "user,driver" }, 404],
-        [{ role: "admin,user" }, 409, "CUSTOMER_NOT_EDITABLE"],
     ]) {
         const account = await add(data);
         await refused(account.id, () => edit(account.id, body), status, code);
     }
     await refused("does-not-exist", () => edit("does-not-exist", body), 404);
-
-    // Not even themselves, when the admin also orders
-    await prisma.user.update({ where: { id: admin.id }, data: { role: "user,admin", ...saved } });
-    await refused(admin.id, () => edit(admin.id, body), 409, "CUSTOMER_NOT_EDITABLE");
-    await prisma.user.update({ where: { id: admin.id }, data: { role: "admin" } });
+    // Not even themselves
+    await refused(admin.id, () => edit(admin.id, body), 404);
 });
 
 test("a newer change is never replaced by an older form", async () => {

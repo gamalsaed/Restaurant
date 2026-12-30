@@ -27,7 +27,7 @@ const names = async (params) => (await list(params)).data.map(({ name }) => name
 const only = (...keys) => keys.map((key) => people[key].name);
 
 // Newest first. The two ties joined at the same moment, so the higher number wins
-const everyone = ["tieSecond", "tieFirst", "wildcard", "alsoAdmin", "expired", "temporary", "suspended", "english", "arabic"];
+const everyone = ["tieSecond", "tieFirst", "wildcard", "eighth", "expired", "temporary", "suspended", "english", "arabic"];
 const statistics = { totalCustomers: 9, activeCustomers: 7, suspendedCustomers: 2 };
 
 before(async () => {
@@ -42,13 +42,13 @@ before(async () => {
     await add("expired", 5, { name: "Ended Ban", banned: true, banExpires: new Date(Date.now() - 1000) });
     await add("archived", 6, { name: "Nada Gone", archivedAt: at(20) });
     await add("archivedBanned", 7, { name: "Banned Gone", archivedAt: at(20), banned: true });
-    await add("alsoAdmin", 8, { name: "Two Roles", role: "user,admin" });
-    await add("alsoDriver", 9, { name: "Driver Too", role: "driver,user" });
+    await add("eighth", 8, { name: "Eighth Person" });
+    await add("driver", 9, { name: "Driver Too", role: "driver" });
     await add("wildcard", 10, { name: "50%_off\\ Person" });
     await add("tieFirst", 11, { name: "Tie One" });
     await add("tieSecond", 11, { name: "Tie Two" });
-    // Not customers, "superuser" only ends like one
-    for (const [key, role] of [["onlyAdmin", "admin"], ["onlyDriver", "driver"], ["noRole", null], ["similar", "superuser"]]) {
+    // Not customers
+    for (const [key, role] of [["onlyAdmin", "admin"], ["onlyDriver", "driver"]]) {
         await add(key, 12, { name: `Not ${key}`, role });
     }
 
@@ -171,8 +171,6 @@ test("only an active admin gets in, on every customer endpoint", async () => {
     for (const data of [
         undefined,
         { role: "driver" },
-        { role: null },
-        { role: "administrator" },
         { role: "admin", banned: true },
         { role: "admin", archivedAt: new Date() },
     ]) {

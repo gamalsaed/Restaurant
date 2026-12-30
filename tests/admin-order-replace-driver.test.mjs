@@ -246,7 +246,7 @@ test("only a free driver who still works here can take over", async () => {
     const busy = await addDriver();
     await addOnTheWay(busy);
     const refused = [[busy, "DRIVER_BUSY"], [await addDriver({}, false), "DRIVER_UNAVAILABLE"]];
-    for (const data of [{ role: "user" }, { role: null }, { archivedAt: new Date() }, { banned: true }, { banned: true, banExpires: new Date(Date.now() + 60_000) }]) {
+    for (const data of [{ role: "user" }, { role: "admin" }, { archivedAt: new Date() }, { banned: true }, { banned: true, banExpires: new Date(Date.now() + 60_000) }]) {
         refused.push([await addDriver(data), "DRIVER_NOT_ELIGIBLE"]);
     }
     for (const [driver, code] of refused) await assertConflict(() => post(order, driver), code);

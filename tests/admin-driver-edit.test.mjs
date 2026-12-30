@@ -149,8 +149,7 @@ test("only an account with a driver profile and the driver role is found", async
     const accounts = [
         await addDriver({ role: "user" }, false),
         await addDriver({ role: "user" }),
-        await addDriver({ role: "non_driver" }),
-        await addDriver({ role: null }),
+        await addDriver({ role: "admin" }),
         await addDriver({}, false),
         await addDriver({ role: "admin" }, false),
         customer,
@@ -160,9 +159,6 @@ test("only an account with a driver profile and the driver role is found", async
         const response = await refused(() => edit(id, { name: "Not A Driver" }, { version }), 404);
         assert.deepEqual(response.data, { error: "Driver not found" });
     }
-    // A driver who also orders is still a driver
-    const both = await addDriver({ role: "user,driver" });
-    assert.equal((await edit(both.id, { name: "Both Roles" })).status, 200);
 });
 
 test("a suspended driver can be edited and stays suspended", async () => {

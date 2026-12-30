@@ -194,9 +194,6 @@ test("only plain customers can be suspended, reactivated, archived or restored",
     const targets = [
         [{ role: "admin" }, 404],
         [{ role: "driver" }, 404],
-        [{ role: null }, 404],
-        [{ role: "user,driver" }, 404],
-        [{ role: "admin,user" }, 409, "CUSTOMER_NOT_EDITABLE"],
     ];
     for (const action of actions) {
         for (const [data, status, code] of targets) {
@@ -206,11 +203,6 @@ test("only plain customers can be suspended, reactivated, archived or restored",
         await refused(admin.id, send(action, admin.id, expected), 404);
         await refused("does-not-exist", send(action, "does-not-exist", expected), 404);
         await refused("a.b", send(action, "a.b", expected), 400);
-
-        // Not even themselves, when the admin also orders
-        await prisma.user.update({ where: { id: admin.id }, data: { role: "user,admin" } });
-        await refused(admin.id, send(action, admin.id, expected), 409, "CUSTOMER_NOT_EDITABLE");
-        await prisma.user.update({ where: { id: admin.id }, data: { role: "admin" } });
     }
 });
 
@@ -339,9 +331,8 @@ test("a version from before any change is refused, even when the status is the s
 
 test("a role given after the review stops the action", async () => {
     const setRole = (role) => (id) => prisma.user.update({ where: { id }, data: { role } });
-    await staleAfter({}, "suspend", setRole("user,driver"), 404, null);
-    await staleAfter({}, "archive", setRole("admin,user"), 409, "CUSTOMER_NOT_EDITABLE");
     await staleAfter({}, "suspend", setRole("driver"), 404, null);
+    await staleAfter({}, "archive", setRole("admin"), 404, null);
 });
 
 test("a temporary ban that ends after the review needs a new look", async () => {

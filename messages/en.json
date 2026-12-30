@@ -1533,7 +1533,7 @@
           "restore": "Restore account",
           "archivedEdit": "An archived driver can't be edited.",
           "notForStatus": "Not available for this account status",
-          "notManageable": "This account is also an administrator, so it can't be suspended, archived or restored here.",
+          "notManageable": "This account isn't only a driver, so it can't be suspended, archived or restored here.",
           "activeDelivery": "This driver has an order in hand. They can't be suspended or archived until it is delivered, fails or is moved to another driver."
         },
         "Notice": {
@@ -1638,7 +1638,7 @@
           "errors": {
             "invalid": "The request wasn't accepted. Check what you entered and try again.",
             "activeOrders": "The account can't be suspended or archived while the driver has an order in hand.",
-            "notManageable": "This account can't be managed here because it is also an administrator.",
+            "notManageable": "This account can't be managed here because it isn't a driver account.",
             "failed": "Something went wrong. Check the account before trying again.",
             "unknown": "We couldn't confirm the change was saved. Check the account before trying again.",
             "stale": "The account was changed by another administrator. Review the details and try again.",

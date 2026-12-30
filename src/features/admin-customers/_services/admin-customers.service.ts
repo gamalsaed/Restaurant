@@ -2,7 +2,7 @@ import "server-only";
 
 import { getPagination } from "@/features/admin-orders/_utils/pagination.utils";
 import type { Prisma } from "@/generated/prisma/client";
-import { isAccountBlocked, withActiveBan, withoutActiveBan, withRole } from "@/lib/permissions";
+import { isAccountBlocked, withActiveBan, withoutActiveBan } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 import { getCustomerAddresses } from "@/shared/_services/address.service";
 import { ConflictError, ServiceError } from "@/shared/_utils/service-error.utils";
@@ -22,11 +22,8 @@ import type {
 import { getExpectedAccount, isAllowedFrom, isSameAccount } from "../_utils/customer.utils";
 
 // The one rule for who customer management covers: the customer role, and no part in deliveries.
-// A driver by role or by having a driver profile is left out of every list, page and action
-const isCustomer = {
-  AND: [withRole("user"), { NOT: withRole("driver") }],
-  driverProfile: { is: null },
-} satisfies Prisma.UserWhereInput;
+// An account with a driver profile is left out of every list, page and action, whatever its role
+const isCustomer = { role: "user", driverProfile: { is: null } } satisfies Prisma.UserWhereInput;
 
 // Who counts in the statistics and the default list. Suspended ones do, archived ones don't
 const customers = { ...isCustomer, archivedAt: null } satisfies Prisma.UserWhereInput;
@@ -34,7 +31,7 @@ const customers = { ...isCustomer, archivedAt: null } satisfies Prisma.UserWhere
 // Any customer, archived ones too. An admin's or a driver's id finds nothing
 const customerWithId = (id: string) => ({ id, ...isCustomer }) satisfies Prisma.UserWhereInput;
 
-// Only plain customers can be changed. Never an admin or a driver, not even one who also orders
+// Only customers can be changed, never the admin's own account
 const canManage = (account: { id: string; role: string | null }, adminId: string) =>
   account.role === "user" && account.id !== adminId;
 
@@ -252,8 +249,6 @@ export async function updateAdminCustomer(
         where: {
           id: customerId,
           ...customers,
-          // The same rule as canManage
-          role: "user",
           NOT: { id: adminId },
           name: expected.name,
           phoneNumber: expected.phoneNumber,

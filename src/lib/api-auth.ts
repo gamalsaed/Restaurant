@@ -4,7 +4,7 @@ import { io } from "next/cache";
 import { headers } from "next/headers";
 import { ApiError } from "@/lib/api-error";
 import { auth } from "@/lib/auth";
-import { isAccountBlocked } from "@/lib/permissions";
+import { isAccountBlocked, isRole, type Role } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 
 async function getActiveUser(requestHeaders: Headers) {
@@ -28,7 +28,7 @@ async function getActiveUser(requestHeaders: Headers) {
         },
     });
     if (!user) throw new ApiError(401, "Unauthorized");
-    if (isAccountBlocked(user)) throw new ApiError(403, "Forbidden");
+    if (isAccountBlocked(user) || !isRole(user.role)) throw new ApiError(403, "Forbidden");
 
     return user;
 }
@@ -39,9 +39,8 @@ export async function requireUser() {
     return getActiveUser(await headers());
 }
 
-function checkRole<T extends { role: string | null }>(user: T, role: "user" | "admin") {
-    // Better Auth saves several roles as "user,admin"
-    if (!user.role?.split(",").includes(role)) throw new ApiError(403, "Forbidden");
+function checkRole<T extends { role: string | null }>(user: T, role: Role) {
+    if (user.role !== role) throw new ApiError(403, "Forbidden");
 
     return user;
 }
@@ -55,7 +54,7 @@ export async function requireAdmin() {
 }
 
 // For routes that change data. It uses the Bearer token or the cookie, never a mix of the two
-async function requireMutation(role: "user" | "admin") {
+async function requireMutation(role: Role) {
     const requestHeaders = new Headers(await headers());
 
     if (/^bearer(\s|$)/i.test(requestHeaders.get("authorization") ?? "")) {

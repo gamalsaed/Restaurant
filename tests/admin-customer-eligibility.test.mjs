@@ -29,17 +29,15 @@ const add = async (data, hasProfile = false) => {
 before(async () => {
     admin = await signUp({ role: "admin" });
     customers.plain = await add({ name: "Plain Customer" });
-    // "non_driver" only ends like the driver role
-    customers.lookalike = await add({ name: "Not A Driver", role: "user,non_driver" });
+    customers.second = await add({ name: "Second Customer" });
     customers.suspended = await add({ name: "Stopped Customer", banned: true });
     customers.archived = await add({ name: "Gone Customer", archivedAt: new Date() });
 
     for (const [kind, role, hasProfile] of [
         ["Only", "driver", true],
-        ["UserFirst", "user,driver", true],
-        ["DriverFirst", "driver,user", true],
         ["ProfileWithoutRole", "user", true],
-        ["RoleWithoutProfile", "driver,user", false],
+        ["RoleWithoutProfile", "driver", false],
+        ["AdminWithProfile", "admin", true],
     ]) {
         for (const [state, data] of [["active", {}], ["suspended", { banned: true }], ["archived", { archivedAt: new Date() }]]) {
             drivers.push(await add({ ...data, role, name: `Courier ${kind} ${state}` }, hasProfile));
@@ -58,8 +56,8 @@ const names = async (params) => (await list(params)).data.map(({ name }) => name
 const only = (...keys) => keys.map((key) => customers[key].name).sort();
 
 test("driver accounts are in no list, search or page", async () => {
-    assert.deepEqual(await names(), only("plain", "lookalike", "suspended"));
-    assert.deepEqual(await names({ status: "ACTIVE" }), only("plain", "lookalike"));
+    assert.deepEqual(await names(), only("plain", "second", "suspended"));
+    assert.deepEqual(await names({ status: "ACTIVE" }), only("plain", "second"));
     assert.deepEqual(await names({ status: "SUSPENDED" }), only("suspended"));
     assert.deepEqual(await names({ status: "ARCHIVED" }), only("archived"));
     for (const status of [{}, { status: "ACTIVE" }, { status: "SUSPENDED" }, { status: "ARCHIVED" }]) {

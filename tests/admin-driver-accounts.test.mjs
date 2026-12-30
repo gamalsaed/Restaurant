@@ -323,18 +323,10 @@ test("bad bodies and extra fields are refused", async () => {
 test("only drivers are found, and administrator accounts are left alone", async () => {
     const expected = { version: new Date().toISOString(), status: "ACTIVE", isSuspended: false };
     const version = new Date().toISOString();
-    for (const { id } of [customer, await addDriver({}, false), await addDriver({ role: "user" }), { id: "does-not-exist" }]) {
+    for (const { id } of [customer, await addDriver({}, false), await addDriver({ role: "user" }), await addDriver({ role: "admin" }), { id: "does-not-exist" }]) {
         for (const action of actions) await refused(() => act(action, id, { body: actionBody(action, expected) }), 404);
         await refused(() => setSwitch(id, false, { version }), 404);
     }
-    for (const role of ["admin,driver", "driver,admin", "user,admin,driver"]) {
-        const { id } = await addDriver({ role });
-        for (const action of actions) await refused(() => change(action, id), 409, "DRIVER_NOT_MANAGEABLE");
-        assert.equal((await details(id)).canManage, false);
-    }
-    const both = await addDriver({ role: "user,driver" });
-    assert.equal((await details(both.id)).canManage, true);
-    await done("suspend", both.id);
 });
 
 test("an action is refused when what the admin reviewed is no longer true", async () => {
@@ -520,14 +512,13 @@ const managedPaths = (userId) => [
     ["update-user", { userId, data: { role: "user" } }],
     ["set-role", { userId, role: "user" }],
     ["set-role", { userId, role: "admin" }],
-    ["set-role", { userId, role: ["admin", "driver"] }],
     ["set-role", { userId, role: "driver" }],
 ];
 
 test("managed drivers can't be changed through the admin plugin", async () => {
     const busy = await addDriver();
     await addOnTheWay(busy.id);
-    const accounts = [busy, await addDriver(suspendedData), await addDriver({ role: "user,driver" })];
+    const accounts = [busy, await addDriver(suspendedData), await addDriver({ archivedAt: new Date() })];
     for (const { id } of accounts) {
         for (const headers of [admin.cookie, admin.bearer]) {
             for (const [path, body] of managedPaths(id)) await assertForbidden(() => adminApi(path, body, headers));
@@ -538,16 +529,12 @@ test("managed drivers can't be changed through the admin plugin", async () => {
 test("the admin plugin can't make half a driver", async () => {
     for (const data of [{}, { role: "admin" }]) {
         const { id } = await signUp(data);
-        for (const role of ["driver", ["user", "driver"], ["admin", "driver"]]) {
-            await assertForbidden(() => adminApi("set-role", { userId: id, role }));
-        }
+        await assertForbidden(() => adminApi("set-role", { userId: id, role: "driver" }));
     }
     const { id } = await signUp({ role: "admin" });
     await assertForbidden(() => adminApi("update-user", { userId: id, data: { role: "driver" } }));
-    for (const [index, role] of ["driver", ["user", "driver"]].entries()) {
-        const body = { email: `made-${index}@example.com`, password, name: "Made Driver", role };
-        await assertForbidden(() => adminApi("create-user", body));
-    }
+    const body = { email: "made-driver@example.com", password, name: "Made Driver", role: "driver" };
+    await assertForbidden(() => adminApi("create-user", body));
 });
 
 test("administrators and customers keep what the admin plugin did for them", async () => {
@@ -556,12 +543,23 @@ test("administrators and customers keep what the admin plugin did for them", asy
     const made = { email: "made-user@example.com", password, name: "Made User", role: "user" };
     assert.equal((await adminApi("create-user", made)).status, 200);
 
-    // An admin who also delivers has no driver page to be managed from
-    const both = await addDriver({ role: "admin,driver" });
+    // An admin with an old driver profile has no driver page to be managed from
+    const both = await addDriver({ role: "admin" });
     assert.equal((await adminApi("ban-user", { userId: both.id })).status, 200);
     assert.equal((await adminApi("unban-user", { userId: both.id })).status, 200);
     assert.equal((await adminApi("update-user", { userId: both.id, data: { name: "New Name" } })).status, 200);
     // But their profile can't be left without the driver role
     await assertForbidden(() => adminApi("set-role", { userId: both.id, role: "admin" }));
     assert.equal((await adminApi("set-role", { userId: both.id, role: "driver" })).status, 200);
+});
+
+test("a delivery in hand also protects an admin with an old driver profile", async () => {
+    const holder = await addDriver({ role: "admin" });
+    await addOnTheWay(holder.id);
+    for (const headers of [admin.cookie, admin.bearer]) {
+        await assertForbidden(() => adminApi("ban-user", { userId: holder.id }, headers));
+        await assertForbidden(() => adminApi("update-user", { userId: holder.id, data: { banned: true } }, headers));
+    }
+    // What doesn't stop them working is still allowed
+    assert.equal((await adminApi("update-user", { userId: holder.id, data: { name: "Still Working" } })).status, 200);
 });

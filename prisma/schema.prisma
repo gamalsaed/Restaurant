@@ -12,7 +12,8 @@ datasource db {
 
 // ---------- Better Auth (username + admin plugins) ----------
 
-// Roles used by the app: user (customer), driver, admin.
+// Every account has exactly one role: user (customer), driver or admin.
+// The database also checks it, with a constraint added by hand in the single_role migration.
 model User {
   id            String   @id
   name          String
@@ -27,7 +28,7 @@ model User {
   displayUsername String?
 
   // admin plugin (do not remove)
-  role       String?   @default("user")
+  role       String    @default("user")
   banned     Boolean?  @default(false)
   banReason  String?
   banExpires DateTime?

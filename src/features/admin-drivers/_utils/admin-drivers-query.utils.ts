@@ -24,14 +24,16 @@ export const isSameListExceptPage = (a: AdminDriversQuery, b: AdminDriversQuery)
 export const adminDriversKeys = {
   // userId is in every key so two accounts on one browser never share data.
   // hideDataOnAccessError needs it to start with "admin" and the userId
-  lists: (userId: string) => ["admin", userId, "drivers", "list"] as const,
+  all: (userId: string) => ["admin", userId, "drivers"] as const,
+  lists: (userId: string) => [...adminDriversKeys.all(userId), "list"] as const,
   list: (userId: string, query: AdminDriversQuery) =>
     [...adminDriversKeys.lists(userId), normalizeQuery(query)] as const,
   detail: (userId: string, driverId: string) =>
-    ["admin", userId, "drivers", "detail", driverId] as const,
+    [...adminDriversKeys.all(userId), "detail", driverId] as const,
   // Apart from the detail, so changing the page doesn't load the profile again
+  histories: (userId: string) => [...adminDriversKeys.all(userId), "history"] as const,
   allHistory: (userId: string, driverId: string) =>
-    ["admin", userId, "drivers", "history", driverId] as const,
+    [...adminDriversKeys.histories(userId), driverId] as const,
   history: (userId: string, driverId: string, page: number) =>
     [...adminDriversKeys.allHistory(userId, driverId), page] as const,
 };

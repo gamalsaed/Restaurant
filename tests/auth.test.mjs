@@ -146,7 +146,6 @@ test("customer Server Actions work for an active customer", async () => {
 for (const [name, data] of Object.entries({
     driver: { role: "driver" },
     admin: { role: "admin" },
-    "account without a role": { role: null },
     "banned customer": { banned: true },
     "temporarily banned customer": { banned: true, banExpires: new Date(Date.now() + 3_600_000) },
     "archived customer": { archivedAt: new Date() },

@@ -24,7 +24,7 @@ import { getPagination } from "@/features/admin-orders/_utils/pagination.utils";
 import { Prisma } from "@/generated/prisma/client";
 import type { DeliveryAttemptStatus } from "@/generated/prisma/enums";
 import { auth } from "@/lib/auth";
-import { hasRole, withActiveBan, withoutActiveBan, withRole } from "@/lib/permissions";
+import { withActiveBan, withoutActiveBan } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 import { ConflictError, ServiceError } from "@/shared/_utils/service-error.utils";
 import type {
@@ -45,7 +45,7 @@ import type {
 
 // Who counts in the statistics and the default list. Suspended ones do, archived ones don't.
 // The list and statistics read DriverProfile, so an account without one is never a driver
-const drivers = { ...withRole("driver"), archivedAt: null } satisfies Prisma.UserWhereInput;
+const drivers = { role: "driver", archivedAt: null } satisfies Prisma.UserWhereInput;
 
 const driverSelect = {
   userId: true,
@@ -68,7 +68,7 @@ const driverSelect = {
 
 // One driver by user id, whatever the account status. Without a profile or the role it isn't one
 const driverWithId = (id: string) =>
-  ({ userId: id, user: withRole("driver") }) satisfies Prisma.DriverProfileWhereInput;
+  ({ userId: id, user: { role: "driver" } }) satisfies Prisma.DriverProfileWhereInput;
 
 const driverNotFound = () => new ServiceError("not-found", "Driver not found");
 
@@ -148,7 +148,7 @@ function toDriver(
 }
 
 function statusFilter(status: AccountStatus | undefined, now: Date): Prisma.UserWhereInput {
-  if (status === "ARCHIVED") return { ...withRole("driver"), archivedAt: { not: null } };
+  if (status === "ARCHIVED") return { role: "driver", archivedAt: { not: null } };
   if (!status) return drivers;
   return { AND: [drivers, status === "ACTIVE" ? withoutActiveBan(now) : withActiveBan(now)] };
 }
@@ -309,7 +309,7 @@ export async function getAdminDriver(driverId: string): Promise<AdminDriver> {
         ...toDriver(driver, countFor, now),
         version,
         availabilityVersion: driver.updatedAt.toISOString(),
-        canManage: !hasRole(driver.user.role, "admin"),
+        canManage: driver.user.role === "driver",
         withdrawnCount: countFor(driverId, "CANCELLED"),
         isAvailable: driver.isAvailable,
         archivedAt: driver.user.archivedAt?.toISOString() ?? null,
@@ -385,7 +385,7 @@ export async function changeDriverAccount(
     async (tx) => {
       // A new sign-in and a new assignment wait here too
       const { user } = await lockDriver(tx, driverId);
-      if (hasRole(user.role, "admin")) {
+      if (user.role !== "driver") {
         throw new ConflictError("DRIVER_NOT_MANAGEABLE", "This account can't be managed here");
       }
 

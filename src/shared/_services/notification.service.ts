@@ -65,7 +65,7 @@ export async function getCustomerNotifications(
   };
 }
 
-// A dual-role account can also have a customer notification for its own order.
+// An admin who ordered back when accounts could have two roles keeps those for the customer feed
 const forAdmin = (adminId: string) =>
   ({
     recipientId: adminId,

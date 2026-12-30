@@ -86,18 +86,16 @@ test("only an active admin gets in, and access is checked before the order", asy
     };
     await refused(null, 401);
     for (const data of [
-        {}, { role: "driver" }, { role: "administrator" }, { role: "admin", banned: true }, { role: "admin", archivedAt: new Date() },
+        {}, { role: "driver" }, { role: "admin", banned: true }, { role: "admin", archivedAt: new Date() },
     ]) await refused(await signUp(data), 403);
     // Not even for their own order
     await refused(customer, 403);
 
-    for (const role of ["admin", "user,admin"]) {
-        const user = await signUp({ role });
-        for (const headers of [user.cookie, user.bearer]) {
-            const result = await adminOrderDetails(order.id, { headers });
-            assert.equal(result.status, 200);
-            assert.equal(result.headers.get("cache-control"), "private, no-store");
-        }
+    const user = await signUp({ role: "admin" });
+    for (const headers of [user.cookie, user.bearer]) {
+        const result = await adminOrderDetails(order.id, { headers });
+        assert.equal(result.status, 200);
+        assert.equal(result.headers.get("cache-control"), "private, no-store");
     }
 });
 

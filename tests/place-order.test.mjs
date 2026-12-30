@@ -131,8 +131,6 @@ test("the web cookie and the mobile token both work", async () => {
     await assertPlaced(place(order(), customer.bearer));
     // An app may keep cookies too, and it has no origin
     await assertPlaced(place(order(), { ...customer.bearer, cookie: customer.cookie.cookie }));
-    const both = await signUp({ phoneNumber, role: "user,driver" });
-    await assertPlaced(place(order({ addressId: await addAddress(both) }), both.cookie));
 });
 
 test("no session, a bad one or an ended one is refused", async () => {
@@ -160,7 +158,7 @@ test("a cookie needs an origin we trust", async () => {
 });
 
 test("only active customers can order", async () => {
-    for (const data of [{ role: "admin" }, { role: "driver" }, { role: "admin,driver" }, { role: "superuser" }, { role: null }, { banned: true }, { archivedAt: new Date() }]) {
+    for (const data of [{ role: "admin" }, { role: "driver" }, { banned: true }, { archivedAt: new Date() }]) {
         const other = await signUp({ phoneNumber });
         await prisma.user.update({ where: { id: other.id }, data });
         for (const headers of [other.cookie, other.bearer]) {
@@ -248,12 +246,12 @@ test("every active admin is told once, and nobody else", async () => {
     const past = new Date(Date.now() - 60_000);
     const future = new Date(Date.now() + 3_600_000);
     const told = [];
-    for (const data of [{ role: "user,admin" }, { role: "admin,driver" }, { role: "user,admin,driver" }, { role: "admin", banned: true, banExpires: past }]) {
+    for (const data of [{ role: "admin" }, { role: "admin", banned: true, banExpires: past }]) {
         told.push((await signUp(data)).id);
     }
     for (const data of [
         { role: "admin", banned: true }, { role: "admin", banned: true, banExpires: future }, { role: "admin", archivedAt: past },
-        { role: "superadmin" }, { role: "user,not_admin" }, { role: "admins,user" }, { role: "driver" }, { role: null },
+        { role: "driver" }, { role: "user" },
     ]) {
         await signUp(data);
     }
@@ -276,19 +274,10 @@ test("with notifications off, or no admins, the order is still saved", async () 
     await prisma.user.update({ where: { id: admin.id }, data: { archivedAt: null } });
 });
 
-test("an admin who orders doesn't see the restaurant's notification in the customer feed", async () => {
-    const both = await signUp({ phoneNumber, role: "user,admin" });
-    const own = await assertPlaced(place(order({ addressId: await addAddress(both) }), both.cookie));
-    assert.deepEqual((await readOrder(own.id)).events[0].notifications.map(({ recipientId }) => recipientId), [admin.id]);
-
-    // They are told about other people's orders, but not in the customer feed
-    const { id } = await assertPlaced(place());
-    assert.ok((await readOrder(id)).events[0].notifications.some(({ recipientId }) => recipientId === both.id));
-    for (const user of [both, customer]) {
-        const { data } = await notifications("GET", "", { headers: user.cookie });
-        assert.deepEqual([data.notifications, data.unreadCount], [[], 0]);
-    }
-    await prisma.user.update({ where: { id: both.id }, data: { role: "user" } });
+test("the restaurant's notification never shows in the customer's feed", async () => {
+    await assertPlaced(place());
+    const { data } = await notifications("GET", "", { headers: customer.cookie });
+    assert.deepEqual([data.notifications, data.unreadCount], [[], 0]);
 });
 
 // ---------- The same order sent again ----------

@@ -443,6 +443,39 @@ test("a changed driver makes both drivers' pages old, and nothing else of theirs
     for (const key of others) assert.equal(client.getQueryState(key).isInvalidated, false, JSON.stringify(key));
 });
 
+test("assigning, trying again and closing a failure make the right driver pages old", async () => {
+    const driverKey = (kind, id, userId = "admin-1") => ["admin", userId, "drivers", kind, id];
+    const list = ["admin", "admin-1", "drivers", "list", { page: 2 }];
+    const chosen = [list, driverKey("detail", "d1"), [...driverKey("history", "d1"), 1]];
+    // Whoever had the failed attempt, and it isn't in the request
+    const earlier = [...driverKey("history", "d9"), 1];
+    const apart = [driverKey("detail", "d9"), driverKey("detail", "d1", "admin-2"), [...driverKey("history", "d1", "admin-2"), 1]];
+    const close = { action: "close-failure", reason: "Gave up" };
+
+    for (const [request, old, fresh] of [
+        [assign, chosen, [earlier, ...apart]],
+        [reassign, [...chosen, earlier], apart],
+        [close, [earlier], [list, driverKey("detail", "d1"), ...apart]],
+    ]) {
+        client.clear();
+        for (const key of [...chosen, earlier, ...apart]) client.setQueryData(key, { data: [] });
+        answer = () => saved(request === close ? "FAILURE_CLOSED" : "ASSIGNED");
+        await act(request);
+        for (const key of old) assert.equal(client.getQueryState(key).isInvalidated, true, `${request.action} ${JSON.stringify(key)}`);
+        for (const key of fresh) assert.equal(client.getQueryState(key).isInvalidated, false, `${request.action} ${JSON.stringify(key)}`);
+    }
+});
+
+test("a lost answer makes every driver page of this admin old, since it may have been saved", async () => {
+    const own = [["admin", "admin-1", "drivers", "detail", "d2"], ["admin", "admin-1", "drivers", "list", { page: 1 }], ["admin", "admin-1", "drivers", "history", "d9", 1]];
+    const other = ["admin", "admin-2", "drivers", "detail", "d2"];
+    for (const key of [...own, other]) client.setQueryData(key, { data: [] });
+    answer = () => { throw new TypeError("Failed to fetch"); };
+    await assert.rejects(act({ action: "replace-driver", driverId: "d1", expectedAttemptId: "t1" }));
+    for (const key of own) assert.equal(client.getQueryState(key).isInvalidated, true, JSON.stringify(key));
+    assert.equal(client.getQueryState(other).isInvalidated, false);
+});
+
 test("choosing the driver who already has the order keeps the dialog open for another one", async () => {
     const { problem, loaded } = await failWith(() => Response.json({ error: "private", code: "DRIVER_ALREADY_ASSIGNED" }, { status: 409 }), undefined, replace);
     assert.deepEqual([problem, isDriverProblem(problem), loaded], ["DRIVER_ALREADY_ASSIGNED", true, ["drivers", "order"]]);

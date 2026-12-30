@@ -39,12 +39,23 @@ export const adminOrderActionOptions = (
       client.invalidateQueries({ queryKey: adminOrdersKeys.lists(userId) }),
     ]);
 
-  // Both drivers' counts and deliveries changed, and the list shows the counts
+  // These drivers' counts and deliveries changed, and the list shows the counts
   const refreshDrivers = (driverIds: string[]) => {
     client.invalidateQueries({ queryKey: adminDriversKeys.lists(userId) });
     for (const driverId of driverIds) {
       client.invalidateQueries({ queryKey: adminDriversKeys.detail(userId, driverId) });
       client.invalidateQueries({ queryKey: adminDriversKeys.allHistory(userId, driverId) });
+    }
+  };
+
+  // What an action leaves old on the drivers' pages
+  const refreshAfter = (request: OrderActionRequest, previousDriverId?: string) => {
+    if ("driverId" in request) {
+      refreshDrivers([request.driverId, ...(previousDriverId ? [previousDriverId] : [])]);
+    }
+    // These two also change how an older failed attempt ended, and its driver isn't in the request
+    if (request.action === "reassign" || request.action === "close-failure") {
+      client.invalidateQueries({ queryKey: adminDriversKeys.histories(userId) });
     }
   };
 
@@ -68,9 +79,11 @@ export const adminOrderActionOptions = (
         const queryKey = adminOrdersKeys.allDriverOptions(userId);
         client.invalidateQueries({ queryKey, refetchType: "none" });
       }
-      if (request.action === "replace-driver") {
-        refreshDrivers([(result as ReplacedDriverResult).previousDriverId, request.driverId]);
-      }
+      const previousDriverId =
+        request.action === "replace-driver"
+          ? (result as ReplacedDriverResult).previousDriverId
+          : undefined;
+      refreshAfter(request, previousDriverId);
       await refresh();
     },
     onError: async (error, { action }) => {
@@ -89,7 +102,11 @@ export const adminOrderActionOptions = (
         if (query) replaceDataWithError(query, error);
         return client.invalidateQueries({ queryKey: adminOrdersKeys.lists(userId) });
       }
-      // It could have been saved even without an answer, so look at the order before another try
+      // It could have been saved even without an answer. Which drivers it touched isn't known then
+      if (isDriverAction(action) || action === "close-failure") {
+        client.invalidateQueries({ queryKey: adminDriversKeys.all(userId) });
+      }
+      // Look at the order before another try
       await refresh();
     },
   });

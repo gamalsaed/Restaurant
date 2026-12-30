@@ -59,11 +59,9 @@ test("only an active admin gets past the heading", async () => {
     for (const data of [{}, { role: "driver" }, { role: "admin", banned: true }, { role: "admin", archivedAt: new Date() }]) {
         await goesTo((await signUp(data)).cookie, "/not-allowed");
     }
-    for (const role of ["admin", "user,admin"]) {
-        const { id, cookie } = await signUp({ role });
-        // This goes to the browser, so only the id
-        assert.deepEqual((await openProtected(cookie)).props, { userId: id });
-    }
+    const { id, cookie } = await signUp({ role: "admin" });
+    // This goes to the browser, so only the id
+    assert.deepEqual((await openProtected(cookie)).props, { userId: id });
 });
 
 test("the page has one heading, with the add button beside it", async () => {
