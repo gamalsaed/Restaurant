@@ -299,6 +299,8 @@ test("extras show their price, and a linked one that isn't ready says so", () =>
 test("a draft can be saved after the first real input", () => {
     const empty = getFormValues();
     const row = { nameAr: "", nameEn: "", price: "", isAvailable: true };
+    // A new product is on sale unless the admin says otherwise. A saved one keeps what it has
+    assert.deepEqual([empty.isAvailable, getFormValues({ ...product, isAvailable: false }).isAvailable], [true, false]);
     for (const change of [{}, { nameAr: "  " }, { kind: "PLATE" }, { variants: [row] }]) assert.equal(hasInput({ ...empty, ...change }), false);
     for (const change of [{ nameEn: "a" }, { basePrice: "5" }, { categoryId: "c1" }, { variants: [{ ...row, price: "5" }] }, { extraIds: ["x"] }, { descriptionAr: "وصف" }]) {
         assert.equal(hasInput({ ...empty, ...change }), true, JSON.stringify(change));

@@ -1192,6 +1192,7 @@ Started from a clean `feat/adminMenuEdit` at `51d37d3` with 621 of 621 tests. Os
 12. `displayOrder` in the products API is the real place in the category, from 1. Saving one puts the product there and renumbers the others, without moving their `updatedAt` (`product-order.service.ts`). A new product starts at 1, a new extra from the window goes last. Drafts and unavailable products have places too. The form sends it only when the admin changed it. Every change to products takes one advisory lock, so two admins can't block each other.
 13. In the list a draft is a faded row, and "Draft" shows next to its name on hover, focus, or always on a touch screen. A published product has no label, only "Unavailable" when it is.
 14. A category can be added from the product form, in the same window as the categories page (`CreateCategoryDialog`). It's saved right away and picked for the product, and nothing typed is lost.
+15. A new product starts as available in the form. The API still needs `isAvailable: true` to be sent.
 
 | State | What the customer sees | Buttons |
 | --- | --- | --- |

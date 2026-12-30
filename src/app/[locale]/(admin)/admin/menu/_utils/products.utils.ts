@@ -76,7 +76,7 @@ export const getFormValues = (product?: AdminProductDetails): ProductInput => ({
   categoryId: product?.category.id ?? "",
   kind: product?.kind ?? "SANDWICH",
   basePrice: product?.basePrice ?? "",
-  isAvailable: product?.isAvailable ?? false,
+  isAvailable: product?.isAvailable ?? true,
   isFeatured: product?.isFeatured ?? false,
   displayOrder: product?.displayOrder ?? 1,
   variants:
