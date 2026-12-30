@@ -10,6 +10,9 @@ export type AdminCategory = {
   updatedAt: string;
 };
 
+// Sent with a 409. The first is for an edit, the second for a new order
+export type CategoryConflictCode = "CATEGORY_CHANGED" | "CATEGORY_ORDER_CHANGED";
+
 export type AdminCategoriesResponse = {
   success: true;
   data: AdminCategory[];

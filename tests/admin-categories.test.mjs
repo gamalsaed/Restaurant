@@ -310,7 +310,7 @@ test("an old copy can't replace newer changes", async () => {
     const saved = await find(old.id);
 
     const second = await update(old.id, changes(old, { nameAr: "التاني" }));
-    assert.deepEqual([second.status, Object.keys(second.data)], [409, ["error"]]);
+    assert.deepEqual([second.status, Object.keys(second.data), second.data.code], [409, ["error", "code"], "CATEGORY_CHANGED"]);
     assert.equal(second.headers.get("cache-control"), "private, no-store");
     assert.deepEqual(await find(old.id), saved);
 
@@ -414,13 +414,18 @@ test("a database failure while editing gives a plain 500", async (t) => {
 });
 
 const reorder = (body, headers = admin.bearer) => adminCategories("PUT", "", { headers, body });
+const savedIds = async () => (await getAdminCategories()).map(({ id }) => id);
+const assertOrderConflict = ({ status, data, headers }) => {
+    assert.deepEqual([status, Object.keys(data), data.code], [409, ["error", "code"], "CATEGORY_ORDER_CHANGED"]);
+    assert.equal(headers.get("cache-control"), "private, no-store");
+};
 
 test("the new order is saved as 1, 2, 3 and nothing else changes", async () => {
     const a = await addOld("a", { displayOrder: 0 });
     const b = await addOld("b", { displayOrder: 0, isActive: false });
     const c = await addOld("c", { displayOrder: 40 });
 
-    const { status, data, headers } = await reorder({ ids: [c.id, a.id, b.id] });
+    const { status, data, headers } = await reorder({ ids: [c.id, a.id, b.id], expectedIds: [a.id, b.id, c.id] });
     assert.equal(status, 200);
     assert.equal(headers.get("cache-control"), "private, no-store");
     assert.deepEqual(data, { success: true, data: await getAdminCategories() });
@@ -433,26 +438,159 @@ test("the new order is saved as 1, 2, 3 and nothing else changes", async () => {
 
 test("an order that doesn't match the saved categories is refused", async () => {
     const [a, b] = [await addOld("a"), await addOld("b", { displayOrder: 2 })];
-    for (const ids of [[a.id], [b.id, a.id, "made-up"], [b.id, "made-up"], [b.id, b.id], [b.id, a.id, a.id]]) {
-        const { status, data } = await reorder({ ids });
-        assert.deepEqual([status, Object.keys(data)], [409, ["error"]], ids.join());
+    // The admin's page doesn't know the same categories as the database
+    for (const ids of [[a.id], [b.id, a.id, "made-up"], [b.id, "made-up"], ["made-up"]]) {
+        assertOrderConflict(await reorder({ ids, expectedIds: ids }));
+        assertOrderConflict(await reorder({ ids, expectedIds: ids.toReversed() }));
     }
-    for (const body of [undefined, {}, [], { ids: [] }, { ids: "a" }, { ids: [5, null] }, { ids: ["bad\u0000id"] }]) {
-        assert.equal((await reorder(body)).status, 400, JSON.stringify(body));
+    const expectedIds = [a.id, b.id];
+    const bad = [[], "a", [5, null], ["bad\u0000id"], undefined, null];
+    for (const body of [
+        undefined, {}, [], { ids: expectedIds }, { expectedIds },
+        ...bad.flatMap((ids) => [{ ids, expectedIds }, { ids: expectedIds, expectedIds: ids }]),
+        // A category twice, missing or unknown
+        ...[[b.id, b.id], [b.id, a.id, a.id], [a.id], [b.id, "made-up"], [b.id, a.id, "made-up"]].map((ids) => ({ ids, expectedIds })),
+        { ids: [a.id, a.id], expectedIds: [a.id, a.id] },
+    ]) {
+        const { status, data } = await reorder(body);
+        assert.deepEqual([status, data], [400, { error: "Invalid data" }], JSON.stringify(body));
     }
     assert.deepEqual([await find(a.id), await find(b.id)], [a, b]);
 });
 
+test("two admins who saw the same order can't replace each other's move", async () => {
+    const other = await signUp({ role: "admin" });
+    const [a, b, c] = [await addOld("a"), await addOld("b", { displayOrder: 2 }), await addOld("c", { displayOrder: 3 })];
+    const expectedIds = [a.id, b.id, c.id];
+    const first = [c.id, a.id, b.id];
+    globalThis.revalidatedTags = [];
+    assert.equal((await reorder({ ids: first, expectedIds })).status, 200);
+    assertOrderConflict(await reorder({ ids: [b.id, a.id, c.id], expectedIds }, other.cookie));
+    // Even when both want the same order, the second admin has to see it first
+    assertOrderConflict(await reorder({ ids: first, expectedIds }, other.cookie));
+    assert.deepEqual(await savedIds(), first);
+    assert.equal(globalThis.revalidatedTags.length, 1);
+
+    // After loading the new order it works
+    assert.equal((await reorder({ ids: [b.id, c.id, a.id], expectedIds: first }, other.cookie)).status, 200);
+    assert.deepEqual(await savedIds(), [b.id, c.id, a.id]);
+});
+
+test("only one of many moves at the same moment wins", async () => {
+    const all = [];
+    for (const [index, slug] of ["a", "b", "c", "d"].entries()) all.push((await addOld(slug, { displayOrder: index + 1 })).id);
+    const orders = all.slice(1).map((id) => [id, ...all.filter((other) => other !== id)]);
+    const results = await Promise.all(orders.map((ids) => reorder({ ids, expectedIds: all })));
+    assert.deepEqual(results.map(({ status }) => status).sort(), [200, 409, 409]);
+    assert.deepEqual(await savedIds(), orders[results.findIndex(({ status }) => status === 200)]);
+});
+
+test("a category added or removed since then refuses the move", async () => {
+    const [a, b] = [await addOld("a"), await addOld("b", { displayOrder: 2 })];
+    const move = { ids: [b.id, a.id], expectedIds: [a.id, b.id] };
+    const { data: { data: added } } = await create(draft);
+    assertOrderConflict(await reorder(move));
+    assert.deepEqual(await savedIds(), [a.id, b.id, added.id]);
+
+    await prisma.category.delete({ where: { id: added.id } });
+    await prisma.category.delete({ where: { id: b.id } });
+    assertOrderConflict(await reorder(move));
+    assert.deepEqual(await savedIds(), [a.id]);
+});
+
+test("fast moves of one admin each start from the one before, and stop after a failure", async () => {
+    const [a, b, c] = [(await addOld("a")).id, (await addOld("b", { displayOrder: 2 })).id, (await addOld("c", { displayOrder: 3 })).id];
+    const orders = [[a, b, c], [b, a, c], [b, c, a], [c, b, a]];
+    for (const [index, ids] of orders.slice(1).entries()) assert.equal((await reorder({ ids, expectedIds: orders[index] })).status, 200);
+    assert.deepEqual(await savedIds(), [c, b, a]);
+
+    // The first of these never arrived, so the one after it can't be saved either
+    assertOrderConflict(await reorder({ ids: [a, b, c], expectedIds: [b, c, a] }));
+    assert.deepEqual(await savedIds(), [c, b, a]);
+});
+
+test("a rename doesn't refuse a move, and a move doesn't refuse a rename", async () => {
+    const [a, b] = [await addOld("a"), await addOld("b", { displayOrder: 2 })];
+    const renamed = await update(a.id, changes(a));
+    assert.equal(renamed.status, 200);
+    assert.equal((await reorder({ ids: [b.id, a.id], expectedIds: [a.id, b.id] })).status, 200);
+    // The window that was opened before the move
+    assert.equal((await update(b.id, changes(b))).status, 200);
+    // An old name is still refused after a move
+    assert.equal((await update(a.id, changes(a))).data.code, "CATEGORY_CHANGED");
+    assert.deepEqual(await savedIds(), [b.id, a.id]);
+});
+
 test("only an active admin changes the order", async () => {
     const [a, b] = [await addOld("a"), await addOld("b", { displayOrder: 2 })];
-    const ids = [b.id, a.id];
+    const move = { ids: [b.id, a.id], expectedIds: [a.id, b.id] };
     const { cookie: expired, id } = await signUp({ role: "admin" });
     await prisma.session.updateMany({ where: { userId: id }, data: { expiresAt: new Date(0) } });
-    for (const headers of [{}, { authorization: "Bearer made-up" }, expired]) assert.equal((await reorder({ ids }, headers)).status, 401);
+    for (const headers of [{}, { authorization: "Bearer made-up" }, expired]) assert.equal((await reorder(move, headers)).status, 401);
     for (const data of [{}, { role: "driver" }, { role: "administrator" }, { role: "admin", banned: true }, { role: "admin", archivedAt: new Date() }]) {
         const { cookie, bearer } = await signUp(data);
-        for (const headers of [cookie, bearer]) assert.equal((await reorder({ ids, role: "admin" }, headers)).status, 403);
+        for (const headers of [cookie, bearer]) assert.equal((await reorder({ ...move, role: "admin" }, headers)).status, 403);
     }
     assert.deepEqual([await find(a.id), await find(b.id)], [a, b]);
-    assert.equal((await reorder({ ids }, admin.cookie)).status, 200);
+    assert.equal((await reorder(move, admin.cookie)).status, 200);
 });
+
+// Every request that changes something goes through the same checks
+const mutations = {
+    POST: async () => ({ body: draft, done: 201 }),
+    PATCH: async () => {
+        const old = await addOld(`edit-${crypto.randomUUID()}`);
+        return { query: `?id=${old.id}`, body: changes(old), done: 200 };
+    },
+    PUT: async () => {
+        await addOld(`move-${crypto.randomUUID()}`);
+        await addOld(`move-${crypto.randomUUID()}`);
+        const expectedIds = await savedIds();
+        return { body: { ids: expectedIds.toReversed(), expectedIds }, done: 200 };
+    },
+};
+for (const [method, prepare] of Object.entries(mutations)) {
+    const setUp = async () => {
+        const { query = "", body, done } = await prepare();
+        const send = (options) => adminCategories(method, query, { body, ...options });
+        const old = await rows();
+        const assertRefused = async (options, ...answer) => {
+            const { status, data, headers } = await send(options);
+            assert.deepEqual([status, data], answer, JSON.stringify(options));
+            assert.equal(headers.get("cache-control"), "private, no-store");
+            assert.deepEqual(await rows(), old);
+        };
+        return { send, assertRefused, body, done };
+    };
+
+    test(`${method}: another site can't use the admin's cookie`, async () => {
+        const { send, assertRefused, done } = await setUp();
+        const { cookie } = admin.cookie;
+        for (const origin of [undefined, "https://evil.example", "http://localhost:3000.evil.example", "http://localhost:3001", "https://localhost:3000", "null", ""]) {
+            await assertRefused({ headers: { cookie, ...(origin !== undefined && { origin }) } }, 403, { error: "Forbidden" });
+        }
+        assert.equal((await send({ headers: admin.cookie })).status, done);
+    });
+
+    test(`${method}: a bad Bearer token never falls back to the cookie`, async () => {
+        const { send, assertRefused, done } = await setUp();
+        for (const authorization of ["Bearer made-up", `Bearer ${admin.rawToken}`, "Bearer", "bearer x"]) {
+            await assertRefused({ headers: { ...admin.cookie, authorization } }, 401, { error: "Unauthorized" });
+        }
+        const customer = await signUp();
+        await assertRefused({ headers: { ...admin.cookie, ...customer.bearer } }, 403, { error: "Forbidden" });
+        // A mobile app sends no origin
+        assert.equal((await send({ headers: admin.bearer })).status, done);
+    });
+
+    test(`${method}: only JSON is read, and only after the admin check`, async () => {
+        const { send, assertRefused, body, done } = await setUp();
+        const type = (value) => ({ ...admin.cookie, "content-type": value });
+        for (const text of ["{", " ", "null", "{}{}"]) await assertRefused({ text, headers: type("application/json") }, 400, { error: "Invalid data" });
+        for (const value of ["text/plain", "application/x-www-form-urlencoded", "application/jsonx"]) {
+            await assertRefused({ text: JSON.stringify(body), headers: type(value) }, 415, { error: "Only JSON is supported" });
+        }
+        await assertRefused({ text: "{", headers: { "content-type": "text/plain" } }, 401, { error: "Unauthorized" });
+        assert.equal((await send({ text: JSON.stringify(body), headers: type("Application/JSON; charset=utf-8") })).status, done);
+    });
+}

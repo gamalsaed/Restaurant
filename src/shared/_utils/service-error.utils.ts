@@ -1,6 +1,7 @@
+import type { CategoryConflictCode } from "../_types/admin-categories.types";
 import type { DeliveryProblem } from "../_types/delivery-zone.types";
 
-export type ServiceErrorCode = "not-found" | "conflict" | DeliveryProblem;
+export type ServiceErrorCode = "not-found" | DeliveryProblem;
 
 // An expected failure in a service. The API turns it into a status, the web into a translated message.
 // Clients can see the message, so keep private details out of it
@@ -31,7 +32,7 @@ export type DriverConflictCode =
 // The request is fine, but what is saved now doesn't allow it
 export class ConflictError extends Error {
   constructor(
-    public readonly code: ConflictCode | DriverConflictCode,
+    public readonly code: ConflictCode | DriverConflictCode | CategoryConflictCode,
     message: string,
   ) {
     super(message);

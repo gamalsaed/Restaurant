@@ -11,8 +11,8 @@ import {
   hideDataOnAccessError,
   shouldRetry,
 } from "@/features/admin-orders/_utils/admin-orders-query.utils";
-import type { CategoryData } from "@/shared/_schemas/admin-categories.schema";
-import type { AdminCategory } from "@/shared/_types/admin-categories.types";
+import type { CategoriesOrder, CategoryData } from "@/shared/_schemas/admin-categories.schema";
+import type { AdminCategoriesResponse, AdminCategory } from "@/shared/_types/admin-categories.types";
 import { fetchCategories, reorderCategories, saveCategory } from "../_services/categories-client.service";
 
 export const categoriesOptions = (userId: string) =>
@@ -52,6 +52,9 @@ const applyOrder = (categories: AdminCategory[], ids: string[]) =>
     return category ? [{ ...category, displayOrder: index + 1 }] : [];
   });
 
+// The last list that came from the server, not the one a move shows before it's saved
+type MoveContext = { server: { list: AdminCategoriesResponse | undefined } };
+
 export const reorderCategoriesOptions = (client: QueryClient, userId: string) => {
   const { queryKey } = categoriesOptions(userId);
   const mutationKey = ["reorder-categories"];
@@ -62,14 +65,26 @@ export const reorderCategoriesOptions = (client: QueryClient, userId: string) =>
     networkMode: "always",
     // One after the other, so the last move is the one that stays
     scope: { id: "reorder-categories" },
-    onMutate: (ids) => {
+    onMutate: ({ ids }: CategoriesOrder): MoveContext => {
+      // Moves that wait for each other share one, because the later ones start from an order that isn't saved yet
+      const waiting = client.getMutationCache().findAll({ mutationKey, status: "pending" });
+      const server = waiting.map(({ state }) => (state.context as MoveContext | undefined)?.server).find(Boolean);
+      const context = { server: server ?? { list: client.getQueryData(queryKey) } };
+
       // Show the new order right away. A list that is still loading would bring the old one back
       void client.cancelQueries({ queryKey });
       client.setQueryData(queryKey, (old) => old && { ...old, data: applyOrder(old.data, ids) });
+      return context;
     },
-    onSettled: () => {
-      // Another move is waiting, so the server doesn't have the final order yet
-      if (client.isMutating({ mutationKey }) === 1) void client.invalidateQueries({ queryKey });
+    onSuccess: (saved, _order, { server }) => {
+      server.list = saved;
+    },
+    onSettled: (_saved, _error, _order, context) => {
+      // Another move is waiting. If this one failed the server refuses that one too, its expectedIds were never saved
+      if (client.isMutating({ mutationKey }) !== 1) return;
+      // Back to what the server has, even if asking for the list again fails
+      if (context) client.setQueryData(queryKey, context.server.list);
+      void client.invalidateQueries({ queryKey });
     },
   });
 };

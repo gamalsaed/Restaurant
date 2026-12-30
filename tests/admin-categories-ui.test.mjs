@@ -260,33 +260,75 @@ test("saving sends the category once and asks for the list again, whatever the a
     }
 });
 
+const { queryKey: listKey } = categoriesOptions("admin-1");
+const listOf = (ids) => ids.map((id, index) => ({ ...category, id, displayOrder: index + 1 }));
+const shownIds = () => client.getQueryData(listKey).data.map(({ id }) => id).join("");
+const move = (ids, expectedIds) =>
+    client.getMutationCache().build(client, reorderCategoriesOptions(client, "admin-1")).execute({ ids: [...ids], expectedIds: [...expectedIds] });
+const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
+const accept = (ids) => Response.json({ success: true, data: listOf([...ids]) });
+const refuse = (status) => Response.json({ error: "private detail" }, { status });
+
 test("a move shows right away, moves are sent one by one, and the list is asked for after the last", async () => {
-    const { queryKey } = categoriesOptions("admin-1");
-    const shown = () => client.getQueryData(queryKey).data.map(({ id, displayOrder }) => id + displayOrder);
-    const move = (ids) => client.getMutationCache().build(client, reorderCategoriesOptions(client, "admin-1")).execute(ids);
-    show(["a", "b", "c"].map((id, index) => ({ ...category, id, displayOrder: index + 1 })));
-
+    show(listOf(["a", "b", "c"]));
     const finish = [];
-    answer = () => new Promise((resolve) => finish.push(() => resolve(Response.json({ success: true, data: [] }))));
-    const first = move(["b", "a", "c"]);
-    const second = move(["b", "c", "a"]);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.deepEqual(shown(), ["b1", "c2", "a3"]);
+    answer = () => new Promise((resolve) => finish.push(resolve));
+    const first = move("bac", "abc");
+    await tick();
+    const second = move("bca", "bac");
+    await tick();
+    assert.deepEqual(client.getQueryData(listKey).data.map(({ id, displayOrder }) => id + displayOrder), ["b1", "c2", "a3"]);
     assert.equal(requests.length, 1);
-    assert.deepEqual([requests[0].method, requests[0].url, JSON.parse(requests[0].body)], ["PUT", "/api/admin/categories", { ids: ["b", "a", "c"] }]);
+    const { method, url, body } = requests[0];
+    assert.deepEqual([method, url, JSON.parse(body)], ["PUT", "/api/admin/categories", { ids: ["b", "a", "c"], expectedIds: ["a", "b", "c"] }]);
 
-    finish[0]();
+    finish[0](accept("bac"));
     await first;
-    assert.equal(client.getQueryState(queryKey).isInvalidated, false);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    finish[1]();
+    // Still the last move, not the answer of the first
+    assert.equal(shownIds(), "bca");
+    assert.equal(client.getQueryState(listKey).isInvalidated, false);
+    await tick();
+    finish[1](accept("bca"));
     await second;
-    assert.deepEqual(JSON.parse(requests[1].body), { ids: ["b", "c", "a"] });
-    assert.equal(client.getQueryState(queryKey).isInvalidated, true);
+    assert.deepEqual(JSON.parse(requests[1].body), { ids: ["b", "c", "a"], expectedIds: ["b", "a", "c"] });
+    assert.equal(shownIds(), "bca");
+    assert.equal(client.getQueryState(listKey).isInvalidated, true);
+});
 
-    // A failure asks for the list again, and that brings the saved order back
-    show([category]);
-    answer = () => Response.json({ error: "private detail" }, { status: 409 });
-    await assert.rejects(move([category.id]), (error) => error.cause === 409);
-    assert.equal(client.getQueryState(queryKey).isInvalidated, true);
+test("a refused move goes back to the server's order and is never sent again", async () => {
+    for (const fail of [() => refuse(409), () => refuse(500), () => Promise.reject(new TypeError("offline"))]) {
+        requests = [];
+        show(listOf(["a", "b", "c"]));
+        answer = fail;
+        await assert.rejects(move("cab", "abc"), (error) => !error.message.includes("private"));
+        await tick();
+        assert.equal(shownIds(), "abc");
+        assert.equal(client.getQueryState(listKey).isInvalidated, true);
+        assert.equal(requests.length, 1);
+    }
+});
+
+test("when one of several fast moves fails, the list shows the last order that was really saved", async () => {
+    show(listOf(["a", "b", "c"]));
+    const answers = [accept("bac"), refuse(500), refuse(409)];
+    answer = async () => {
+        await tick();
+        return answers.shift();
+    };
+    const moves = [];
+    for (const [ids, expectedIds] of [["bac", "abc"], ["bca", "bac"], ["cba", "bca"]]) {
+        moves.push(move(ids, expectedIds));
+        await Promise.resolve().then(() => new Promise(setImmediate));
+    }
+    const results = await Promise.allSettled(moves);
+    assert.deepEqual(results.map(({ status }) => status), ["fulfilled", "rejected", "rejected"]);
+    // The third still says it expects the order that failed, so the server can refuse it
+    assert.deepEqual(JSON.parse(requests[2].body).expectedIds, ["b", "c", "a"]);
+    assert.equal(shownIds(), "bac");
+    assert.equal(client.getQueryState(listKey).isInvalidated, true);
+
+    // The next one starts clean
+    answer = () => accept("abc");
+    await move("abc", "bac");
+    assert.equal(shownIds(), "abc");
 });

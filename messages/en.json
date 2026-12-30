@@ -892,7 +892,8 @@
         "error": "We couldn't load the categories. Please try again.",
         "moveCategory": "Move category {name}, now in place {place}. Use the up and down arrows.",
         "moved": "Category {name} is now in place {place} of {total}",
-        "orderError": "We couldn't save the order. Check the list, then try again."
+        "orderError": "We couldn't save the order. Check the list, then try again.",
+        "orderConflict": "The saved order changed since you last saw it, so your move wasn't saved. Check the list, then move the category again."
       },
       "Form": {
         "add": "Add category",

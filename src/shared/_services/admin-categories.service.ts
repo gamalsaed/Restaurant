@@ -2,10 +2,10 @@ import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
-import type { CategoryChanges, CategoryData } from "../_schemas/admin-categories.schema";
+import type { CategoriesOrder, CategoryChanges, CategoryData } from "../_schemas/admin-categories.schema";
 import type { AdminCategory } from "../_types/admin-categories.types";
 import { toSlug } from "../_utils/category-slug.utils";
-import { ServiceError } from "../_utils/service-error.utils";
+import { ConflictError, ServiceError } from "../_utils/service-error.utils";
 
 const categorySelect = {
   id: true,
@@ -34,8 +34,10 @@ const toAdminCategory = (category: CategoryRow): AdminCategory => ({
 // Check requireAdmin before calling any of these
 
 // Includes inactive categories
-export async function getAdminCategories(): Promise<AdminCategory[]> {
-  const categories = await prisma.category.findMany({
+export async function getAdminCategories(
+  db: Prisma.TransactionClient = prisma,
+): Promise<AdminCategory[]> {
+  const categories = await db.category.findMany({
     orderBy: categoryOrder,
     select: categorySelect,
   });
@@ -82,21 +84,28 @@ export async function updateCategory(
     if (!hasCode(error, "P2025")) throw error;
     const exists = await prisma.category.findUnique({ where: { id }, select: { id: true } });
     throw exists
-      ? new ServiceError("conflict", "Category was changed by someone else")
+      ? new ConflictError("CATEGORY_CHANGED", "Category was changed by someone else")
       : new ServiceError("not-found", "Category not found");
   }
 }
 
-// Numbers the categories 1, 2, 3... in the order of the ids
-export async function reorderCategories(ids: string[]): Promise<AdminCategory[]> {
-  const saved = await prisma.category.findMany({ select: { id: true } });
-  if (saved.length !== ids.length || !saved.every(({ id }) => ids.includes(id))) {
-    throw new ServiceError("conflict", "The list of categories has changed");
-  }
-  // Raw, so it's one query and updatedAt stays: moving a category must not refuse an open edit of its name
-  await prisma.$executeRaw`
-    UPDATE "Category" SET "displayOrder" = sorted.place
-    FROM unnest(${ids}::text[]) WITH ORDINALITY AS sorted(id, place)
-    WHERE "Category".id = sorted.id`;
-  return getAdminCategories();
+// Numbers the categories 1, 2, 3... in the order of the ids, if the saved order is still expectedIds
+export async function reorderCategories({ ids, expectedIds }: CategoriesOrder): Promise<AdminCategory[]> {
+  return prisma.$transaction(async (tx) => {
+    // Other moves, edits and new categories wait here until this one is saved, reading doesn't.
+    // Locking only the rows would let a new category in after the check
+    await tx.$executeRaw`LOCK TABLE "Category" IN SHARE ROW EXCLUSIVE MODE`;
+
+    const saved = await tx.category.findMany({ orderBy: categoryOrder, select: { id: true } });
+    if (saved.length !== expectedIds.length || saved.some(({ id }, index) => id !== expectedIds[index])) {
+      throw new ConflictError("CATEGORY_ORDER_CHANGED", "The order of the categories has changed");
+    }
+
+    // Raw, so it's one query and updatedAt stays: moving a category must not refuse an open edit of its name
+    await tx.$executeRaw`
+      UPDATE "Category" SET "displayOrder" = sorted.place
+      FROM unnest(${ids}::text[]) WITH ORDINALITY AS sorted(id, place)
+      WHERE "Category".id = sorted.id`;
+    return getAdminCategories(tx);
+  });
 }

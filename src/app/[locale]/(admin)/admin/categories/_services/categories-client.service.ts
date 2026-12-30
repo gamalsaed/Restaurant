@@ -1,4 +1,4 @@
-import type { CategoryData } from "@/shared/_schemas/admin-categories.schema";
+import type { CategoriesOrder, CategoryData } from "@/shared/_schemas/admin-categories.schema";
 import type {
   AdminCategoriesResponse,
   AdminCategory,
@@ -17,11 +17,11 @@ async function getJson<T>(options: RequestInit, query = ""): Promise<T> {
 export const fetchCategories = (signal?: AbortSignal) =>
   getJson<AdminCategoriesResponse>({ signal });
 
-export const reorderCategories = (ids: string[]) =>
+export const reorderCategories = (order: CategoriesOrder) =>
   getJson<AdminCategoriesResponse>({
     method: "PUT",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify(order),
   });
 
 // Adds a new category, or changes the one that was opened

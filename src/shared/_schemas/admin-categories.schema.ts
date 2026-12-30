@@ -36,9 +36,22 @@ export const categoryChangesSchema = categorySchema.extend({
 
 export const categoryIdSchema = z.string().trim().min(1).max(100).regex(/^\P{Cc}*$/u);
 
-// Every category, from the first to the last
-export const categoriesOrderSchema = z.object({ ids: z.array(categoryIdSchema).min(1).max(1000) });
+// Every category once, from the first to the last
+const orderSchema = z
+  .array(categoryIdSchema)
+  .min(1)
+  .max(1000)
+  .refine((ids) => new Set(ids).size === ids.length);
+
+// expectedIds is the order the admin saw before the move, so a new order can't replace one they never saw
+export const categoriesOrderSchema = z
+  .object({ ids: orderSchema, expectedIds: orderSchema })
+  .refine(({ ids, expectedIds }) => {
+    const expected = new Set(expectedIds);
+    return ids.length === expected.size && ids.every((id) => expected.has(id));
+  });
 
 export type CategoryInput = z.input<typeof categorySchema>;
 export type CategoryData = z.output<typeof categorySchema>;
+export type CategoriesOrder = z.output<typeof categoriesOrderSchema>;
 export type CategoryChanges = z.output<typeof categoryChangesSchema>;

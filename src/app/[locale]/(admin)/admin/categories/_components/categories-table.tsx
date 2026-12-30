@@ -35,7 +35,10 @@ export function CategoriesTable({ userId }: { userId: string }) {
   const { draggedIds, handlers } = useDragOrder(saved?.map(({ id }) => id) ?? [], (ids, id) => {
     const name = saved?.find((category) => category.id === id)?.nameAr ?? "";
     setAnnouncement(t("moved", { name, place: ids.indexOf(id) + 1, total: ids.length }));
-    reorder(ids, { onError: () => toast.error(t("orderError")) });
+    reorder(
+      { ids, expectedIds: saved?.map((category) => category.id) ?? [] },
+      { onError: ({ cause }) => toast.error(t(cause === 409 ? "orderConflict" : "orderError")) },
+    );
   });
   // While a row is held only the numbers change, the hook slides the rows
   const shown = useMemo(

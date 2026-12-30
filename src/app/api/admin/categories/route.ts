@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { connection, type NextRequest } from "next/server";
-import { requireAdmin } from "@/lib/api-auth";
+import { requireAdmin, requireAdminMutation } from "@/lib/api-auth";
+import { readJsonBody } from "@/lib/api-body";
 import { handleApiError } from "@/lib/api-error";
 import {
     categoriesOrderSchema,
@@ -21,9 +22,6 @@ import type {
 
 // Protected, admins only
 
-// Broken JSON becomes null, so it fails validation instead of giving a 500
-const readBody = (request: NextRequest) => request.json().catch(() => null);
-
 // The next customer gets the new menu. updateTag only works in Server Actions
 const refreshMenu = () => revalidateTag("categories", { expire: 0 });
 
@@ -35,8 +33,8 @@ async function listCategories() {
 }
 
 async function addCategory(request: NextRequest) {
-    await requireAdmin();
-    const data = categorySchema.parse(await readBody(request));
+    await requireAdminMutation();
+    const data = categorySchema.parse(await readJsonBody(request));
 
     const body: AdminCategoryResponse = { success: true, data: await createCategory(data) };
     refreshMenu();
@@ -44,9 +42,9 @@ async function addCategory(request: NextRequest) {
 }
 
 async function editCategory(request: NextRequest) {
-    await requireAdmin();
+    await requireAdminMutation();
     const id = categoryIdSchema.parse(request.nextUrl.searchParams.get("id"));
-    const changes = categoryChangesSchema.parse(await readBody(request));
+    const changes = categoryChangesSchema.parse(await readJsonBody(request));
 
     const body: AdminCategoryResponse = { success: true, data: await updateCategory(id, changes) };
     refreshMenu();
@@ -54,10 +52,10 @@ async function editCategory(request: NextRequest) {
 }
 
 async function orderCategories(request: NextRequest) {
-    await requireAdmin();
-    const { ids } = categoriesOrderSchema.parse(await readBody(request));
+    await requireAdminMutation();
+    const order = categoriesOrderSchema.parse(await readJsonBody(request));
 
-    const body: AdminCategoriesResponse = { success: true, data: await reorderCategories(ids) };
+    const body: AdminCategoriesResponse = { success: true, data: await reorderCategories(order) };
     refreshMenu();
     return Response.json(body);
 }
