@@ -4,6 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { notFound } from "next/navigation";
+import { ReorderButton } from "@/features/reorder/_components/reorder-button";
 import { Link } from "@/i18n/navigation";
 import { OrderStatusBadge } from "@/shared/components/order-status-badge";
 import { AccountShell } from "../../_components/account-shell";
@@ -72,6 +73,13 @@ async function OrderDetails({ number }: OrderDetailsProps) {
       >
         {t("track")}
       </Link>
+      {order.status === "DELIVERED" && (
+        <ReorderButton
+          orderId={order.id}
+          variant="outline"
+          className="w-full sm:w-auto sm:self-start"
+        />
+      )}
 
       <dl className="flex flex-col gap-3.5 text-sm">
         {rows.map(({ label, value }) => (

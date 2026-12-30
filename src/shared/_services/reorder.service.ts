@@ -19,9 +19,12 @@ export async function getReorder(customerId: string, orderId: string): Promise<R
           productNameAr: true,
           productNameEn: true,
           variantNameAr: true,
+          variantNameEn: true,
           weightGrams: true,
           quantity: true,
           customerNotes: true,
+          // Only compared with today's total
+          lineTotal: true,
           product: { select: { slug: true } },
           extras: {
             orderBy: { id: "asc" },

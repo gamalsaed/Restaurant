@@ -1,6 +1,7 @@
 import type { NewCartItem } from "@/app/[locale]/(customer)/cart/_types/cart.types";
+import { checkoutItemSchema } from "../_schemas/checkout.schema";
 import type { CheckoutProduct } from "../_types/checkout.types";
-import type { ReorderItems, SavedOrderItem } from "../_types/reorder.types";
+import type { ReorderItems, ReorderPriceChange, SavedOrderItem } from "../_types/reorder.types";
 import { priceCheckout } from "./checkout-pricing.utils";
 import { CheckoutError } from "./service-error.utils";
 
@@ -34,13 +35,14 @@ function toCartItem(item: SavedOrderItem, products: CheckoutProduct[]): NewCartI
   };
 }
 
-// The same check as checkout, so nothing gets into the cart that can't be ordered
-function canOrder(item: NewCartItem, products: CheckoutProduct[], now: number) {
+// The item's total today, or null when it can't be ordered. The same checks as checkout,
+// so nothing gets into the cart that it would refuse
+function getLineTotal(item: NewCartItem, products: CheckoutProduct[], now: number) {
+  if (!checkoutItemSchema.safeParse(item).success) return null;
   try {
-    priceCheckout([item], products, 0, now);
-    return true;
+    return priceCheckout([item], products, 0, now).items[0].lineTotal;
   } catch (error) {
-    if (error instanceof CheckoutError) return false;
+    if (error instanceof CheckoutError) return null;
     throw error;
   }
 }
@@ -52,10 +54,32 @@ export function getReorderItems(
   now: number,
 ): ReorderItems {
   const result: ReorderItems = { items: [], unavailable: [] };
+  const priceChanges: ReorderPriceChange[] = [];
   for (const saved of savedItems) {
+    const name = { nameAr: saved.productNameAr, nameEn: saved.productNameEn };
     const item = toCartItem(saved, products);
-    if (item && canOrder(item, products, now)) result.items.push(item);
-    else result.unavailable.push({ nameAr: saved.productNameAr, nameEn: saved.productNameEn });
+    const currentTotal = item && getLineTotal(item, products, now);
+    if (!item || !currentTotal) {
+      result.unavailable.push(name);
+      continue;
+    }
+
+    // Both are text with two decimals, so no rounding gets in the way
+    const previousTotal = saved.lineTotal.toFixed(2);
+    if (previousTotal !== currentTotal) {
+      const { variantNameAr, variantNameEn, weightGrams, quantity } = saved;
+      priceChanges.push({
+        ...name,
+        variantNameAr,
+        variantNameEn,
+        weightGrams,
+        quantity,
+        itemIndex: result.items.length,
+        previousTotal,
+        currentTotal,
+      });
+    }
+    result.items.push(item);
   }
-  return result;
+  return priceChanges.length > 0 ? { ...result, priceChanges } : result;
 }

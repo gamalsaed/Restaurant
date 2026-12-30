@@ -13,7 +13,11 @@ const { buildingNumber, floor, apartment, landmark, deliveryNotes } = addressSch
 const optionalDetail = (schema: typeof floor) =>
   schema.transform((value) => value ?? null).refine(isCleanText);
 
-const checkoutItemSchema = z.strictObject({
+// Checkout refuses more lines, or more pieces of one line
+export const maxCartItems = 50;
+export const maxItemQuantity = 100;
+
+export const checkoutItemSchema = z.strictObject({
   productSlug: identifier,
   variantId: identifier.nullish().transform((value) => value ?? null),
   weightGrams: z.int().positive().nullish().transform((value) => value ?? null),
@@ -29,7 +33,7 @@ const checkoutItemSchema = z.strictObject({
     .nullish()
     .transform((value) => value || null)
     .refine(isCleanText),
-  quantity: z.int().positive().max(100),
+  quantity: z.int().positive().max(maxItemQuantity),
 });
 
 // Only what the customer chooses. Strict, so a request that also sends a price or a customer id is refused
@@ -40,7 +44,7 @@ export const checkoutInputSchema = z.strictObject({
   apartment: optionalDetail(apartment),
   landmark: optionalDetail(landmark),
   deliveryNotes: optionalDetail(deliveryNotes),
-  items: z.array(checkoutItemSchema).min(1).max(50),
+  items: z.array(checkoutItemSchema).min(1).max(maxCartItems),
 });
 
 // Same rules as sign-up and the profile page. Older accounts can still have no phone

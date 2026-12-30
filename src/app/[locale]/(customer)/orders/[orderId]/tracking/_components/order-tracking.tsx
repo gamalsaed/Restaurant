@@ -4,10 +4,10 @@ import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ReorderButton } from "@/features/reorder/_components/reorder-button";
 import { Link } from "@/i18n/navigation";
 import type { CustomerOrderDetails } from "@/shared/_types/customer-order.types";
 import { SavedOrderCards } from "@/shared/components/saved-order-cards";
-import { ReorderButton } from "./reorder-button";
 import { TrackingStateDetails } from "./tracking-state-details";
 import { TrackingTimeline } from "./tracking-timeline";
 

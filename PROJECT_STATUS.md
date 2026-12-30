@@ -836,3 +836,65 @@ Planned for the whole feature: placing real orders, confirmation, status trackin
 - The restaurant's timezone is read when the page opens, not by the polling.
 
 **Testing:** left to the project owner/Codex. Nothing was run and no tests were written.
+
+### Customer Following Up — TASK 13: One reorder for tracking and order details — written, not tested
+
+TASKS 11 and 12 were skipped by the owner: the account's order history and details already cover them.
+
+**What was already there**
+- A protected reorder used by the tracking screen: `requireCustomer`, only the customer's own `DELIVERED` order, matching by saved database ids, checked with checkout's `priceCheckout`. It reads only.
+- An unused `OrderAgainButton` and `toCartItems` in the account folder, which put old items in the cart without any check.
+
+**What changed**
+- The reorder UI moved to `src/features/reorder/`: `_actions/reorder.actions.ts`, `_hooks/use-reorder.ts`, `_components/reorder-button.tsx` and `reorder-dialog.tsx`, `_types/reorder.types.ts`, `_utils/reorder-cart.utils.ts`. The server logic stays in `src/shared` (`reorder.service.ts`, `reorder.utils.ts`, `reorder.types.ts`).
+- The tracking screen and `/account/orders/[number]` use the same `ReorderButton` with `order.id`, for `DELIVERED` only.
+- `tracking/_actions/reorder.actions.ts` is now a one-line re-export, kept because the tests import it.
+- Removed: `OrderAgainButton`, `toCartItems`, the account types only they used, `AccountPage.orders.orderAgain`, and the `partial` message.
+- `checkout.schema.ts` now exports the item schema and names the limits (100 pieces a line, 50 lines). Checkout behaves the same.
+
+**Price changes**
+- For each item that can be ordered, the saved `lineTotal` is compared with today's `lineTotal` from `priceCheckout`, for the same choices and quantity. Extras, weight and today's discount are in it, delivery is not.
+- Both are two-decimal text, so there is no floating-point comparison. Higher and lower totals are both shown.
+- The result gets an optional `priceChanges`, missing when nothing changed. Old totals are only shown, the cart still takes today's prices.
+
+**Unavailable items**
+- Left out whole, never altered: a missing or unavailable product, category, variant or extra, an extra no longer offered, a weight not sold, an unverified price, or anything the checkout item schema refuses.
+
+**What the customer sees**
+- Everything available at the same prices: added, then `/cart`.
+- Something unavailable, a changed price, or an item over the cart's limits: one dialog with all of it. Cancel leaves the cart as it is.
+- Nothing to add: a message, the cart is untouched and there is no redirect.
+- A failed request: a message, the cart is untouched and the button works again.
+
+**Cart**
+- Never cleared. Items go through the same `addItem` as the rest of the site, so equal choices merge.
+- An item that would take a line over 100 or the cart over 50 lines is not added, and is never cut down.
+- If another tab changes the cart while the dialog is open and the result differs, the customer is asked again.
+- Nothing is added after the customer leaves the page, and leaving closes the dialog. Refs stop a double click from adding twice.
+
+**Catalog limitation: reorder does not work with the current menu**
+- The sample menu has `null` product, variant and extra ids, so every item is unavailable and the customer gets the “can’t be reordered” message.
+- In production `getCheckoutProducts` throws `CATALOG_NOT_READY`, with the same message. That guard is unchanged.
+- So adding to the cart, the dialog and the price changes cannot be reached in the running app today.
+
+**Still needed**
+- A database catalog behind `getCheckoutProducts` with real product, variant and extra ids, availability and verified prices, using the same slugs as the `Product` table.
+- Orders placed from the sample menu have no ids and stay impossible to reorder.
+
+**Manual verification**
+Possible now:
+- [ ] A delivered order shows “Reorder” on tracking and on its details page, other statuses don't.
+- [ ] Pressing it shows the “can’t be reordered” message, and the cart and page stay as they were.
+- [ ] Offline, it shows the failure message, and works again once back online.
+- [ ] Arabic and English, phone and desktop.
+
+Needs the real catalog:
+- [ ] Same prices: items are added to what is already in the cart, then `/cart` opens.
+- [ ] A raised and a lowered price (also by a discount, an extra and a weight) show the old and new totals.
+- [ ] Unavailable items and changed prices show in one dialog. Cancel and Escape change nothing.
+- [ ] A line already near 100, or a cart near 50 lines.
+- [ ] Double clicks on “Reorder” and “Add to cart” add once.
+- [ ] Leaving while the request runs, or with the dialog open, adds nothing.
+- [ ] The dialog with keyboard only, right to left, and a long list on a small phone.
+
+**Testing:** left to the project owner/Codex. Nothing was run, and no tests were written or changed.
