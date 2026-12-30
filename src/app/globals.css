@@ -156,3 +156,45 @@
     @apply font-sans;
   }
 }
+
+/* The scrollbars of the operations board only */
+.board-scrollbar {
+  --board-thumb: #C9B5A5;
+  --board-thumb-hover: var(--muted-foreground);
+  --board-thumb-active: #59443B;
+}
+
+.board-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.board-scrollbar::-webkit-scrollbar-track,
+.board-scrollbar::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.board-scrollbar::-webkit-scrollbar-button {
+  display: none;
+}
+
+.board-scrollbar::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: var(--board-thumb);
+}
+
+.board-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--board-thumb-hover);
+}
+
+.board-scrollbar::-webkit-scrollbar-thumb:active {
+  background: var(--board-thumb-active);
+}
+
+/* For Firefox. Chrome would drop the rules above if it got these too */
+@supports not selector(::-webkit-scrollbar) {
+  .board-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--board-thumb) transparent;
+  }
+}

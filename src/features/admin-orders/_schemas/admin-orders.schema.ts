@@ -38,6 +38,8 @@ export const adminOrdersQuerySchema = z
       .date()
       .refine((value) => value >= "0001-01-01", "Invalid date")
       .optional(),
+    // Counted back from now, so it isn't the same as today's date
+    createdWithin: z.enum(["24h"]).optional(),
     sort: z.enum(["asc", "desc"]).default("desc"),
     sortBy: z.enum(["createdAt", "number", "total"]).default("createdAt"),
   })

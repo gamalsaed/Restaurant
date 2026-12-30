@@ -14,6 +14,7 @@ import type {
 } from "../_types/admin-order-drivers.types";
 import type { AdminOrderDetailsResponse } from "../_types/admin-order-details.types";
 import type {
+  AdminOrderListItem,
   AdminOrdersQuery,
   AdminOrdersResponse,
   DeliveryOptionsResponse,
@@ -32,6 +33,26 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
 
 export const fetchAdminOrders = (filters: AdminOrdersQuery, signal?: AbortSignal) =>
   getJson<AdminOrdersResponse>(`/api/admin/orders?${serializeAdminOrdersQuery(filters)}`, signal);
+
+// The API gives 100 at most, so the board reads every page. Newest first matters here:
+// an order that arrives in between only repeats one, it can't push one past the next page
+export async function fetchBoardOrders(signal?: AbortSignal) {
+  const orders = new Map<string, AdminOrderListItem>();
+  let page = 1;
+  let hasNextPage = true;
+
+  while (hasNextPage) {
+    const { data, pagination } = await fetchAdminOrders(
+      { page, limit: 100, sort: "desc", sortBy: "createdAt", createdWithin: "24h" },
+      signal,
+    );
+    for (const order of data) orders.set(order.id, order);
+    hasNextPage = pagination.hasNextPage;
+    page += 1;
+  }
+
+  return [...orders.values()];
+}
 
 export async function fetchAdminOrderDetails(orderId: string, signal?: AbortSignal) {
   // A broken link. It fails the way the API would answer, without asking it

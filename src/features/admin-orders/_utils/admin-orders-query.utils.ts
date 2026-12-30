@@ -15,6 +15,7 @@ const normalizeFilters = (filters: AdminOrdersQuery): AdminOrdersQuery => ({
   status: getChoice(filters.status),
   driverId: getChoice(filters.driverId),
   date: getChoice(filters.date),
+  createdWithin: filters.createdWithin,
   sort: filters.sort,
   sortBy: filters.sortBy,
 });
@@ -48,6 +49,8 @@ export const adminOrdersKeys = {
   lists: (userId: string) => [...adminOrdersKeys.orders(userId), "list"] as const,
   list: (userId: string, filters: AdminOrdersQuery) =>
     [...adminOrdersKeys.lists(userId), normalizeFilters(filters)] as const,
+  // Under "lists", so an order action makes the board get old too
+  board: (userId: string) => [...adminOrdersKeys.lists(userId), "board"] as const,
   detail: (userId: string, orderId: string) =>
     [...adminOrdersKeys.orders(userId), "detail", orderId] as const,
   action: (userId: string, orderId: string) =>

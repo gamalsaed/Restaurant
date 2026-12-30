@@ -1,5 +1,5 @@
 import { queryOptions, skipToken, useQuery } from "@tanstack/react-query";
-import { fetchAdminOrders } from "../_services/admin-orders-client.service";
+import { fetchAdminOrders, fetchBoardOrders } from "../_services/admin-orders-client.service";
 import type { AdminOrdersQuery } from "../_types/admin-orders.types";
 import {
   adminOrdersKeys,
@@ -13,6 +13,20 @@ type UseAdminOrdersOptions = {
   userId: string | undefined;
   filters: AdminOrdersQuery;
 };
+
+// Orders change all the time, so the table and the board refresh the same way
+const liveOrders = (userId: string) => ({
+  // They get old faster than the default
+  staleTime: 10 * 1000,
+  gcTime: 5 * 60 * 1000,
+  refetchInterval: ({ state }: { state: { error: Error | null } }) => {
+    const status = state.error?.cause;
+    return userId && status !== 401 && status !== 403 ? 10_000 : false;
+  },
+  refetchIntervalInBackground: false,
+  refetchOnWindowFocus: "always" as const,
+  retry: shouldRetry,
+});
 
 export const adminOrdersOptions = ({ userId = "", filters }: UseAdminOrdersOptions) =>
   queryOptions({
@@ -31,18 +45,22 @@ export const adminOrdersOptions = ({ userId = "", filters }: UseAdminOrdersOptio
         previousUserId === userId && isSameListExceptPage(previousFilters, filters);
       return isSameList ? previousData : undefined;
     },
-    // Orders change all the time, so they get old faster than the default
-    staleTime: 10 * 1000,
-    gcTime: 5 * 60 * 1000,
-    refetchInterval: ({ state }) => {
-      const status = state.error?.cause;
-      return userId && status !== 401 && status !== 403 ? 10_000 : false;
-    },
-    refetchIntervalInBackground: false,
-    refetchOnWindowFocus: "always",
-    retry: shouldRetry,
+    ...liveOrders(userId),
   });
 
 export function useAdminOrders(options: UseAdminOrdersOptions) {
   return useQuery(adminOrdersOptions(options));
+}
+
+// userId comes from the session the server checked
+export const boardOrdersOptions = (userId: string) =>
+  queryOptions({
+    queryKey: adminOrdersKeys.board(userId),
+    queryFn: (context) =>
+      hideDataOnAccessError(context, userId, fetchBoardOrders(context.signal)),
+    ...liveOrders(userId),
+  });
+
+export function useBoardOrders(userId: string) {
+  return useQuery(boardOrdersOptions(userId));
 }
