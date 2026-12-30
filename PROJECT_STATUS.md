@@ -1442,3 +1442,105 @@ No change to polling. Data keeps loading during a drag, the board draws the copy
 - [ ] Offline before the drop, and between confirm and the answer.
 - [ ] Start a keyboard drag, click a sidebar link, come back: no card left floating.
 - [ ] `npm test`, `npx tsc --noEmit`, `npx eslint src tests`.
+
+## 15. Reports and Analytics (ANL)
+
+On `feat/reportsAndAnalysis`, started from `ee33d15`. **Uncommitted**, waits for an independent review. "Verified" means checked by the author, not approved.
+
+**It works on test data only. Real sales stay "not available" until someone builds the missing delivery steps below.**
+
+### Missing delivery steps (outside this phase)
+
+No code in the repo writes these, so whoever builds the driver flow must, in one transaction:
+
+| Event | Must write |
+| --- | --- |
+| Delivered | `Order.status = DELIVERED`, `Order.deliveredAt`, `DeliveryAttempt.status = DELIVERED`, `completedAt` |
+| Failed | `Order.status = FAILED_DELIVERY`, `DeliveryAttempt.status = FAILED`, `completedAt`, `failureReason` |
+| Cash collected | `Order.paymentStatus = COLLECTED`. There is no column for when it was collected, so a cash report needs a schema decision first |
+
+`prisma/sample-notifications.mjs` makes a `DELIVERED` order without `deliveredAt`. The page counts such orders apart and warns about them.
+
+### Decisions (approved by Osama)
+
+1. Sales are the `subtotal` of `DELIVERED` orders by `deliveredAt`, without the delivery fee. Unpaid ones count: these are completed sales, not collected cash.
+2. Days are the restaurant's timezone. The week is Sunday to Saturday. The chosen day is today unless another is picked, and all three cards follow it.
+3. Categories: saved `categoryNameAr` and `lineTotal`, the top 3 and the rest. Only the Arabic name is saved, so English shows it too.
+4. Products: the number of different orders, top 3. Extras aren't products. A deleted product goes by its saved name.
+5. Completed orders: the latest 2, with `total`, which includes delivery.
+6. Statuses: the current status of orders **created** in the period. Failure reasons: the latest failed attempt of the ones that are `FAILED_DELIVERY` now.
+7. Drivers: attempts by `completedAt`, ranked by most completed, then fewest failed, then lowest driver number. The page and the normal API show 10 and the full count.
+8. `null` means the system never recorded such data. Zero means it did, and there was none.
+9. The CSV has the same figures as the page (section, item, measure, value), not one row per order. Only its driver list is longer: it has every driver (ANL-FIX).
+
+So "Delivered" (by creation) can differ from sales (by delivery), and failed attempts from failed orders.
+
+### Files
+
+- `src/shared/`: `_services/admin-report.service.ts` (all queries), `_schemas/`, `_types/` and `_utils/admin-report.*` (input, answer, calendar and CSV rules).
+- `src/app/api/admin/reports/route.ts` and `export/route.ts`: `GET ?date=YYYY-MM-DD&period=day|week|month`, the file also takes `locale=ar|en`. Admins only, cookie or Bearer, `private, no-store`.
+- `src/app/[locale]/(admin)/admin/reports/`: the page, `export/`, `error.tsx` and their components.
+- Changed: `messages/{ar,en}.json` (`Admin.Reports`, and the sidebar no longer says all figures are samples), `admin-breadcrumbs.tsx`, `tests/setup.mjs`, `tests/helpers.mjs`.
+
+### Checklist
+
+| ID | State | Evidence | Next |
+| --- | --- | --- | --- |
+| 01A–01B | verified | Clean start, decisions and missing steps above | 02A |
+| 02A–02B | verified | Tests: bad, repeated and future values, both Cairo clock changes, leap day, end of year, another timezone | 03A |
+| 03A–03B | verified | Tests: 60 + 40 + fee 15 gives 100, cents, unpaid, no date, weight and extras | 04A |
+| 04A–04B | verified | Tests: repeated lines, ties, renamed and deleted products | 05A |
+| 05A–05B | verified | Tests: all statuses, two failures, given back, failed then delivered, archived driver | 06A |
+| 06A | verified | One `RepeatableRead` transaction with 8 queries, speed below | 06B |
+| 06B | verified | API tests: 200, 400, 401, 403, 500, no private data | 07A |
+| 07A–07B | verified | Browser: sidebar, period, reload, Back, quick changes, orders link | 08A |
+| 08A–08B | verified | Browser: real download in both languages, its 24 figures match the page. Opened in Excel | 09A |
+| 09A–09B | verified | Browser: 360 to 1440 px, keyboard, missing data, empty, error, retry | 10A |
+| 10A | verified | See Checks | 10B |
+| 10B | verified | Diff read, nothing committed | Independent review |
+
+### Checks
+
+- `npm test`: 713 of 713. New: 15 calculation and API tests, 10 UI tests. Typegen, `tsc --noEmit`, `eslint src tests` and `git diff --check` are clean.
+- `npm run build` and `next start` in a separate copy, in-memory database, no `.env`. That copy used one database connection (`max: 1`), because PGlite mixes up parallel ones.
+- Browser on that build: 360, 390, 414, 768, 1024 and 1440 px in both languages, no sideways scroll and every control at least 44 px high.
+- Speed: 100,000 orders, 300,000 items, 95,000 attempts, median in PGlite: day 138 ms, week 164 ms, month 569 ms.
+- An index on `DeliveryAttempt.completedAt` took about 50 ms off each. **Not added**, it needs a migration and approval.
+
+### Known limits
+
+- Not run on a real PostgreSQL server, a remote database, a real phone, Safari or with a screen reader.
+- Compared with the written Figma description, not with the Figma screens.
+- Browser Back can show the numbers from the last visit. The page shows when they were read.
+- Excel on a computer that uses `;` as its list separator may open the file in one column. Use Data > From Text/CSV there.
+
+### Follow-up: driver ranking and the full CSV (ANL-FIX, 2026-12-30)
+
+Two problems from the independent review. **Uncommitted**, waits for another review. The checks above are from before this follow-up.
+
+- **Wrong text:** the page said drivers are ranked by the number of attempts. The ranking was right and didn't change, the text now says it in both languages, also with 10 drivers or fewer.
+- **Cut file:** the CSV silently left out driver 11 and later. The export route now calls `getAdminReport(..., { allDrivers: true })`. It's the same query and order without the limit. No request parameter can turn it on, unknown ones are ignored.
+
+| ID | State | Evidence | Next |
+| --- | --- | --- | --- |
+| FIX-01 | verified | Original code: 712 of 713, see below. The new tests failed on it: 4 failed, 25 passed | FIX-02 |
+| FIX-02 | verified | 5 completed and 0 failed comes before 4 and 20, a tie across places 10 and 11 goes by number | FIX-03 |
+| FIX-03 | verified | 12 drivers: normal list 10, total 12, file 12 drivers and 24 rows in the exact order | FIX-04 |
+| FIX-04 | verified | Tests: 0, 1, 10, 11 and 12 drivers, same names, archived, edges of the week, no end time, assigned, cancelled, retry, reassigned, formula, quotes | FIX-05 |
+| FIX-05 | verified | See below | FIX-06 |
+| FIX-06 | verified | Diff read, nothing committed | Independent review |
+
+- **Final code:** `npm test` 717 of 717, exit code 0. Typegen, `tsc --noEmit`, `eslint src tests`, `git diff --check` and `npm run build` pass, in a separate copy without `.env`.
+- **Browser, production build:** 360, 768 and 1440 px in both languages with 12 drivers. The downloaded file was compared with a ranking written by hand.
+- **Speed in PGlite, 100,000 attempts in a month, median:** 20 drivers, normal 95 ms and file 96 ms. 2,000 drivers, 173 ms and 191 ms, a 274 KB file. The file is built in memory.
+- `tests/setup.mjs`: a test can now ask for the real translations. Without asking nothing changes.
+
+**The one failure on the original code:** `the number is the product's real place` in `tests/admin-products.test.mjs`, not a report test. It saves four products at once over the tests' single connection, and one waited longer than Prisma's default 2 seconds to start (`P2028`, so a 500). In that slow run (396 s) the test took 17 s. Alone it passed 3 of 3 in about 5 s, and in the final run (155 s) it took 2 s. So it depends on how busy the computer is. **Not changed:** a longer `maxWait` for the tests' client in `tests/setup.mjs` should fix it, and needs approval. The reviewer's 3 failures were never named, so nobody can say they were this one.
+
+### Follow-up: the calendar in the site's colours (2026-12-31)
+
+- The browser's own calendar can't be styled, so the reports page and the orders date filter now use shadcn's `Calendar`. Choosing a day applies it at once, there is no "Show" or "Apply" button.
+- New: `src/components/ui/calendar.tsx` and `src/app/[locale]/(admin)/_components/day-calendar.tsx` (used by both). New package, approved by Osama: `react-day-picker`. It brings `date-fns` with it.
+- shadcn's file didn't pass `ref` to the day's button, so the arrow keys did nothing. Fixed in our copy: keep `ref={ref}` when updating it.
+- Reports close the days after today. The orders filter has no limits, as before.
+- A date can't be typed any more, and older months are reached one by one with the arrows.
