@@ -7,8 +7,7 @@ import type {
   OrderItemExtra,
 } from "@/generated/prisma/client";
 
-// What checkout needs to know about a product, wherever the menu is stored.
-// Database ids are null while the menu doesn't have them, never made up
+// What checkout needs to know about a product
 export type CheckoutProduct = Pick<
   Product,
   | "slug"
@@ -21,23 +20,23 @@ export type CheckoutProduct = Pick<
   | "discountStartsAt"
   | "discountEndsAt"
 > & {
-  productId: string | null;
+  productId: string;
   // Null when the category is missing or turned off, then the product can't be ordered
   categoryNameAr: string | null;
-  // Published and available. Null means the menu can't tell
-  isAvailable: boolean | null;
+  // Published and available
+  isAvailable: boolean;
   variants: (Pick<
     Product["variants"][number],
     "id" | "nameAr" | "nameEn" | "price" | "priceVerified" | "isAvailable"
   > & {
     // The id above is the one in the cart, this one is the database row
-    variantId: string | null;
+    variantId: string;
   })[];
   extras: (Pick<Product, "slug" | "nameAr" | "nameEn"> & {
-    productId: string | null;
+    productId: string;
     // Null when it is missing or not confirmed
     price: number | null;
-    isAvailable: boolean | null;
+    isAvailable: boolean;
   })[];
 };
 

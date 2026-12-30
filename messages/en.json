@@ -20,8 +20,7 @@
     "discounts": "Discounts",
     "categories": "Pick a category",
     "featured": "Featured picks",
-    "fullMenu": "See the full menu",
-    "sampleData": "Sample data and prices for preview only"
+    "fullMenu": "See the full menu"
   },
   "MenuPage": {
     "metaTitle": "Menu | El Beida Abu Shahd",
@@ -39,7 +38,9 @@
     "count": "{count, plural, =0 {No dishes} one {# dish} other {# dishes}}",
     "emptyTitle": "No dishes found",
     "emptyDescription": "Try another name or pick a different category.",
-    "showAll": "Show the full menu"
+    "showAll": "Show the full menu",
+    "noDishesTitle": "The menu is empty for now",
+    "noDishesDescription": "No dishes are available right now. Please check back soon."
   },
   "ProductCard": {
     "menuPreview": "Menu preview",
@@ -106,7 +107,6 @@
     "delivery": "Delivery fee",
     "deliveryPending": "Depends on your area",
     "total": "Total before delivery",
-    "sampleData": "Sample data and prices, for preview only",
     "checkout": "Continue to checkout",
     "continueShopping": "Back to the menu",
     "empty": {
@@ -216,8 +216,7 @@
       "weight": "{grams, number} g",
       "delivery": "Delivery fee",
       "total": "Total",
-      "price": "EGP {price, number}",
-      "sampleData": "Sample data and prices, for preview only"
+      "price": "EGP {price, number}"
     }
   },
   "CheckoutPage": {
@@ -250,8 +249,7 @@
       "delivery": "Delivery fee",
       "deliveryPending": "Depends on your area",
       "total": "Total",
-      "totalBeforeDelivery": "Total before delivery",
-      "sampleData": "Sample data and prices, for preview only"
+      "totalBeforeDelivery": "Total before delivery"
     },
     "loadError": "We couldn’t load your order details. Please try again.",
     "confirm": "Confirm order",
@@ -296,7 +294,6 @@
         "MINIMUM_ORDER_NOT_REACHED": "The smallest order is EGP {price, number} before delivery. Add more items to continue.",
         "EMPTY_CART": "Your cart is empty. Add items to continue.",
         "CUSTOMER_INFO_INCOMPLETE": "We need your name and a valid mobile number to deliver the order.",
-        "CATALOG_NOT_READY": "The menu can’t take online orders yet. Please try again later.",
         "PRODUCT_NOT_FOUND": "“{item}” is no longer on the menu. Remove it to continue.",
         "PRODUCT_UNAVAILABLE": "“{item}” isn’t available now. Remove it to continue.",
         "PRODUCT_PRICE_UNVERIFIED": "The price of “{item}” isn’t confirmed yet. Remove it to continue.",

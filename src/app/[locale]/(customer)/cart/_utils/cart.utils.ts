@@ -1,5 +1,5 @@
 import type { DiscountedProduct } from "@/app/[locale]/(customer)/products/_types/product.types";
-import { applyDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
+import { applyDiscount, supportedWeights } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import type { CartItem, CartLine, NewCartItem } from "../_types/cart.types";
 
 // Same formula as lineTotal in the OrderItem table, for one piece.
@@ -30,11 +30,28 @@ export function getUnitPrice(
   );
 }
 
+// The menu can change after something went into the cart. An item that doesn't fit it any more
+// is left out, never priced as something close to it
+function isStillOffered({ variantId, weightGrams, extraSlugs }: CartItem, product: DiscountedProduct) {
+  const isChoiceOffered =
+    product.pricingType === "VARIANT"
+      ? product.variants.some((variant) => variant.id === variantId && variant.isAvailable)
+      : variantId === null;
+  const isWeightSold =
+    product.pricingType === "WEIGHT"
+      ? supportedWeights.some((grams) => grams === weightGrams)
+      : weightGrams === null;
+  const areExtrasOffered = extraSlugs.every((slug) =>
+    product.extras.some((extra) => extra.slug === slug),
+  );
+  return isChoiceOffered && isWeightSold && areExtrasOffered;
+}
+
 // The cart only saves the choices, so get the name and price from the menu
 export function getCartLines(items: CartItem[], products: DiscountedProduct[]): CartLine[] {
   return items.flatMap((item) => {
     const product = products.find(({ slug }) => slug === item.productSlug);
-    if (!product) return [];
+    if (!product || !isStillOffered(item, product)) return [];
 
     const { variantId, weightGrams, extraSlugs } = item;
     const unitPrice = getUnitPrice(product, variantId, weightGrams, extraSlugs);

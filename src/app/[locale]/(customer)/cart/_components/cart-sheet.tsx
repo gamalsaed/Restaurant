@@ -9,6 +9,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { MissingItemsAlert } from "@/app/[locale]/(customer)/checkout/_components/missing-items-alert";
 import { DiscountContext } from "@/app/[locale]/(customer)/_components/discount-provider";
 import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import { Link } from "@/i18n/navigation";
@@ -22,9 +23,10 @@ import { CartSummary } from "./cart-summary";
 export function CartSheet({ products, open, onOpenChange, staysOnPage }: CartSheetProps) {
   const t = useTranslations("CartPage");
   const isEnglish = useLocale() === "en";
-  const { items } = useContext(CartContext);
+  const { items, removeItems } = useContext(CartContext);
   const now = useContext(DiscountContext);
   const lines = getCartLines(items, products.map((product) => checkDiscount(product, now)));
+  const missingItems = items.filter(({ id }) => !lines.some((line) => line.item.id === id));
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -39,6 +41,13 @@ export function CartSheet({ products, open, onOpenChange, staysOnPage }: CartShe
         </SheetHeader>
 
         <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto px-5 pb-5">
+          {missingItems.length > 0 && (
+            <MissingItemsAlert
+              count={missingItems.length}
+              onRemove={() => removeItems(missingItems)}
+            />
+          )}
+
           {lines.map((line) => (
             <CartItemCard key={line.item.id} {...line} />
           ))}
@@ -51,9 +60,11 @@ export function CartSheet({ products, open, onOpenChange, staysOnPage }: CartShe
               </Link>
             </CartSummary>
           ) : (
-            <p className="py-10 text-center text-[15px] text-muted-foreground">
-              {t("empty.title")}
-            </p>
+            missingItems.length === 0 && (
+              <p className="py-10 text-center text-[15px] text-muted-foreground">
+                {t("empty.title")}
+              </p>
+            )
           )}
 
           <Link

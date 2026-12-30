@@ -969,3 +969,82 @@ Orders placed from the sample menu keep their `null` ids and still can't be reor
 **Testing:** left to the project owner/Codex. No tests, type check, lint, build, server or database command was run.
 
 Docs used (the copies shipped with the installed Next.js, in `node_modules/next/dist/docs/`): [use cache](https://nextjs.org/docs/app/api-reference/directives/use-cache), [cacheLife](https://nextjs.org/docs/app/api-reference/functions/cacheLife), [empty generateStaticParams](https://nextjs.org/docs/messages/empty-generate-static-params).
+
+### Customer Following Up — TASK 13.2: The menu comes only from the database — written, not tested
+
+This replaces the “Which menu is used” and sample menu parts of TASK 13.1.
+
+**Removed**
+- The sample products, categories, extras, choices and prices in `product.service.ts`, `sampleMenu`, and `hasDatabaseMenu`.
+- The `isSample` and `SampleProduct` types, the “sample data” notes on home, cart and checkout, and their translation keys, including an unused one under the account orders.
+- The `CATALOG_NOT_READY` code and its messages. It only stopped sample prices being charged.
+- Reorder's `unavailable` error answer, which only that code could raise. An order with nothing to add still shows the same message.
+
+Product images in `public/images/products` and the sample contact details are unchanged.
+
+**How the catalog works now**
+- `menu.service.ts` is the only place that reads the menu tables.
+- Pages: `getMenu` / `getProducts` in `product.service.ts`. Home, menu, product page and customization, cart, cart sheet, checkout page, customer layout and discount times all use these.
+- Checkout, placing an order and reorder: `getCheckoutProducts`, never cached, inside the order's transaction.
+- Availability rules, identifiers and price checks are the ones listed in TASK 13.1. A discount of 0% now shows no badge.
+
+**Empty database**
+- Home shows the hero and “the menu is empty”, the menu page shows the same message without search and filters.
+- A product address shows “not found”. Saved cart items are reported as not orderable, with a button to remove them.
+- Checkout answers `PRODUCT_NOT_FOUND` for any item.
+- Home leaves out the “combos” and “featured” headings when there is nothing for them.
+
+**Errors**
+A failed query is not replaced with anything. Pages show the existing `[locale]/error.tsx` screen, which has no database details. A build without a reachable database fails.
+
+**Cache**
+- The customer menu uses `"use cache"` with `stale: 300, revalidate: 60, expire: 300`. A database change shows without restarting the dev server: after about a minute, one request still gets the old menu while it is refreshed, and the next gets the new one. Moving between pages in the browser can keep the old one for up to 5 minutes.
+- There is no `cacheTag`, because nothing in the app changes products yet. An admin product screen should add a tag and `updateTag`.
+- Checkout and reorder always read the database.
+
+**Old carts**
+- A saved item is priced only if it fits today's menu exactly: the product, an available choice, a weight that is sold, and every extra. Otherwise it is left out, and the cart, cart sheet and checkout offer to remove it. Other items stay.
+- Old sample choice ids (`fino`, `spicy`, `small`…) don't match database ids, so those items can't be ordered.
+- An old item with no choice and no extras still counts if the database has a product with the same slug.
+- The cart button's number still includes items that can't be ordered until they are removed.
+- While the menu cache is behind, something just added or switched back on in the database can show as not orderable for up to 5 minutes.
+- Orders were not changed. Old orders without ids still can't be reordered.
+
+**Still a limitation:** the cart and checkout can show a price up to 5 minutes old, while the order is charged today's price without asking.
+
+**Tests that need database fixtures**
+They expect the sample menu and were not changed or run.
+
+| Test file | What breaks | What it needs |
+| --- | --- | --- |
+| `checkout.test.mjs` | the two tests under “The sample menu”, and the whole-checkout tests from “a full checkout…” on | fixtures. “Server and cart agree” needs a seeded menu (it expects over 100 comparisons). Delete “can't be used in production” |
+| `place-order.test.mjs` | every test that places an order | fixtures. “A retry finds its order…” must update the variant row instead of the sample object. Delete “the made-up menu can't take orders in production” |
+| `checkout-ui.test.mjs` | tests that send to the real route | fixtures. Remove `CATALOG_NOT_READY` from the list of codes |
+| `customer-order-details.test.mjs` | “real checkout and admin acceptance…” | fixtures |
+| `customer-order-notification.test.mjs` | the placed order | fixtures |
+| `admin-notifications.test.mjs` | the test that places an order | fixtures |
+| `customer-order-tracking.test.mjs` | “reorder is refused while the made-up menu is on the real site” | delete it |
+
+One shared fixture (for example in `tests/helpers.mjs`) with these rows would cover the sample values those tests use. Each needs a `sku`, `status: PUBLISHED`, `isAvailable` and `priceVerified` true. Choice ids must be set to the ids shown, because they are the cart ids.
+
+| Product (category slug) | Price | Choices: id = price | Extras (`ProductExtra`) |
+| --- | --- | --- | --- |
+| `hawawshi` (`hawawshi`) | `VARIANT` | `regular` = 60, `spicy` = 60 | tahini, pickles, cheese, salad |
+| `kebda` (`kebda`) | `VARIANT` | `fino` = 55, `kaiser` = 60, `baladi` = 50 | tahini, pickles, hot-sauce, fries |
+| `lamb-chops-kilo` (`by-kilo`) | `WEIGHT`, 620 per kg | — | tahini, pickles, bread, salad |
+| `hummus` (`sides`) | `FIXED`, 40 | — | bread, hot-sauce, pickles |
+| `burger` (`sandwiches`), 10% off | `VARIANT` | `single` = 95, `double` = 140 | cheese, pickles, bbq-sauce, fries |
+
+The extras are `FIXED` products with `isAddon` true, slugs `extra-<name>`: tahini 5, pickles 5, hot-sauce 5, bbq-sauce 10, cheese 15, fries 20, salad 10, bread 5. Names are in the old `product.service.ts`, in git history at commit `6e88323`.
+
+**Manual verification** (development database)
+- [ ] No products: home and menu show the empty message in both languages, nothing sample appears, the other pages don't crash.
+- [ ] Add a product: it appears within a couple of minutes without a restart, on home, menu, category links and its own page.
+- [ ] `FIXED`, `VARIANT` and `WEIGHT` products with extras and discounts: cart, checkout and the saved order agree.
+- [ ] Order and category display order follow the database.
+- [ ] A cart saved before this task: old items are reported and can be removed, valid ones stay.
+- [ ] Change a product from `VARIANT` to `FIXED`, or remove an extra, with it in the cart: it is reported, not repriced.
+- [ ] Place, deliver and reorder an order, including a price change and one item turned off.
+- [ ] Stop the database: the error screen shows, with no database details.
+
+**Testing:** left to the project owner/Codex. No tests, type check, lint, build, server or database command was run.

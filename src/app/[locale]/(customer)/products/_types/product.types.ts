@@ -45,8 +45,6 @@ export type Product = Pick<
     category: Pick<Category, "slug">;
     variants: ProductVariant[];
     extras: ProductExtra[];
-    // Made-up name and price, so the pages can say so
-    isSample?: boolean;
 };
 
 export type Menu = {
@@ -59,13 +57,6 @@ export type DiscountedProduct = Product & {
     // A discount that hasn't started yet, null when there is none
     upcomingDiscountPercent: number | null;
 };
-
-// Goes away with the sample data in product.service.ts
-export type SampleProduct = Pick<
-    Product,
-    "slug" | "category" | "nameAr" | "nameEn" | "descriptionAr" | "descriptionEn"
-> &
-    Partial<Product>;
 
 export type ProductCardProps = {
     product: Product;

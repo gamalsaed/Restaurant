@@ -95,12 +95,6 @@ function toMenuProduct({
   };
 }
 
-// The sample menu only stands in while the database has no products at all.
-// After the first real one, nothing made up is shown or charged
-export async function hasDatabaseMenu(db: Prisma.TransactionClient = prisma) {
-  return (await db.product.findFirst({ select: { id: true } })) !== null;
-}
-
 export async function findMenuProducts(
   where: Prisma.ProductWhereInput,
   db: Prisma.TransactionClient = prisma,

@@ -26,7 +26,6 @@ export function getSummaryLines(
     name: (isEnglish && product.nameEn) || product.nameAr,
     quantity: item.quantity,
     total: unitPrice * item.quantity,
-    isSample: product.isSample,
   }));
 }
 

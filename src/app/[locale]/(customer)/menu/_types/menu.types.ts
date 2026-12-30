@@ -16,3 +16,8 @@ export type ProductFiltersProps = {
     search: string;
     onSearchChange: (search: string) => void;
 };
+
+export type EmptyMenuProps = {
+    // The home page already has its own h1
+    heading: "h1" | "h2";
+};

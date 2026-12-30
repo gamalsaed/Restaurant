@@ -4,7 +4,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { MissingItemsAlertProps } from "../_types/checkout.types";
 
-// The cart page can't show these items either, so this is the only place to remove them
+// Saved items the menu can't offer have no card, so this is how they are removed
 export function MissingItemsAlert({ count, onRemove }: MissingItemsAlertProps) {
   const t = useTranslations("CheckoutPage.missingItems");
 

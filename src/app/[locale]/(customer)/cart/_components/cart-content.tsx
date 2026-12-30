@@ -12,6 +12,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { MissingItemsAlert } from "@/app/[locale]/(customer)/checkout/_components/missing-items-alert";
 import { DiscountContext } from "@/app/[locale]/(customer)/_components/discount-provider";
 import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import { Link } from "@/i18n/navigation";
@@ -23,13 +24,30 @@ import { CartSummary } from "./cart-summary";
 
 export function CartContent({ products }: CartContentProps) {
   const t = useTranslations("CartPage");
-  const { items, isLoaded } = useContext(CartContext);
+  const { items, isLoaded, removeItems } = useContext(CartContext);
 
   const now = useContext(DiscountContext);
   const lines = getCartLines(items, products.map((product) => checkDiscount(product, now)));
 
   // Keeps the footer from jumping while the saved cart is read
   if (!isLoaded) return <div className="min-h-dvh" />;
+
+  const missingItems = items.filter(({ id }) => !lines.some((line) => line.item.id === id));
+  const missingAlert = missingItems.length > 0 && (
+    <MissingItemsAlert count={missingItems.length} onRemove={() => removeItems(missingItems)} />
+  );
+
+  // Items we can't show are still saved, so don't call the cart empty
+  if (lines.length === 0 && missingAlert) {
+    return (
+      <div className="mx-auto flex max-w-188 flex-col gap-4.5 px-4 py-6 md:py-10">
+        <h1 className="text-[28px] leading-10.25 font-bold md:text-[40px] md:leading-14.5">
+          {t("title")}
+        </h1>
+        {missingAlert}
+      </div>
+    );
+  }
 
   if (lines.length === 0) {
     return (
@@ -65,6 +83,8 @@ export function CartContent({ products }: CartContentProps) {
       <p className="text-[15px] leading-5.5 text-muted-foreground">
         {t("description")}
       </p>
+
+      {missingAlert}
 
       <div className="grid items-start gap-4.5 md:gap-6 lg:grid-cols-[1fr_minmax(0,25rem)]">
         <ul className="flex min-w-0 flex-col gap-4.5">

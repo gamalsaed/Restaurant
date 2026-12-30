@@ -19,7 +19,6 @@ const refusals: Record<RefusalCode, "/cart" | "/account/profile" | "/add-new-add
   MINIMUM_ORDER_NOT_REACHED: "/cart",
   EMPTY_CART: "/cart",
   CUSTOMER_INFO_INCOMPLETE: "/account/profile",
-  CATALOG_NOT_READY: null,
   PRODUCT_NOT_FOUND: "/cart",
   PRODUCT_UNAVAILABLE: "/cart",
   PRODUCT_PRICE_UNVERIFIED: "/cart",

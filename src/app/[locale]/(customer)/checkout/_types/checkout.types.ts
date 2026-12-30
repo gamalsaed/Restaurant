@@ -11,7 +11,6 @@ export type OrderSummaryLine = {
   name: string;
   quantity: number;
   total: number;
-  isSample?: boolean;
 };
 
 export type OrderSummaryProps = {

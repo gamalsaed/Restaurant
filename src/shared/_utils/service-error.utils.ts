@@ -48,7 +48,6 @@ const checkoutMessages = {
   MINIMUM_ORDER_NOT_REACHED: "The order is below the minimum amount",
   EMPTY_CART: "The cart is empty",
   CUSTOMER_INFO_INCOMPLETE: "The account needs a name and a valid phone number",
-  CATALOG_NOT_READY: "The menu can't take orders yet",
   PRODUCT_NOT_FOUND: "This product is not on the menu",
   PRODUCT_UNAVAILABLE: "This product is not available now",
   PRODUCT_PRICE_UNVERIFIED: "The price of this item is not confirmed yet",

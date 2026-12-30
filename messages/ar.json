@@ -20,8 +20,7 @@
     "discounts": "خصومات",
     "categories": "اختار القسم",
     "featured": "اختيارات البيضا",
-    "fullMenu": "شوف المنيو كله",
-    "sampleData": "بيانات وأسعار تجريبية للعرض فقط"
+    "fullMenu": "شوف المنيو كله"
   },
   "MenuPage": {
     "metaTitle": "المنيو | البيضا أبو شهد",
@@ -39,7 +38,9 @@
     "count": "{count, plural, zero {مفيش أصناف} one {صنف واحد} two {صنفين} few {# أصناف} other {# صنف}}",
     "emptyTitle": "ملقيناش الأكلة دي",
     "emptyDescription": "جرّب اسم تاني أو اختار قسم مختلف.",
-    "showAll": "اعرض المنيو كله"
+    "showAll": "اعرض المنيو كله",
+    "noDishesTitle": "المنيو فاضي دلوقتي",
+    "noDishesDescription": "مفيش أصناف متاحة حاليًا. ارجع لنا تاني قريب."
   },
   "ProductCard": {
     "menuPreview": "عرض المنيو",
@@ -106,7 +107,6 @@
     "delivery": "رسوم التوصيل",
     "deliveryPending": "بتتحدد حسب المنطقة",
     "total": "الإجمالي قبل التوصيل",
-    "sampleData": "بيانات وأسعار تجريبية للعرض فقط",
     "checkout": "كمّل الطلب",
     "continueShopping": "كمّل التسوّق",
     "empty": {
@@ -216,8 +216,7 @@
       "weight": "{grams, number} جم",
       "delivery": "رسوم التوصيل",
       "total": "الإجمالي",
-      "price": "{price, number} ج.م",
-      "sampleData": "بيانات وأسعار تجريبية للعرض فقط"
+      "price": "{price, number} ج.م"
     }
   },
   "CheckoutPage": {
@@ -250,8 +249,7 @@
       "delivery": "رسوم التوصيل",
       "deliveryPending": "بتتحدد حسب المنطقة",
       "total": "الإجمالي",
-      "totalBeforeDelivery": "الإجمالي قبل التوصيل",
-      "sampleData": "بيانات وأسعار تجريبية للعرض فقط"
+      "totalBeforeDelivery": "الإجمالي قبل التوصيل"
     },
     "loadError": "مقدرناش نحمّل بيانات طلبك. جرّب تاني.",
     "confirm": "أكّد الطلب",
@@ -296,7 +294,6 @@
         "MINIMUM_ORDER_NOT_REACHED": "أقل طلب {price, number} ج.م قبل التوصيل. زوّد أصناف عشان تكمّل.",
         "EMPTY_CART": "السلة فاضية. أضف أصناف عشان تكمّل.",
         "CUSTOMER_INFO_INCOMPLETE": "محتاجين اسمك ورقم موبايل صحيح عشان نوصّل الطلب.",
-        "CATALOG_NOT_READY": "المنيو لسه مش جاهز للطلب أونلاين. جرّب بعدين.",
         "PRODUCT_NOT_FOUND": "«{item}» مبقاش موجود في المنيو. شيله عشان تكمّل.",
         "PRODUCT_UNAVAILABLE": "«{item}» مش متاح دلوقتي. شيله عشان تكمّل.",
         "PRODUCT_PRICE_UNVERIFIED": "سعر «{item}» لسه متأكدش. شيله عشان تكمّل.",

@@ -37,9 +37,6 @@ export function CartSummary({ lines, children }: CartSummaryProps) {
           </dd>
         </div>
       </dl>
-      {lines.some(({ product }) => product.isSample) && (
-        <p className="text-xs text-muted-foreground">{t("sampleData")}</p>
-      )}
       {children}
     </Card>
   );
