@@ -1,5 +1,5 @@
 // The categories that the sample products belong to, found by slug.
-// Run: node prisma/sample-categories.mjs
+// Run: npx prisma db seed (README.md says when)
 // Safe to run again: a category that is already there stays as the admin left it
 import "dotenv/config";
 import pg from "pg";

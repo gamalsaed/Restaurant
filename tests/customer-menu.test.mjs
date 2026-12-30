@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import fs from "node:fs";
 import { after, before, beforeEach, test } from "node:test";
 import { promisify } from "node:util";
 import { adminCategories, prisma, signUp } from "./helpers.mjs";
 import { load, stop } from "./setup.mjs";
 
-const { getCategories, getProducts } = await load(
-    "app/[locale]/(customer)/products/_services/product.service.ts",
-);
+const products = "app/[locale]/(customer)/products";
+const { getCategories, getHiddenProducts, getProducts } = await load(`${products}/_services/product.service.ts`);
+const { generateStaticParams } = await load(`${products}/[slug]/page.tsx`);
 
 let admin;
 
@@ -106,4 +107,77 @@ test("the sample categories cover every product and never replace an admin's cha
 
     await addSamples();
     assert.equal(await prisma.category.count(), 8);
+});
+
+const slugs = ["combos", "kebda", "hawawshi", "sandwiches", "plates", "pasta", "by-kilo", "sides"];
+
+test("a new database starts with an empty menu, and the sample categories fill it", async () => {
+    assert.deepEqual([await getProducts(), await getCategories()], [[], []]);
+    // Reading the menu adds nothing by itself
+    assert.equal(await prisma.category.count(), 0);
+
+    await addSamples();
+    const saved = await prisma.category.findMany({ orderBy: { displayOrder: "asc" } });
+    assert.deepEqual(saved.map(({ slug, displayOrder, isActive }) => [slug, displayOrder, isActive]), slugs.map((slug, index) => [slug, index + 1, true]));
+    assert.deepEqual(await shownSlugs(), slugs);
+    const shown = await getProducts();
+    assert.equal(shown.length, 34);
+    for (const slug of slugs) assert.ok(shown.some(({ category }) => category.slug === slug), slug);
+    assert.deepEqual(await getHiddenProducts(), []);
+});
+
+test("adding the samples again keeps the admin's names, order and hidden categories", async () => {
+    await addSamples();
+    const [first, second] = await prisma.category.findMany({ orderBy: { displayOrder: "asc" } });
+    await prisma.category.update({ where: { id: first.id }, data: { nameAr: "اسم الأدمن", nameEn: null, displayOrder: 70 } });
+    await prisma.category.update({ where: { id: second.id }, data: { isActive: false } });
+    const old = await prisma.category.findMany({ orderBy: { id: "asc" } });
+
+    await Promise.all([addSamples(), addSamples()]);
+    assert.deepEqual(await prisma.category.findMany({ orderBy: { id: "asc" } }), old);
+    assert.ok(!(await shownSlugs()).includes(second.slug));
+    assert.ok((await getProducts()).every(({ category }) => category.slug !== second.slug));
+});
+
+test("the seed is the documented command, and nothing runs it by itself", async () => {
+    const text = fs.readFileSync("prisma.config.ts", "utf8");
+    assert.match(text, /seed: "node prisma\/sample-categories\.mjs"/);
+    const { scripts } = JSON.parse(fs.readFileSync("package.json", "utf8"));
+    assert.doesNotMatch(JSON.stringify(scripts), /seed|sample/);
+});
+
+test("the build gets one page to check even when no category is saved", async () => {
+    assert.deepEqual(await generateStaticParams(), [{ slug: "__placeholder__" }]);
+    await addSamples();
+    const params = await generateStaticParams();
+    assert.equal(params.length, 34);
+    assert.ok(params.every(({ slug }) => slug !== "__placeholder__"));
+});
+
+test("a failed read is an error, never an empty menu", async () => {
+    await addSamples();
+    await prisma.$executeRaw`ALTER TABLE "Category" RENAME TO "Broken"`;
+    const results = await Promise.allSettled([getProducts(), getHiddenProducts(), getCategories()]);
+    await prisma.$executeRaw`ALTER TABLE "Broken" RENAME TO "Category"`;
+    assert.deepEqual(results.map(({ status }) => status), ["rejected", "rejected", "rejected"]);
+});
+
+test("a category that is turned off hides its products from the cart, and brings them back later", async () => {
+    await addSamples();
+    const { getCartLines, getUnavailableItems } = await load("app/[locale]/(customer)/cart/_utils/cart.utils.ts");
+    const item = (id, productSlug, variantId = null) => ({ id, productSlug, variantId, weightGrams: null, extraSlugs: [], customerNotes: null, quantity: 1 });
+    const priced = (await getProducts()).filter(({ pricingType, basePrice }) => pricingType === "FIXED" && basePrice !== null);
+    const hidden = priced.find(({ category }) => category.slug === "sides");
+    const items = [item("1", hidden.slug), item("2", priced.find(({ category }) => category.slug !== "sides").slug), item("3", "deleted-product")];
+    const check = async () => getUnavailableItems(items, getCartLines(items, await getProducts())).map(({ id }) => id);
+    assert.deepEqual(await check(), ["3"]);
+
+    const turn = (isActive) => prisma.category.update({ where: { slug: "sides" }, data: { isActive } });
+    await turn(false);
+    assert.deepEqual(await check(), ["1", "3"]);
+    // The cart can still say what it was
+    assert.ok((await getHiddenProducts()).some(({ slug }) => slug === hidden.slug));
+    assert.ok((await getHiddenProducts()).every(({ category }) => category.slug === "sides"));
+    await turn(true);
+    assert.deepEqual(await check(), ["3"]);
 });

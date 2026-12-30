@@ -482,6 +482,12 @@ export async function getProducts(): Promise<Product[]> {
     return products.filter(({ category }) => categories.some(({ slug }) => slug === category.slug));
 }
 
+// Public. For the cart only: the names of products a customer added before their category was turned off
+export async function getHiddenProducts(): Promise<Product[]> {
+    const shown = await getProducts();
+    return products.filter((product) => !shown.includes(product));
+}
+
 // Public. A category with no products would open an empty page, so it stays hidden
 export async function getCategories(): Promise<Category[]> {
     const categories = await getActiveCategories();
