@@ -1,4 +1,7 @@
-import type { ConflictCode, DriverConflictCode } from "@/shared/_utils/service-error.utils";
+import type {
+  ConflictCode,
+  DriverConflictCode,
+} from "@/shared/_utils/service-error.utils";
 import type {
   AdminOrderActionResult,
   DriverActionName,
@@ -6,10 +9,13 @@ import type {
 } from "../_types/admin-order-actions.types";
 import type { AssignedDriverResult } from "../_types/admin-order-drivers.types";
 
-export const isDriverAction = (action: OrderActionName): action is DriverActionName =>
-  action === "assign" || action === "reassign";
+export const isDriverAction = (
+  action: OrderActionName,
+): action is DriverActionName => action === "assign" || action === "reassign";
 
-export const isDriverResult = (result: AdminOrderActionResult): result is AssignedDriverResult =>
+export const isDriverResult = (
+  result: AdminOrderActionResult,
+): result is AssignedDriverResult =>
   result.action === "ASSIGNED" || result.action === "REASSIGNED";
 
 // cause is the HTTP status, the same as in the other requests. undefined when no answer came back
@@ -44,13 +50,20 @@ export type OrderActionProblem =
 
 // The order is fine, the admin only has to choose someone else
 export const isDriverProblem = (problem: OrderActionProblem) =>
-  ["DRIVER_NOT_ELIGIBLE", "DRIVER_UNAVAILABLE", "DRIVER_BUSY", "driverMissing"].includes(problem);
+  [
+    "DRIVER_NOT_ELIGIBLE",
+    "DRIVER_UNAVAILABLE",
+    "DRIVER_BUSY",
+    "driverMissing",
+  ].includes(problem);
 
 // The name of the translated message
 export function getOrderActionProblem(error: Error): OrderActionProblem {
   if (error.cause === 409) {
     const code = error instanceof OrderActionError ? error.code : undefined;
-    return code && Object.hasOwn(conflictMessages, code) ? code : "ORDER_STATE_CONFLICT";
+    return code && Object.hasOwn(conflictMessages, code)
+      ? code
+      : "ORDER_STATE_CONFLICT";
   }
   // A missing order leaves the page, so here it can only be the driver
   if (error.cause === 404) return "driverMissing";
