@@ -7,19 +7,20 @@ import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { createElement as h, Suspense } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { addCategory, addProduct } from "./fixtures.mjs";
-import { adminProduct, prisma, run, signUp } from "./helpers.mjs";
+import { adminProduct, prisma, productAction, run, signUp } from "./helpers.mjs";
 import { load, stop } from "./setup.mjs";
 
 const folder = "app/[locale]/(admin)/admin/menu";
 // First, or Node gives the table a half loaded package that the dialog uses too
 const { DataTable } = await load("shared/components/data-table/data-table.tsx");
+const { AddProductLink } = await load(`${folder}/_components/add-product-link.tsx`);
 const { ProductsManagement } = await load(`${folder}/_components/products-management.tsx`);
 const { ProductEditor } = await load(`${folder}/_components/product-editor.tsx`);
 const { ProductForm } = await load(`${folder}/_components/product-form.tsx`);
 const { default: MenuPage } = await load(`${folder}/page.tsx`);
 const { default: NewProductPage } = await load(`${folder}/new/page.tsx`);
-const { productActionOptions, productOptions, productsOptions, saveProductOptions } = await load(`${folder}/_hooks/use-products.ts`);
-const { getPriceSummary, getProductHref, getProductsHref, toProductsQuery } = await load(`${folder}/_utils/products.utils.ts`);
+const { extrasOptions, productActionOptions, productOptions, productsOptions, saveProductOptions } = await load(`${folder}/_hooks/use-products.ts`);
+const { getFormValues, getPriceSummary, getProductHref, getProductsHref, getRequired, hasInput, moveItem, toProductsQuery } = await load(`${folder}/_utils/products.utils.ts`);
 const { categoriesOptions } = await load("app/[locale]/(admin)/admin/categories/_hooks/use-categories.ts");
 const { buildProductSchema } = await load("shared/_schemas/admin-products.schema.ts");
 
@@ -56,8 +57,9 @@ const product = {
     id: "p1", sku: "PRD-0A1B2C3D", slug: "liver", nameAr: "كبدة", nameEn: "Liver", descriptionAr: null, descriptionEn: null,
     imageUrl: null, category, kind: "FIXED", pricingType: "FIXED", variantType: null, isAddon: false, basePrice: "45.50",
     priceVerified: false, variants: [], status: "DRAFT", isAvailable: true, isFeatured: false, displayOrder: 3,
-    canChangeKind: true, extraForCount: 0, updatedAt: "2026-12-29T10:00:00.000Z",
+    canChangeKind: true, extraForCount: 0, updatedAt: "2026-12-29T10:00:00.000Z", extras: [],
 };
+const extra = (id, data) => ({ id, nameAr: id, nameEn: null, price: "5.00", isReady: true, ...data });
 const variant = (id, price, priceVerified = true) => ({ id, nameAr: id, nameEn: null, price, priceVerified, isAvailable: true });
 const withVariants = (...variants) => ({ ...product, kind: "SANDWICH", pricingType: "VARIANT", variantType: "BREAD", basePrice: null, variants });
 const page = (data, pagination) => ({
@@ -71,8 +73,9 @@ function showList(data, { locale, searchParams, url, pagination } = {}) {
     client.setQueryData(productsOptions("admin-1", query(url)).queryKey, page(data, pagination));
     return render(h(ProductsManagement, props), locale, searchParams);
 }
-function showProduct(data, locale) {
+function showProduct(data, locale, extras = []) {
     showCategories();
+    client.setQueryData(extrasOptions("admin-1").queryKey, { success: true, data: extras });
     client.setQueryData(productOptions("admin-1", data.id).queryKey, { success: true, data });
     return render(h(ProductEditor, { ...props, productId: data.id }), locale);
 }
@@ -88,7 +91,8 @@ test("the texts exist in both languages", () => {
 
 test("only an active admin gets past the heading of the list and the new product", async () => {
     const find = (node) => {
-        if (Array.isArray(node)) return node.map(find).find(Boolean);
+        // The last one, the add link before it has nothing private
+        if (Array.isArray(node)) return node.map(find).filter(Boolean).at(-1);
         if (!node?.props) return undefined;
         return node.type === Suspense ? node.props.children : find(node.props.children);
     };
@@ -116,6 +120,19 @@ test("a row shows the product, and its link keeps the filters", () => {
     }
     const html = showList([product], { searchParams: "?categoryId=c1&page=2", url: { categoryId: "c1", page: 2 } });
     assert.ok(html.includes("/admin/menu/p1?page=2&amp;categoryId=c1"));
+    assert.ok(render(h(AddProductLink), "ar", "?categoryId=c1&page=2").includes("/admin/menu/new?page=2&amp;categoryId=c1"));
+});
+
+test("a draft is a faded row, a published product is a plain one", () => {
+    // The columns, then the phone's card
+    const [draft, live, hidden] = [product, { ...product, status: "PUBLISHED" }, { ...product, status: "PUBLISHED", isAvailable: false }].map((row) => {
+        const body = showList([row], { locale: "en" }).split("<tbody")[1];
+        return body.split("<tr").slice(1);
+    });
+    for (const part of draft) assert.ok(part.includes("bg-muted/60") && part.includes("Draft"));
+    for (const part of [...live, ...hidden]) assert.ok(!part.includes("bg-muted/60") && !part.includes("Draft") && !part.includes(">Published<"));
+    for (const part of hidden) assert.ok(part.includes("Unavailable"));
+    for (const part of live) assert.ok(!part.includes("Unavailable"));
 });
 
 test("phones get a card for every row, other tables don't change", () => {
@@ -137,6 +154,11 @@ test("prices: unknown is not zero, a range for choices, and kilos say so", () =>
     assert.equal(isVerified({ ...product, priceVerified: true }), true);
     assert.equal(isVerified(withVariants()), false);
     assert.equal(isVerified(withVariants(variant("a", "40.00"), variant("b", null, false))), false);
+    // Only what is on sale counts
+    const isOff = { ...variant("b", "90.00", false), isAvailable: false };
+    assert.equal(isVerified(withVariants(variant("a", "40.00"), isOff)), true);
+    assert.ok(show(withVariants(variant("a", "40.00"), isOff)).includes(">40 EGP"));
+    assert.ok(show(withVariants(isOff)).includes("90 EGP"));
     assert.ok(!show({ ...product, priceVerified: true }).includes("Needs checking"));
 });
 
@@ -175,8 +197,8 @@ test("the list is asked from our API with its filters, and accounts don't share 
 test("the new product's form has a label for every field, in both languages", () => {
     showCategories([category, { ...category, id: "c2", isActive: false }]);
     for (const [locale, texts] of [
-        ["ar", ["إضافة منتج", "الاسم بالعربية", "الوصف بالإنجليزية", "سندوتش", "بالكيلو", "حفظ المنتج كمسودة", "العودة للمنيو"]],
-        ["en", ["Add product", "Arabic name", "English description", "Sandwich", "By the kilo", "Save product as draft", "Back to menu"]],
+        ["ar", ["إضافة منتج", "الاسم بالعربية", "الوصف بالإنجليزية", "سندوتش", "بالكيلو", "حفظ كمسودة", "حفظ ونشر", "إلغاء", "إضافة اختيار جديد", "العودة للمنيو"]],
+        ["en", ["Add product", "Arabic name", "English description", "Sandwich", "By the kilo", "Save as draft", "Save and publish", "Cancel", "Add a new choice", "Back to menu"]],
     ]) {
         const html = render(h(ProductEditor, props), locale);
         for (const text of texts) assert.ok(html.includes(text), text);
@@ -185,7 +207,8 @@ test("the new product's form has a label for every field, in both languages", ()
         assert.equal(new Set(ids).size, 9);
         for (const id of ids) assert.ok(html.includes(` id="${id}"`), id);
         assert.ok(!html.includes(messages(locale).Admin.Products.kinds.OTHER));
-        // A new product can't be confirmed, published or archived
+        // Nothing is typed yet, and there is nothing to archive
+        for (const key of ["saveDraft", "publish"]) assert.ok(isOff(button(html, messages(locale).Admin.Products.Save[key])), key);
         assert.ok(!html.includes(messages(locale).Admin.Products.Actions.archive));
     }
 });
@@ -193,7 +216,10 @@ test("the new product's form has a label for every field, in both languages", ()
 test("no categories and failed categories are explained in the form", async () => {
     showCategories([{ ...category, isActive: false }]);
     const html = render(h(ProductEditor, props), "en");
-    assert.ok(html.includes("There are no active categories") && html.includes("/admin/categories"));
+    // One can be added right here, without leaving what was typed
+    assert.ok(html.includes("There are no active categories") && button(html, "Add category"));
+    showCategories();
+    assert.ok(button(render(h(ProductEditor, props), "en"), "Add category"));
     client.clear();
     answer = () => Response.json({}, { status: 403 });
     await client.prefetchQuery(categoriesOptions("admin-1"));
@@ -208,34 +234,102 @@ test("the saved values fill the form, an inactive category and locked kind inclu
     assert.ok(showProduct({ ...product, kind: "WEIGHT", pricingType: "WEIGHT" }, "en").includes("Price per kilo (EGP)"));
 });
 
-test("choices are shown but can't be typed", () => {
-    const html = showProduct({ ...withVariants(variant("بلدي", "40.00"), variant("فينو", null, false)), canChangeKind: false }, "en");
-    assert.ok(html.includes("40 EGP") && html.includes("Unknown price"));
-    assert.ok(!html.includes("Price (EGP)"));
-    assert.ok(html.includes("before its choices and prices are added"));
-    assert.equal(button(html, "Publish product"), undefined);
+test("saved choices can be typed in, in both languages, and every field has a label", () => {
+    const data = { ...withVariants(variant("بلدي", "40.00"), variant("فينو", null, false)), canChangeKind: false };
+    for (const [locale, texts] of [["ar", ["أنواع العيش وأسعارها", "أرشفة بلدي", "نقل فينو لأعلى", "المطلوب قبل النشر: سعر فينو"]], ["en", ["Breads and their prices", "Archive بلدي", "Needed before publishing: price of فينو"]]]) {
+        const html = showProduct(data, locale);
+        for (const text of texts) assert.ok(html.includes(text), text);
+        // The values are filled in the browser, so only the fields are here: three for each choice
+        assert.equal(html.match(/name="variants\.\d\.(nameAr|nameEn|price)"/g).length, 6);
+        for (const [, id] of html.matchAll(/<label[^>]* for="([^"]+)"/g)) assert.ok(html.includes(` id="${id}"`), id);
+        assert.ok(isOff(button(html, messages(locale).Admin.Products.Save.publish)));
+    }
+    assert.ok(showProduct({ ...data, variantType: "SIZE", kind: "PLATE" }, "en").includes("Sizes and their prices"));
 });
 
-test("confirming and publishing are offered one after the other", () => {
+test("the usual breads are one click away, until the sandwich has them", () => {
+    const bread = (html) => [...html.matchAll(/aria-label="Add (\w+) bread"/g)].map(([, name]) => name);
+    const sandwichWith = (...names) => ({ ...withVariants(...names.map((name) => variant(name, "40.00"))), kind: "SANDWICH" });
+    assert.deepEqual(bread(showProduct(sandwichWith(), "en")), ["Fino", "Kaiser", "Baladi"]);
+    assert.deepEqual(bread(showProduct(sandwichWith("كيزر", "شامي"), "en")), ["Fino", "Baladi"]);
+    assert.deepEqual(bread(showProduct({ ...sandwichWith(), kind: "PLATE", variantType: "SIZE" }, "en")), []);
+});
+
+test("a draft has two save buttons, and a published product has one", () => {
+    const ready = showProduct(product, "en");
+    // Nothing changed, so there is no draft to save. It can still be published as it is
+    assert.ok(isOff(button(ready, "Save as draft")) && !isOff(button(ready, "Save and publish")));
+    assert.ok(ready.includes("confirms the prices written here") && !button(ready, "Confirm price"));
+
     const unknown = showProduct({ ...product, basePrice: null }, "en");
-    assert.equal(button(unknown, "Confirm price"), undefined);
-    assert.ok(isOff(button(unknown, "Publish product")) && unknown.includes("Enter a price and save it"));
+    assert.ok(isOff(button(unknown, "Save and publish")) && unknown.includes("Needed before publishing: a valid price"));
 
-    const priced = showProduct(product, "en");
-    assert.ok(!isOff(button(priced, "Confirm price: 45.50 EGP")));
-    assert.ok(isOff(button(priced, "Publish product")));
+    const live = showProduct({ ...product, status: "PUBLISHED", isAvailable: false }, "en");
+    assert.ok(!button(live, "Save as draft") && !button(live, "Save and publish") && button(live, "Save changes") && button(live, "Archive product"));
+    assert.ok(live.includes("customers won&#x27;t see it"));
+    // Old prices nobody confirmed are confirmed on their own, and the exact price is there
+    assert.ok(!isOff(button(live, "Confirm price: 45.50 EGP")));
+    const choices = showProduct({ ...withVariants(variant("بلدي", "40.00", false), variant("فينو", "30.00")), status: "PUBLISHED" }, "en");
+    assert.ok(button(choices, "Confirm these prices") && choices.includes("بلدي: 40 EGP") && !choices.includes("فينو: 30 EGP"));
+    const gap = showProduct({ ...withVariants(variant("بلدي", null, false)), status: "PUBLISHED" }, "en");
+    assert.ok(!button(gap, "Confirm these prices") && gap.includes("Something available has no price"));
+});
 
-    const verified = showProduct({ ...product, priceVerified: true }, "en");
-    assert.equal(button(verified, "Confirm price"), undefined);
-    assert.ok(!isOff(button(verified, "Publish product")));
+test("extras show their price, and a linked one that isn't ready says so", () => {
+    const tahini = extra("طحينة");
+    const linked = { ...product, extras: [extra("مخلل", { isReady: false }), tahini] };
+    const html = showProduct(linked, "en", [tahini, extra("جبنة", { price: "15.00" }), extra("p1")]);
+    assert.ok(html.includes("Customers can&#x27;t get it now") && html.includes("15 EGP") && html.includes("Order of the extras"));
+    assert.equal(html.match(/role="checkbox"/g).length, 3);
+    // The chosen ones are moved by a handle
+    for (const name of ["Move مخلل", "Move طحينة"]) assert.ok(html.includes(`aria-label="${name}"`), name);
+    assert.ok(!html.includes('aria-label="Move جبنة"'));
+    assert.deepEqual([moveItem(["a", "b", "c"], 0, 2), moveItem(["a", "b", "c"], 2, 0)], [["b", "c", "a"], ["c", "a", "b"]]);
+    // Each one can be changed from here, and a new one added
+    for (const name of ["Edit مخلل", "Edit طحينة", "Edit جبنة"]) assert.ok(html.includes(`aria-label="${name}"`), name);
+    assert.ok(button(html, "New extra"));
+    // The list knows a newer price than the opened product
+    const renamed = showProduct(linked, "en", [extra("طحينة", { nameAr: "طحينة سايحة", price: "7.00" })]);
+    assert.ok(renamed.includes("طحينة سايحة") && renamed.includes("7 EGP"));
+    assert.ok(button(showProduct(product, "en"), "New extra"));
+    assert.ok(showProduct(product, "en").includes("no published add-ons"));
+    assert.ok(!showProduct({ ...product, kind: "ADDON", isAddon: true }, "en", [tahini]).includes("Order of the extras"));
+});
 
-    const repriced = showProduct({ ...product, status: "PUBLISHED" }, "en");
-    assert.ok(button(repriced, "Confirm price") && !button(repriced, "Publish product"));
-    assert.ok(repriced.includes("order the product until its price is confirmed"));
+test("a draft can be saved after the first real input", () => {
+    const empty = getFormValues();
+    const row = { nameAr: "", nameEn: "", price: "", isAvailable: true };
+    for (const change of [{}, { nameAr: "  " }, { kind: "PLATE" }, { variants: [row] }]) assert.equal(hasInput({ ...empty, ...change }), false);
+    for (const change of [{ nameEn: "a" }, { basePrice: "5" }, { categoryId: "c1" }, { variants: [{ ...row, price: "5" }] }, { extraIds: ["x"] }, { descriptionAr: "وصف" }]) {
+        assert.equal(hasInput({ ...empty, ...change }), true, JSON.stringify(change));
+    }
+    assert.equal(hasInput(getFormValues(product), product), false);
+    assert.equal(hasInput({ ...getFormValues(product), kind: "WEIGHT" }, product), true);
+});
 
-    const live = showProduct({ ...product, priceVerified: true, status: "PUBLISHED", isAvailable: false }, "en");
-    assert.equal(button(live, "Publish product"), undefined);
-    assert.ok(live.includes("published but unavailable") && button(live, "Save changes") && button(live, "Archive product"));
+test("publishing waits for exactly what is missing", () => {
+    const check = (values, saved, isCategoryActive = true) => {
+        const issues = buildProductSchema({}, saved?.imageUrl, saved?.basePrice, saved?.variants).safeParse(values).error?.issues ?? [];
+        return getRequired(values, issues.map(({ path }) => path), isCategoryActive, saved).map(({ field, index }) => (index === undefined ? field : `${field} ${index}`));
+    };
+    const empty = getFormValues();
+    const row = (nameAr, price, isAvailable = true) => ({ nameAr, nameEn: "", price, isAvailable });
+    const named = { ...empty, nameAr: "كبدة", categoryId: "c1" };
+    assert.deepEqual(check(empty, undefined, false), ["nameAr", "categoryId", "choice"]);
+    assert.deepEqual(check({ ...named, variants: [row("بلدي", ""), row("", "10"), row("فينو", "45.5"), row("شامي", "", false)] }), ["choiceName 1", "choicePrice 2", "choicePrice 0"]);
+    assert.deepEqual(check({ ...named, variants: [row("بلدي", "40", false)] }), ["choice"]);
+    assert.deepEqual(check({ ...named, variants: [row("بلدي", "40"), row("فينو", "", false)] }), []);
+    for (const kind of ["FIXED", "ADDON", "WEIGHT"]) {
+        assert.deepEqual(check({ ...named, kind }), ["basePrice"]);
+        assert.deepEqual(check({ ...named, kind, basePrice: "٤٠" }), []);
+    }
+
+    // On a published product an old unknown price doesn't block, a new gap does
+    const live = { ...withVariants(variant("a", null, false), variant("b", "40.00")), status: "PUBLISHED" };
+    const values = getFormValues(live);
+    assert.deepEqual(check(values, live), []);
+    assert.deepEqual(check({ ...values, variants: values.variants.map((choice) => ({ ...choice, price: "" })) }, live), ["choicePrice 1"]);
+    assert.deepEqual(check({ ...values, variants: values.variants.map((choice) => ({ ...choice, isAvailable: false })) }, live), ["choice"]);
 });
 
 test("an archived, missing or failed product has no form", async () => {
@@ -255,9 +349,11 @@ test("an archived, missing or failed product has no form", async () => {
 test("every failure has its own message, and only a stale copy offers to load again", () => {
     showCategories();
     const form = (cause, code) =>
-        render(h(ProductForm, { ...props, product, onSave() {}, isSaving: false, onAction() {}, onReload() {}, isReloading: false, error: Object.assign(new Error("private", { cause }), { code }) }), "en");
+        render(h(ProductForm, { ...props, product, listHref: "/admin/menu", onSave() {}, onAction() {}, onReload() {}, isReloading: false, error: Object.assign(new Error("private", { cause }), { code }) }), "en");
     for (const [cause, code, text] of [
         [409, "PRODUCT_CHANGED", "nothing was saved"], [409, "CATEGORY_UNAVAILABLE", "Choose another one"], [409, "PRODUCT_IN_COMBO", "part of a combo"],
+        [409, "CHOICE_IN_COMBO", "part of a combo"], [409, "CHOICE_NAME_TAKEN", "archived choice"], [409, "EXTRA_UNAVAILABLE", "extras"], [409, "PRODUCT_NEEDS_CHOICE", "at least one"],
+        [500, "IMAGE_FAILED", "upload the image, so nothing was saved"], [503, "IMAGE_UPLOADS_OFF", "set up on this site"],
         [400, undefined, "accepted"], [401, undefined, "sign in again"], [404, undefined, "no longer exists"], [500, undefined, "sure it was saved"], [undefined, undefined, "sure it was saved"],
     ]) {
         const html = form(cause, code);
@@ -268,18 +364,27 @@ test("every failure has its own message, and only a stale copy offers to load ag
 });
 
 test("every mistake has its own message, and an old picture address may stay", () => {
-    const text = { nameArRequired: "required", categoryRequired: "category", tooLong: (max) => `max ${max}`, invalidText: "text", invalidImage: "image", invalidPrice: "price", invalidOrder: "order" };
+    const text = { nameArRequired: "required", categoryRequired: "category", tooLong: (max) => `max ${max}`, invalidText: "text", invalidImage: "image", invalidPrice: "price", invalidOrder: "order", choiceNameRequired: "choice name", choiceNameRepeated: "repeated" };
     const old = "https://old.example/a.jpg";
     const schema = buildProductSchema(text, old);
-    const valid = { nameAr: "كبدة", nameEn: "", descriptionAr: "", descriptionEn: "", imageUrl: old, categoryId: "c1", kind: "FIXED", basePrice: "", isAvailable: false, isFeatured: false, displayOrder: 0 };
+    const valid = { nameAr: "كبدة", nameEn: "", descriptionAr: "", descriptionEn: "", imageUrl: old, categoryId: "c1", kind: "FIXED", basePrice: "", isAvailable: false, isFeatured: false, displayOrder: 1, variants: [], extraIds: [] };
     assert.equal(schema.parse(valid).imageUrl, old);
     for (const [change, message] of [
         [{ nameAr: " " }, "required"], [{ categoryId: "" }, "category"], [{ nameEn: "a".repeat(101) }, "max 100"], [{ nameAr: "a\tb" }, "text"],
-        [{ imageUrl: "https://other.example/a.jpg" }, "image"], [{ basePrice: "0" }, "price"], [{ basePrice: "91.75" }, "price"], [{ displayOrder: NaN }, "order"], [{ displayOrder: -1 }, "order"],
+        [{ imageUrl: "https://other.example/a.jpg" }, "image"], [{ basePrice: "0" }, "price"], [{ basePrice: "91.75" }, "price"], [{ displayOrder: NaN }, "order"], [{ displayOrder: 0 }, "order"],
     ]) {
         const { error } = schema.safeParse({ ...valid, ...change });
         assert.deepEqual(error.issues.map(({ path, message }) => [path[0], message]), [[Object.keys(change)[0], message]]);
     }
+
+    // Every mistake in the choices shows at once, next to its own field
+    const choice = (nameAr, price, data) => ({ nameAr, nameEn: "", price, isAvailable: true, ...data });
+    const choices = buildProductSchema(text, null, null, [{ id: "a", price: "40.50" }]);
+    const variants = [choice("بلدي", "40.50", { id: "a" }), choice(" بلدي ", "40.50"), choice("", "٤٠"), choice("فينو", "abc")];
+    const { error } = choices.safeParse({ ...valid, imageUrl: "", variants });
+    assert.deepEqual(error.issues.map(({ path, message }) => [path.join("."), message]).sort(), [
+        ["variants.1.nameAr", "repeated"], ["variants.1.price", "price"], ["variants.2.nameAr", "choice name"], ["variants.3.price", "price"],
+    ]);
 });
 
 // ---------- Saving ----------
@@ -287,15 +392,18 @@ test("every mistake has its own message, and an old picture address may stay", (
 const execute = (options, input) => client.getMutationCache().build(client, options).execute(input);
 
 test("saving sends the right request once, and the lists are asked for again", async () => {
-    const data = { nameAr: "كبدة", imageUrl: null, basePrice: "10" };
+    const data = { nameAr: "كبدة", kind: "FIXED", imageUrl: null, basePrice: "10", variants: [], extraIds: [] };
+    const save = { data, isPublishing: false };
     const { updatedAt } = product;
     const old = { ...product, id: "a&b", imageUrl: "https://old.example/a.jpg" };
-    const rest = { nameAr: data.nameAr, basePrice: data.basePrice };
+    const rest = { nameAr: data.nameAr, kind: "FIXED", basePrice: data.basePrice };
     for (const [options, input, method, url, body] of [
-        [saveProductOptions(client, "admin-1"), data, "POST", "/api/admin/products", data],
+        [saveProductOptions(client, "admin-1"), save, "POST", "/api/admin/products", data],
+        [saveProductOptions(client, "admin-1"), { data, isPublishing: true }, "POST", "/api/admin/products/publish", { ...data, confirmedPrice: "10" }],
+        [saveProductOptions(client, "admin-1", product), { data, isPublishing: true }, "POST", "/api/admin/products/p1/publish", { updatedAt, product: { ...rest, confirmedPrice: "10" } }],
         // The picture didn't change, so it isn't sent
-        [saveProductOptions(client, "admin-1", product), data, "PATCH", "/api/admin/products/p1", { ...rest, updatedAt }],
-        [saveProductOptions(client, "admin-1", old), data, "PATCH", "/api/admin/products/a%26b", { ...data, updatedAt }],
+        [saveProductOptions(client, "admin-1", product), save, "PATCH", "/api/admin/products/p1", { ...rest, updatedAt }],
+        [saveProductOptions(client, "admin-1", old), save, "PATCH", "/api/admin/products/a%26b", { ...rest, imageUrl: null, updatedAt }],
         [productActionOptions(client, "admin-1", product), "publish", "POST", "/api/admin/products/p1/publish", { updatedAt }],
     ]) {
         for (const status of [200, 409, 500]) {
@@ -320,7 +428,9 @@ test("an old price with piasters doesn't block the form, and only a changed pric
     const { id: categoryId } = await addCategory("old-prices", "قديم");
     answer = () => {
         const { url, method, body } = requests.at(-1);
-        return adminProduct(method, url.split("/").at(-1), { headers: admin.bearer, body: JSON.parse(body) }).then(({ status, data }) => Response.json(data, { status }));
+        const [id, action] = url.split("/").slice(4);
+        const options = { headers: admin.bearer, body: JSON.parse(body) };
+        return (action ? productAction(action, id, options) : adminProduct(method, id, options)).then(({ status, data }) => Response.json(data, { status }));
     };
     const open = async (id) => (await adminProduct("GET", id, { headers: admin.bearer })).data.data;
 
@@ -328,13 +438,12 @@ test("an old price with piasters doesn't block the form, and only a changed pric
         const { id } = await addProduct({ id: categoryId }, { slug: `old-ui-${priceVerified}`, nameAr: "قديم", basePrice: 91.75, priceVerified });
         const submit = async (changes) => {
             const opened = await open(id);
-            const { nameAr, nameEn, descriptionAr, descriptionEn, imageUrl, kind, basePrice, isAvailable, isFeatured, displayOrder } = opened;
-            const values = { nameAr, nameEn: nameEn ?? "", descriptionAr: descriptionAr ?? "", descriptionEn: descriptionEn ?? "", imageUrl: imageUrl ?? "", categoryId, kind, basePrice, isAvailable, isFeatured, displayOrder };
-            const result = buildProductSchema({}, opened.imageUrl, opened.basePrice).safeParse({ ...values, ...changes });
+            const result = buildProductSchema({}, opened.imageUrl, opened.basePrice).safeParse({ ...getFormValues(opened), ...changes });
             if (!result.success) return result.error.issues.map(({ path }) => path[0]);
             requests = [];
-            await execute(saveProductOptions(client, "admin-1", opened), result.data);
-            return JSON.parse(requests[0].body);
+            await execute(saveProductOptions(client, "admin-1", opened), { data: result.data, isPublishing: false });
+            const body = JSON.parse(requests[0].body);
+            return body.product ?? body;
         };
 
         // Typed again in the same way or with Arabic digits, it's still the saved price
@@ -347,7 +456,8 @@ test("an old price with piasters doesn't block the form, and only a changed pric
         for (const basePrice of ["91.80", "91.7", "0", "-1"]) assert.deepEqual(await submit({ basePrice }), ["basePrice"], basePrice);
 
         assert.equal((await submit({ basePrice: "92" })).basePrice, "92");
-        assert.deepEqual([(await open(id)).basePrice, (await open(id)).priceVerified], ["92.00", false]);
+        // It's published, so saving a new price confirms it
+        assert.deepEqual([(await open(id)).basePrice, (await open(id)).priceVerified], ["92.00", true]);
         // The old price is a new one now
         assert.deepEqual(await submit({ basePrice: "91.75" }), ["basePrice"]);
         assert.equal((await submit({ basePrice: "" })).basePrice, null);
@@ -358,6 +468,65 @@ test("an old price with piasters doesn't block the form, and only a changed pric
 test("a page instead of JSON, or no internet, is still a plain failure", async () => {
     for (const fail of [() => new Response("<html>", { status: 502 }), () => Promise.reject(new TypeError("offline"))]) {
         answer = fail;
-        await assert.rejects(execute(saveProductOptions(client, "admin-1"), {}), (error) => error.code === undefined);
+        await assert.rejects(execute(saveProductOptions(client, "admin-1"), { data: { kind: "FIXED", variants: [] }, isPublishing: false }), (error) => error.code === undefined);
     }
+});
+
+test("saving choices sends only what changed, and confirms only the right prices", async () => {
+    answer = () => Response.json({ success: true, data: product });
+    const save = async (opened, change, isPublishing = false) => {
+        requests = [];
+        const values = getFormValues(opened);
+        const { data } = buildProductSchema({}, null, null, opened.variants).safeParse({ ...values, ...change(values) });
+        await execute(saveProductOptions(client, "admin-1", opened), { data, isPublishing });
+        const body = JSON.parse(requests[0].body);
+        return { url: requests[0].url, method: requests[0].method, ...(body.product ?? body) };
+    };
+    const saved = { ...withVariants(variant("a", "40.50"), variant("b", "30.00", false), { ...variant("c", "20.00", false), isAvailable: false }), extras: [extra("x")] };
+    const live = { ...saved, status: "PUBLISHED" };
+    const price = (id, value) => ({ variants }) => ({ variants: variants.map((choice) => (choice.id === id ? { ...choice, price: value } : choice)) });
+    const confirmed = ({ variants }) => variants.flatMap(({ id, confirmedPrice }) => (confirmedPrice ? [[id, confirmedPrice]] : []));
+
+    // The place is sent only when the admin chose another, it may have moved meanwhile
+    assert.ok(!("displayOrder" in (await save(live, () => ({ nameAr: "جديد" })))));
+    assert.equal((await save(live, () => ({ displayOrder: 1 }))).displayOrder, 1);
+    assert.equal((await save(live, () => ({ categoryId: "c2" }))).displayOrder, live.displayOrder);
+    // Only a name: the choices and the extras stay home
+    const renamed = await save(live, () => ({ nameAr: "جديد" }));
+    assert.deepEqual([renamed.method, "variants" in renamed, "extraIds" in renamed], ["PATCH", false, false]);
+
+    const repriced = await save(live, price("a", "45"));
+    assert.equal(repriced.url, "/api/admin/products/p1/publish");
+    assert.deepEqual(confirmed(repriced), [["a", "45"]]);
+    assert.deepEqual(repriced.variants.map((choice) => "price" in choice), [true, false, false]);
+    assert.deepEqual(repriced.archivedVariantIds, []);
+
+    // Turned on now, so its price is confirmed now
+    const turnedOn = await save(live, ({ variants }) => ({ variants: variants.map((choice) => ({ ...choice, isAvailable: true })) }));
+    assert.deepEqual(confirmed(turnedOn), [["c", "20.00"]]);
+
+    // A draft confirms nothing, publishing it covers everything on sale
+    assert.equal((await save(saved, price("b", "35"))).method, "PATCH");
+    assert.deepEqual(confirmed(await save(saved, () => ({}), true)), [["a", "40.50"], ["b", "30.00"]]);
+
+    const moved = await save(live, ({ variants: [a, b] }) => ({ variants: [b, a], extraIds: [] }));
+    assert.deepEqual([moved.variants.map(({ id }) => id), moved.archivedVariantIds, moved.extraIds, moved.method], [["b", "a"], ["c"], [], "PATCH"]);
+});
+
+test("a picture is uploaded once, before the product, and a failed upload saves nothing", async () => {
+    const photo = new Blob(["x"], { type: "image/png" });
+    const save = { data: { kind: "FIXED", nameAr: "كبدة", imageUrl: "/a.jpg", variants: [], extraIds: [] }, photo, isPublishing: false };
+    for (const [status, code] of [[503, "IMAGE_UPLOADS_OFF"], [500, "IMAGE_FAILED"], [401, undefined]]) {
+        requests = [];
+        answer = () => Response.json({}, { status });
+        await assert.rejects(execute(saveProductOptions(client, "admin-1"), save), (error) => error.code === code);
+        assert.deepEqual(requests.map(({ url }) => url), ["/api/admin/products/images"]);
+    }
+    requests = [];
+    // The upload works, the save after it fails
+    answer = () => (requests.length === 1 ? Response.json({ success: true, data: { imageUrl: "https://new" } }) : Response.json({}, { status: 500 }));
+    await assert.rejects(execute(saveProductOptions(client, "admin-1"), save));
+    await assert.rejects(execute(saveProductOptions(client, "admin-1"), save));
+    assert.deepEqual(requests.map(({ url }) => url), ["/api/admin/products/images", "/api/admin/products", "/api/admin/products"]);
+    assert.equal(JSON.parse(requests[2].body).imageUrl, "https://new");
 });

@@ -11,9 +11,17 @@ import {
   hideDataOnAccessError,
   shouldRetry,
 } from "@/features/admin-orders/_utils/admin-orders-query.utils";
-import type { AdminProductsQuery, ProductData } from "@/shared/_schemas/admin-products.schema";
-import type { AdminProduct, ProductAction } from "@/shared/_types/admin-products.types";
-import { fetchProduct, fetchProducts, runProductAction, saveProduct } from "../_services/products-client.service";
+import type { AdminProductsQuery } from "@/shared/_schemas/admin-products.schema";
+import type { AdminProductDetails, ProductAction } from "@/shared/_types/admin-products.types";
+import {
+  fetchExtras,
+  fetchProduct,
+  fetchProducts,
+  linkExtraToAll,
+  runProductAction,
+  saveProduct,
+} from "../_services/products-client.service";
+import type { ProductSave } from "../_types/products.types";
 
 // userId is in every key so two accounts on one browser never share data.
 // hideDataOnAccessError needs them to start with "admin" and the userId
@@ -54,6 +62,16 @@ export const productOptions = (userId: string, productId = "") =>
     refetchOnWindowFocus: false,
   });
 
+// The add-ons a product can offer
+export const extrasOptions = (userId: string) =>
+  queryOptions({
+    queryKey: ["admin", userId, "products", "extras"] as const,
+    queryFn: userId ? (context) => hideDataOnAccessError(context, userId, fetchExtras(context.signal)) : skipToken,
+    retry: shouldRetry,
+  });
+
+export const useExtras = (userId: string) => useQuery(extrasOptions(userId));
+
 export const useProducts = (userId: string, query: AdminProductsQuery) =>
   useQuery(productsOptions(userId, query));
 
@@ -64,7 +82,7 @@ function changeOptions<T>(
   client: QueryClient,
   userId: string,
   change: (input: T) => ReturnType<typeof saveProduct>,
-  opened?: AdminProduct,
+  opened?: AdminProductDetails,
 ) {
   return mutationOptions({
     mutationFn: change,
@@ -76,15 +94,16 @@ function changeOptions<T>(
     // After a failure too: the answer may be lost after the save, or a category was turned off
     onSettled: () => {
       void client.invalidateQueries({ queryKey: listsKey(userId) });
+      void client.invalidateQueries({ queryKey: extrasOptions(userId).queryKey });
       void client.invalidateQueries({ queryKey: ["admin", userId, "categories"] });
     },
   });
 }
 
-export const saveProductOptions = (client: QueryClient, userId: string, opened?: AdminProduct) =>
-  changeOptions(client, userId, (data: ProductData) => saveProduct(data, opened), opened);
+export const saveProductOptions = (client: QueryClient, userId: string, opened?: AdminProductDetails) =>
+  changeOptions(client, userId, (save: ProductSave) => saveProduct(save, opened), opened);
 
-export const productActionOptions = (client: QueryClient, userId: string, opened?: AdminProduct) =>
+export const productActionOptions = (client: QueryClient, userId: string, opened?: AdminProductDetails) =>
   changeOptions(
     client,
     userId,
@@ -95,8 +114,17 @@ export const productActionOptions = (client: QueryClient, userId: string, opened
     opened,
   );
 
-export const useSaveProduct = (userId: string, opened?: AdminProduct) =>
+export const useSaveProduct = (userId: string, opened?: AdminProductDetails) =>
   useMutation(saveProductOptions(useQueryClient(), userId, opened));
 
-export const useProductAction = (userId: string, opened?: AdminProduct) =>
+export const useProductAction = (userId: string, opened?: AdminProductDetails) =>
   useMutation(productActionOptions(useQueryClient(), userId, opened));
+
+export function useLinkExtraToAll(userId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ extraId, exceptId }: { extraId: string; exceptId?: string }) => linkExtraToAll(extraId, exceptId),
+    networkMode: "always",
+    onSettled: () => client.invalidateQueries({ queryKey: listsKey(userId) }),
+  });
+}

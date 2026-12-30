@@ -11,15 +11,21 @@ import { DataTable } from "@/shared/components/data-table/data-table";
 import { useProductFormat } from "../_hooks/use-product-format";
 import type { ProductsTableProps } from "../_types/products.types";
 import { getPriceSummary } from "../_utils/products.utils";
-import { ProductPriceBadge, ProductStatusBadges } from "./product-badges";
+import { ProductPriceBadge } from "./product-badges";
 
 const column = createColumnHelper<DataTableFeatures, AdminProduct>();
 
+const draftClassName = "bg-muted/60 text-muted-foreground";
+
+// Published, but customers don't see it. A draft is faded already
+const isHidden = ({ status, isAvailable }: AdminProduct) => status === "PUBLISHED" && !isAvailable;
+
 function LongText({ children }: { children: string }) {
   return (
-    <bdi title={children} className="block max-w-44 truncate">
-      {children}
-    </bdi>
+    // The box follows the page, so an English name starts under its Arabic header too
+    <span title={children} className="block max-w-44 truncate">
+      <bdi>{children}</bdi>
+    </span>
   );
 }
 
@@ -77,6 +83,7 @@ export function ProductsTable({
   ...table
 }: ProductsTableProps) {
   const t = useTranslations("Admin.Products.Table");
+  const tBadges = useTranslations("Admin.Products.Badges");
 
   const columns = useMemo(
     () =>
@@ -88,11 +95,18 @@ export function ProductsTable({
         column.accessor("nameAr", {
           header: t("nameAr"),
           cell: ({ getValue, row: { original: product } }) => (
-            <div className="flex flex-col gap-1.5 py-1.5">
-              <span className="font-bold">
-                <LongText>{getValue()}</LongText>
-              </span>
-              <ProductStatusBadges product={product} />
+            <div className="flex items-center gap-2 font-bold">
+              <LongText>{getValue()}</LongText>
+              {/* The faded row says it already, the word shows with the mouse, the keyboard, or always on a touch screen */}
+              {product.status === "DRAFT" && (
+                <Badge
+                  variant="neutral"
+                  className="opacity-0 transition-opacity group-focus-within/draft:opacity-100 group-hover/draft:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100"
+                >
+                  {tBadges("draft")}
+                </Badge>
+              )}
+              {isHidden(product) && <Badge variant="outline">{tBadges("unavailable")}</Badge>}
             </div>
           ),
         }),
@@ -125,7 +139,7 @@ export function ProductsTable({
           cell: ({ row: { original: product } }) => <ViewLink product={product} href={getHref(product.id)} />,
         }),
       ]),
-    [t, currency, getHref],
+    [t, tBadges, currency, getHref],
   );
 
   function getEmptyMessage() {
@@ -141,11 +155,17 @@ export function ProductsTable({
       data={products}
       columns={columns}
       getRowId={(product) => product.id}
+      getRowClassName={(product) => (product.status === "DRAFT" ? `group/draft ${draftClassName} hover:bg-muted` : undefined)}
       pagination={pagination}
       errorMessage={t("error")}
       emptyMessage={getEmptyMessage()}
       renderCard={(product) => (
-        <div className="flex flex-col gap-3 p-4 text-[0.8125rem]">
+        <div
+          className={cn(
+            "flex flex-col gap-3 p-4 text-[0.8125rem]",
+            product.status === "DRAFT" && draftClassName,
+          )}
+        >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 wrap-anywhere">
               <p className="text-base font-bold">{product.nameAr}</p>
@@ -157,7 +177,16 @@ export function ProductsTable({
             </div>
             <ViewLink product={product} href={getHref(product.id)} />
           </div>
-          <ProductStatusBadges product={product} />
+          {product.status === "DRAFT" && (
+            <Badge variant="neutral" className="self-start">
+              {tBadges("draft")}
+            </Badge>
+          )}
+          {isHidden(product) && (
+            <Badge variant="outline" className="self-start">
+              {tBadges("unavailable")}
+            </Badge>
+          )}
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 *:[dt]:text-muted-foreground">
             <dt>{t("sku")}</dt>
             <dd>

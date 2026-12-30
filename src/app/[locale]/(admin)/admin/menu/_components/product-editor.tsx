@@ -11,13 +11,12 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "@/i18n/navigation";
-import { hasOwnPrice, type ProductData } from "@/shared/_schemas/admin-products.schema";
 import type { AdminProduct, ProductAction } from "@/shared/_types/admin-products.types";
 import { ErrorBox } from "@/shared/components/error-box";
 import { useProductFormat } from "../_hooks/use-product-format";
 import { useProduct, useProductAction, useSaveProduct } from "../_hooks/use-products";
-import type { ProductEditorProps, SavedProductProps } from "../_types/products.types";
-import { getProblem, getProductHref, getProductsHref, productsUrlParsers } from "../_utils/products.utils";
+import type { ProductEditorProps, ProductSave, SavedProductProps } from "../_types/products.types";
+import { getPriceSummary, getProblem, getProductHref, getProductsHref, productsUrlParsers } from "../_utils/products.utils";
 import { ProductPriceBadge, ProductStatusBadges } from "./product-badges";
 import { ProductForm } from "./product-form";
 
@@ -26,18 +25,22 @@ const doneMessages = { "verify-price": "verified", publish: "published", archive
 // The form with the focus goes away, so the keyboard continues from here
 const focusTitle = (title: HTMLElement | null) => title?.focus();
 
-function SavedProduct({ product }: SavedProductProps) {
+function SavedProduct({ product, listHref, productHref }: SavedProductProps) {
   const t = useTranslations("Admin.Products.Saved");
 
+  const isPublished = product.status === "PUBLISHED";
+
+  // Published doesn't always mean customers see it
   function getText() {
-    if (!hasOwnPrice(product.kind)) return t("withOptions");
-    return t(product.basePrice ? "withPrice" : "withoutPrice");
+    if (!isPublished) return t(getPriceSummary(product).range ? "draft" : "draftWithoutPrice");
+    if (!product.isAvailable) return t("unavailable");
+    return t(product.category.isActive ? "visible" : "categoryOff");
   }
 
   return (
     <Card className="max-w-xl gap-5 p-6">
       <h2 ref={focusTitle} tabIndex={-1} className="text-xl leading-8 font-bold outline-none md:text-[1.375rem]">
-        {t("title")}
+        {t(isPublished ? "publishedTitle" : "title")}
       </h2>
       <Alert variant="success" role="status">
         <Check aria-hidden="true" />
@@ -45,10 +48,10 @@ function SavedProduct({ product }: SavedProductProps) {
         <AlertDescription>{getText()}</AlertDescription>
       </Alert>
       <div className="flex flex-wrap gap-3">
-        <Link href="/admin/menu" className={cn(buttonVariants())}>
+        <Link href={listHref} className={cn(buttonVariants())}>
           {t("back")}
         </Link>
-        <Link href={getProductHref(product.id)} className={cn(buttonVariants({ variant: "outline" }))}>
+        <Link href={productHref} className={cn(buttonVariants({ variant: "outline" }))}>
           {t("open")}
         </Link>
       </div>
@@ -69,8 +72,15 @@ export function ProductEditor({ userId, currency, productId }: ProductEditorProp
   const action = useProductAction(userId, product);
 
   const [added, setAdded] = useState<AdminProduct>();
-  // Next.js keeps this page after the admin leaves it. Coming back should start a new product
-  useLayoutEffect(() => () => setAdded(undefined), []);
+  const [visit, setVisit] = useState(0);
+  // Next.js keeps this page after the admin leaves it. Coming back should start with an empty form
+  useLayoutEffect(
+    () => () => {
+      setAdded(undefined);
+      setVisit((count) => count + 1);
+    },
+    [],
+  );
 
   const title = useRef<HTMLHeadingElement>(null);
   // A second click can come before the buttons turn off
@@ -89,11 +99,13 @@ export function ProductEditor({ userId, currency, productId }: ProductEditorProp
     }
   }
 
-  const saveProduct = (data: ProductData) =>
+  const saveProduct = (input: ProductSave) =>
     runOnce(async () => {
-      const saved = await save.mutateAsync(data);
-      if (product) toast.success(t("Form.updated"));
-      else setAdded(saved.data);
+      const saved = await save.mutateAsync(input);
+      if (!product) return setAdded(saved.data);
+      toast.success(t(input.isPublishing ? "Actions.published" : "Form.updated"));
+      // The button that was pressed is off or gone now, so the keyboard needs another place
+      title.current?.focus({ preventScroll: !input.isPublishing });
     });
 
   const runAction = (name: ProductAction) =>
@@ -112,7 +124,11 @@ export function ProductEditor({ userId, currency, productId }: ProductEditorProp
   }
 
   function renderContent() {
-    if (added) return <SavedProduct product={added} />;
+    if (added) {
+      return (
+        <SavedProduct product={added} listHref={getProductsHref(url)} productHref={getProductHref(added.id, url)} />
+      );
+    }
     if (productId && !product) {
       if (opened.isPending) return <Skeleton className="h-120 rounded-xl" />;
       const problem = opened.error && getProblem(opened.error);
@@ -137,11 +153,13 @@ export function ProductEditor({ userId, currency, productId }: ProductEditorProp
     }
     return (
       <ProductForm
+        key={visit}
         product={product}
         userId={userId}
         currency={currency}
+        listHref={getProductsHref(url)}
         onSave={saveProduct}
-        isSaving={save.isPending}
+        saving={save.isPending ? (save.variables.isPublishing ? "publish" : "save") : undefined}
         onAction={runAction}
         action={action.isPending ? action.variables : undefined}
         error={opened.error ?? save.error ?? action.error}

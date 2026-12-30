@@ -24,6 +24,7 @@ type CategoryDialogProps = {
   open: boolean;
   // A state setter, so it never changes between renders
   onOpenChange: (open: boolean) => void;
+  onSaved?: (category: AdminCategory) => void;
   children?: ReactNode;
 };
 
@@ -34,7 +35,7 @@ const errorKeys = new Map<unknown, "noAccess" | "missing" | "conflict">([
   [409, "conflict"],
 ]);
 
-export function CategoryDialog({ category, open, onOpenChange, children }: CategoryDialogProps) {
+export function CategoryDialog({ category, open, onOpenChange, onSaved, children }: CategoryDialogProps) {
   const t = useTranslations("Admin.Categories.Form");
   const isSaving = useRef(false);
   const { mutate, isPending, error, reset } = useSaveCategory(category);
@@ -53,7 +54,8 @@ export function CategoryDialog({ category, open, onOpenChange, children }: Categ
     if (isSaving.current) return;
     isSaving.current = true;
     mutate(data, {
-      onSuccess: () => {
+      onSuccess: (saved) => {
+        onSaved?.(saved.data);
         onOpenChange(false);
         toast.success(t("saved"));
       },

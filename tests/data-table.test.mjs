@@ -48,7 +48,16 @@ const page = (data) => ({
     pagination: { page: 1, limit: 10, total: 27, totalPages: 3, hasNextPage: true, hasPreviousPage: false, ...data },
 });
 // Previous, then next
-const disabled = (html) => [...html.matchAll(/<button[^>]*>/g)].slice(-2).map(([tag]) => / disabled=/.test(tag));
+const disabled = (html) => {
+    const tags = [...html.split("<nav")[1].matchAll(/<button[^>]*>/g)].map(([tag]) => / disabled=/.test(tag));
+    return [tags[0], tags.at(-1)];
+};
+// What stands between them. Brackets: the current page, ~: hidden on a phone
+const pages = (html) =>
+    html.split("<nav")[1].match(/<li.*?<\/li>/g).slice(1, -1).map((item) => {
+        const text = item.includes("ellipsis") ? "…" : item.match(/<\/span>(\d+)</)[1];
+        return (item.startsWith('<li data-slot="pagination-item" class="max-sm:hidden') ? "~" : "") + (item.includes("aria-current") ? `[${text}]` : text);
+    }).join(" ");
 
 test("different row types show their own columns and cells", () => {
     const html = render(orders);
@@ -99,6 +108,19 @@ test("empty and error messages fill the width and can be changed", () => {
 
     const failedRefresh = render({ ...orders, isError: true });
     assert.ok(failedRefresh.includes('role="alert"') && failedRefresh.includes("#1042"));
+});
+
+test("the current page is shown with the pages around it, and the first and last one", () => {
+    const show = (page, totalPages) => pages(render({ ...orders, onPageChange() {}, pagination: { page, limit: 10, total: 500, totalPages, hasNextPage: page < totalPages, hasPreviousPage: page > 1 } }));
+    assert.equal(show(1, 1), "[1]");
+    assert.equal(show(2, 2), "1 [2]");
+    assert.equal(show(1, 3), "[1] 2 3");
+    assert.equal(show(1, 4), "[1] 2 3 ~4");
+    assert.equal(show(1, 20), "[1] 2 3 ~… ~20");
+    assert.equal(show(10, 20), "~1 ~… 9 [10] 11 ~… ~20");
+    assert.equal(show(20, 20), "~1 ~… 18 19 [20]");
+    // An old link to a page that is gone
+    assert.equal(show(30, 20), "~1 ~… 18 19 20");
 });
 
 test("pagination follows the server", () => {

@@ -2,10 +2,11 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 import { findMenuCategories, findMenuProducts } from "@/shared/_services/menu.service";
+import { isProductImage } from "@/shared/_utils/product-image.utils";
 import type { Menu, Product } from "../_types/product.types";
 
-// next/image only takes our own files, any other address would break the whole page
-const getLocalImage = (url: string | null) => (url && /^\/(?!\/)/.test(url) ? url : null);
+// next/image only takes our own files and our own storage, any other address would break the whole page
+const getImage = (url: string | null) => (url && (/^\/(?!\/)/.test(url) || isProductImage(url)) ? url : null);
 
 async function getMenuProducts(isActive = true): Promise<Product[]> {
     const rows = await findMenuProducts({ status: "PUBLISHED", isAvailable: true, category: { isActive } });
@@ -17,7 +18,7 @@ async function getMenuProducts(isActive = true): Promise<Product[]> {
         nameEn: row.nameEn,
         descriptionAr: row.descriptionAr,
         descriptionEn: row.descriptionEn,
-        imageUrl: getLocalImage(row.imageUrl),
+        imageUrl: getImage(row.imageUrl),
         pricingType: row.pricingType,
         variantType: row.variantType,
         priceVerified: row.priceVerified,

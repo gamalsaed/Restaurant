@@ -127,10 +127,13 @@ test("a new product is a draft with everything that was typed", async () => {
         category: { id: sandwiches.id, nameAr: "السندوتشات", nameEn: "Sandwiches", isActive: true },
         kind: "FIXED", pricingType: "FIXED", variantType: null, isAddon: false,
         basePrice: "45.00", priceVerified: false, variants: [], status: "DRAFT",
-        isAvailable: true, isFeatured: true, displayOrder: 4, canChangeKind: true, extraForCount: 0,
+        isAvailable: true, isFeatured: true, displayOrder: 1, canChangeKind: true, extraForCount: 0, extras: [],
     });
     assert.deepEqual(await open(product.id), product);
-    assert.deepEqual((await list()).data, [product]);
+    // The list stays small, only the product's own page needs the extras
+    const [listed] = (await list()).data;
+    assert.ok(!("extras" in listed));
+    assert.deepEqual({ ...listed, extras: [] }, product);
     assert.deepEqual(globalThis.revalidatedTags, [["categories", { expire: 0 }]]);
 });
 
@@ -138,7 +141,7 @@ test("a draft needs only a name, a category and a kind, and its price is unknown
     const product = await make();
     assert.deepEqual(
         [product.basePrice, product.nameEn, product.imageUrl, product.isAvailable, product.isFeatured, product.displayOrder],
-        [null, null, null, false, false, 0],
+        [null, null, null, false, false, 1],
     );
 });
 
@@ -271,17 +274,59 @@ test("filters work together, and the total counts only what matches", async () =
 });
 
 test("the order is the customer's order, and ties don't move between pages", async () => {
-    await make({ nameAr: "side", categoryId: sides.id, displayOrder: 0 });
-    await make({ nameAr: "second", displayOrder: 2 });
-    await make({ nameAr: "first", displayOrder: 1 });
+    await make({ nameAr: "side", categoryId: sides.id });
+    await make({ nameAr: "second" });
+    await make({ nameAr: "first" });
     assert.deepEqual(await names(), ["first", "second", "side"]);
 
     await prisma.product.deleteMany();
-    for (let index = 0; index < 7; index++) await make();
+    // From before the numbers were places, all the same
+    for (let index = 0; index < 7; index++) await addProduct(sandwiches, { slug: `old-${index}`, nameAr: "قديم", basePrice: 5 });
     const pages = await Promise.all([1, 2, 3].map((page) => list(`?limit=3&page=${page}`)));
     const ids = pages.flatMap(({ data }) => data.map(({ id }) => id));
     assert.deepEqual(ids, [...ids].sort());
     assert.equal(new Set(ids).size, 7);
+    assert.deepEqual(pages.flatMap(({ data }) => data.map(({ displayOrder }) => displayOrder)), [1, 2, 3, 4, 5, 6, 7]);
+});
+
+test("the number is the product's real place, and the others make room", async () => {
+    // Old products, all with 0
+    const old = [];
+    for (const nameAr of ["أ", "ب", "ج", "د"]) old.push(await addProduct(sandwiches, { id: `p-${old.length}`, slug: `old-${old.length}`, nameAr, basePrice: 5 }));
+    await addProduct(sandwiches, { id: "p-00", slug: "gone", nameAr: "مؤرشف", basePrice: 5, status: "ARCHIVED" });
+    await addProduct(sides, { slug: "side", nameAr: "جانبي", basePrice: 5 });
+    const places = async () => (await list(`?categoryId=${sandwiches.id}`)).data.map(({ nameAr, displayOrder }) => `${displayOrder} ${nameAr}`);
+    const before = await open(old[1].id);
+    assert.equal(before.displayOrder, 2);
+
+    // A new one is first, unless another place is typed
+    const first = await make({ nameAr: "جديد" });
+    assert.equal(first.displayOrder, 1);
+    assert.deepEqual(await places(), ["1 جديد", "2 أ", "3 ب", "4 ج", "5 د"]);
+    assert.equal((await make({ nameAr: "رابع", displayOrder: 4 })).displayOrder, 4);
+    assert.deepEqual(await places(), ["1 جديد", "2 أ", "3 ب", "4 رابع", "5 ج", "6 د"]);
+
+    // Up, down, and past the end. The customer sees the same order
+    let moved = await must(edit(await open(old[3].id), { displayOrder: 1 }));
+    assert.deepEqual(await places(), ["1 د", "2 جديد", "3 أ", "4 ب", "5 رابع", "6 ج"]);
+    moved = await must(edit(moved, { displayOrder: 3 }));
+    assert.deepEqual(await places(), ["1 جديد", "2 أ", "3 د", "4 ب", "5 رابع", "6 ج"]);
+    moved = await must(edit(moved, { displayOrder: 99 }));
+    assert.equal(moved.displayOrder, 6);
+    assert.deepEqual((await getMenu()).products.map(({ nameAr }) => nameAr), ["أ", "ب", "ج", "د", "جانبي"]);
+
+    // Its neighbours moved, but a form opened on one of them before can still be saved, and doesn't move it back
+    assert.equal((await must(edit(before, { nameAr: "بب" }))).displayOrder, 3);
+
+    // In another category it keeps its number when there is room for it
+    const there = await must(edit(first, { categoryId: sides.id }));
+    assert.deepEqual([there.category.id, there.displayOrder], [sides.id, 1]);
+    assert.equal((await open(old[0].id)).displayOrder, 1);
+    assert.equal((await must(edit(await open(old[2].id), { categoryId: sides.id }))).displayOrder, 3);
+
+    // All at once, nobody shares a place
+    await Promise.all([1, 2, 3, 4].map((place) => make({ nameAr: `معًا ${place}`, displayOrder: 1 })));
+    assert.deepEqual((await list(`?categoryId=${sandwiches.id}`)).data.map(({ displayOrder }) => displayOrder), [1, 2, 3, 4, 5, 6, 7, 8]);
 });
 
 test("a bad query names the field", async () => {
@@ -311,12 +356,12 @@ test("a rename or a move keeps the SKU and the slug", async () => {
 });
 
 test("fields that aren't sent stay, and empty ones are cleared", async () => {
-    const product = await make({ nameEn: "Liver", descriptionEn: "Tasty", imageUrl: "/images/products/burger.jpg", basePrice: "10", isAvailable: true, displayOrder: 5 });
+    const product = await make({ nameEn: "Liver", descriptionEn: "Tasty", imageUrl: "/images/products/burger.jpg", basePrice: "10", isAvailable: true });
     const same = await must(edit(product, {}));
     assert.deepEqual({ ...same, updatedAt: null }, { ...product, updatedAt: null });
     const cleared = await must(edit(same, { nameEn: "", descriptionEn: "", imageUrl: "", basePrice: "" }));
     assert.deepEqual([cleared.nameEn, cleared.descriptionEn, cleared.imageUrl, cleared.basePrice], [null, null, null, null]);
-    assert.deepEqual([cleared.isAvailable, cleared.displayOrder], [true, 5]);
+    assert.deepEqual([cleared.isAvailable, cleared.displayOrder], [true, 1]);
 });
 
 test("an old copy is refused, on edits and on every action", async () => {
@@ -434,12 +479,26 @@ test("a price must exist before it is confirmed, and be confirmed before publish
     await refused(act("publish", await open(free.id)), "PRODUCT_NOT_READY");
 });
 
-test("products with choices can't be published yet", async () => {
+test("a product with choices is confirmed and published only when every choice on sale has a price", async () => {
     const empty = await make({ kind: "SANDWICH" });
+    await refused(act("verify-price", empty), "PRODUCT_PRICE_MISSING");
     await refused(act("publish", empty), "PRODUCT_NOT_READY");
-    const ready = await addProduct(sandwiches, { slug: "burger", nameAr: "برجر", status: "DRAFT", variants: { a: { nameAr: "بلدي", price: 40 } } });
-    await refused(act("publish", await open(ready.id)), "PRODUCT_NOT_READY");
-    await refused(act("verify-price", await open(ready.id)), "PRODUCT_PRICE_MISSING");
+    const add = (slug, variants) => addProduct(sandwiches, { slug, nameAr: slug, status: "DRAFT", variants });
+    for (const [slug, b] of [["unknown", { price: null }], ["free", { price: 0 }]]) {
+        const { id } = await add(slug, { a: { nameAr: "بلدي", price: 40 }, b: { nameAr: "فينو", priceVerified: false, ...b } });
+        await refused(act("verify-price", await open(id)), "PRODUCT_PRICE_MISSING");
+        await refused(act("publish", await open(id)), "PRODUCT_NOT_READY");
+    }
+    const { id } = await add("ready", {
+        a: { nameAr: "بلدي", price: 40, priceVerified: false },
+        b: { nameAr: "فينو", price: 30, priceVerified: false, isAvailable: false },
+        c: { nameAr: "شامي", price: null, priceVerified: false, isAvailable: false },
+    });
+    await refused(act("publish", await open(id)), "PRODUCT_NOT_READY");
+    const verified = await must(act("verify-price", await open(id)));
+    // The ones that aren't on sale weren't part of it
+    assert.deepEqual(verified.variants.map(({ priceVerified }) => priceVerified), [true, false, false]);
+    assert.equal((await must(act("publish", verified))).status, "PUBLISHED");
 });
 
 test("nothing is published into an inactive category", async () => {

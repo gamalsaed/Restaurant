@@ -1,8 +1,22 @@
 import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Fragment } from "react";
 import { Button } from "@/components/ui/button";
-import { Pagination, PaginationContent, PaginationItem } from "@/components/ui/pagination";
+import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from "@/components/ui/pagination";
 import type { DataTablePaginationProps } from "../../_types/data-table.types";
+
+// The current page with its neighbours, then the first and last page
+function getPages(page: number, totalPages: number) {
+  const start = Math.max(1, Math.min(page - 1, totalPages - 2));
+  const isNear = (number: number) => number >= start && number < start + 3;
+  return Array.from({ length: totalPages }, (_, index) => index + 1)
+    .filter((number) => number === 1 || number === totalPages || isNear(number))
+    .map((number, index, shown) => ({
+      number,
+      isNear: isNear(number),
+      hasGap: index > 0 && number - shown[index - 1] > 1,
+    }));
+}
 
 export function DataTablePagination({ pagination, onPageChange }: DataTablePaginationProps) {
   const t = useTranslations("DataTable");
@@ -17,7 +31,7 @@ export function DataTablePagination({ pagination, onPageChange }: DataTablePagin
       </p>
 
       <Pagination aria-label={t("pagination")} className="mx-0 w-auto">
-        <PaginationContent className="gap-1.5">
+        <PaginationContent className="flex-wrap gap-1.5">
           <PaginationItem>
             <Button
               type="button"
@@ -30,15 +44,28 @@ export function DataTablePagination({ pagination, onPageChange }: DataTablePagin
               {t("previous")}
             </Button>
           </PaginationItem>
-          <PaginationItem>
-            <span
-              aria-current="page"
-              className="flex h-11 min-w-9 items-center justify-center rounded-lg bg-cream px-2 text-sm font-bold"
-            >
-              <span className="sr-only">{t("page")} </span>
-              {t("pageNumber", { page })}
-            </span>
-          </PaginationItem>
+          {getPages(page, totalPages).map(({ number, isNear, hasGap }) => (
+            <Fragment key={number}>
+              {hasGap && (
+                <PaginationItem className="max-sm:hidden">
+                  <PaginationEllipsis className="w-5" />
+                </PaginationItem>
+              )}
+              {/* A phone has room for three numbers only */}
+              <PaginationItem className={isNear ? undefined : "max-sm:hidden"}>
+                <Button
+                  type="button"
+                  variant={number === page ? "secondary" : "ghost"}
+                  aria-current={number === page ? "page" : undefined}
+                  className="min-w-9 px-2"
+                  onClick={() => number !== page && onPageChange(number)}
+                >
+                  <span className="sr-only">{t("page")} </span>
+                  {t("pageNumber", { page: number })}
+                </Button>
+              </PaginationItem>
+            </Fragment>
+          ))}
           <PaginationItem>
             <Button
               type="button"

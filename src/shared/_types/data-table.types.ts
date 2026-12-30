@@ -42,6 +42,8 @@ export type DataTableProps<TData extends RowData> = {
   getRowId: (row: TData) => string;
   // Phones show this instead of the columns
   renderCard?: (row: TData) => ReactNode;
+  // For a row that has to look different
+  getRowClassName?: (row: TData) => string | undefined;
   // Read by screen readers
   label?: string;
 

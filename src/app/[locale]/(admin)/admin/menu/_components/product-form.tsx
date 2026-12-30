@@ -1,11 +1,8 @@
-import { cn } from "cn";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, Info, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,7 +16,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Link } from "@/i18n/navigation";
 import {
   buildProductSchema,
   hasOwnPrice,
@@ -27,40 +23,29 @@ import {
   type ProductInput,
   productKinds,
 } from "@/shared/_schemas/admin-products.schema";
-import type { AdminProduct } from "@/shared/_types/admin-products.types";
-import { ErrorBox } from "@/shared/components/error-box";
+import type { AdminCategory } from "@/shared/_types/admin-categories.types";
+import type { ProductKind } from "@/shared/_types/admin-products.types";
 import { ErrorField } from "@/shared/components/error-field";
 import { OptionLabel } from "@/shared/components/option-label";
+import { CreateCategoryDialog } from "../../categories/_components/create-category-dialog";
 import { useCategories } from "../../categories/_hooks/use-categories";
 import { useProductFormat } from "../_hooks/use-product-format";
 import type { ProductFormProps } from "../_types/products.types";
-import { getProblem } from "../_utils/products.utils";
+import { getFormValues, isBlankChoice } from "../_utils/products.utils";
+import { ConfirmDialog } from "./confirm-dialog";
 import { ProductActions } from "./product-actions";
+import { ProductExtras } from "./product-extras";
 import { ProductImage } from "./product-image";
-
-const getValues = (product?: AdminProduct): ProductInput => ({
-  nameAr: product?.nameAr ?? "",
-  nameEn: product?.nameEn ?? "",
-  descriptionAr: product?.descriptionAr ?? "",
-  descriptionEn: product?.descriptionEn ?? "",
-  imageUrl: product?.imageUrl ?? "",
-  categoryId: product?.category.id ?? "",
-  kind: product?.kind ?? "SANDWICH",
-  basePrice: product?.basePrice ?? "",
-  isAvailable: product?.isAvailable ?? false,
-  isFeatured: product?.isFeatured ?? false,
-  displayOrder: product?.displayOrder ?? 0,
-});
-
-// Loading the product again is the only way out of these
-const reloadCodes = ["PRODUCT_CHANGED", "PRODUCT_ARCHIVED", "PRODUCT_KIND_LOCKED"];
+import { ProductOptions } from "./product-options";
+import { ProductSave } from "./product-save";
 
 export function ProductForm({
   product,
   userId,
   currency,
+  listHref,
   onSave,
-  isSaving,
+  saving,
   onAction,
   action,
   error,
@@ -69,46 +54,61 @@ export function ProductForm({
 }: ProductFormProps) {
   const t = useTranslations("Admin.Products.Form");
   const tKinds = useTranslations("Admin.Products.kinds");
-  const tProblems = useTranslations("Admin.Products.Problems");
-  const { getName, formatPrice } = useProductFormat(currency);
+  const { getName } = useProductFormat(currency);
   const id = useId();
   const categories = useCategories(userId);
 
+  const schema = buildProductSchema(
+    {
+      nameArRequired: t("nameArRequired"),
+      categoryRequired: t("categoryRequired"),
+      tooLong: (max) => t("tooLong", { max }),
+      invalidText: t("invalidText"),
+      invalidImage: t("invalidImage"),
+      invalidPrice: t("invalidPrice"),
+      invalidOrder: t("invalidOrder"),
+      choiceNameRequired: t("choiceNameRequired"),
+      choiceNameRepeated: t("choiceNameRepeated"),
+    },
+    product?.imageUrl,
+    product?.basePrice,
+    product?.variants,
+  );
   const {
     register,
     control,
     handleSubmit,
     setValue,
+    getValues,
     reset,
     formState: { errors, isDirty },
   } = useForm<ProductInput, unknown, ProductData>({
-    resolver: zodResolver(
-      buildProductSchema(
-        {
-          nameArRequired: t("nameArRequired"),
-          categoryRequired: t("categoryRequired"),
-          tooLong: (max) => t("tooLong", { max }),
-          invalidText: t("invalidText"),
-          invalidImage: t("invalidImage"),
-          invalidPrice: t("invalidPrice"),
-          invalidOrder: t("invalidOrder"),
-        },
-        product?.imageUrl,
-        product?.basePrice,
-      ),
-    ),
-    defaultValues: getValues(product),
+    resolver: zodResolver(schema),
+    defaultValues: getFormValues(product),
   });
 
+  const [photo, setPhoto] = useState<Blob>();
+  // The type that waits for a yes, because it clears something the admin entered
+  const [nextKind, setNextKind] = useState<ProductKind>();
+
   // After a save or a reload, the form shows what the server has now
-  useEffect(() => reset(getValues(product)), [product, reset]);
+  const [shown, setShown] = useState(product);
+  if (shown !== product) {
+    setShown(product);
+    setPhoto(undefined);
+  }
+  useEffect(() => reset(getFormValues(product)), [product, reset]);
 
   const [kind, imageUrl] = useWatch({ control, name: ["kind", "imageUrl"] });
   const canChangeKind = product?.canChangeKind ?? true;
   const kinds = productKinds.filter((value) => value !== "OTHER" || product?.kind === "OTHER");
 
   // The product can stay in a category that was turned off, but nothing new goes there
-  const active = categories.data?.data.filter(({ isActive }) => isActive) ?? [];
+  const [added, setAdded] = useState<AdminCategory>();
+  const listed = categories.data?.data ?? [];
+  // One that was just added from here shows right away, before the list loads again
+  const all = !added || listed.some(({ id }) => id === added.id) ? listed : [...listed, added];
+  const active = all.filter(({ isActive }) => isActive);
   const current = product?.category;
   const options = !current || active.some((category) => category.id === current.id) ? active : [current, ...active];
   const categoryItems = options.map((category) => ({
@@ -116,12 +116,40 @@ export function ProductForm({
     label: category.isActive ? getName(category) : t("categoryOff", { name: getName(category) }),
   }));
 
+  // The categories may still be loading, the saved one is enough until then
+  const isCategoryActive = (categoryId: string) =>
+    categories.data
+      ? active.some((category) => category.id === categoryId)
+      : !!current?.isActive && current.id === categoryId;
+
+  function validate(values: ProductInput) {
+    const { data, error: failure } = schema.safeParse(values);
+    return { data, invalid: failure?.issues.map(({ path }) => path) ?? [] };
+  }
+
+  const save = (isPublishing: boolean) => handleSubmit((data) => onSave({ data, photo, isPublishing }));
+
+  function changeKind(next: ProductKind) {
+    setValue("kind", next, { shouldDirty: true });
+    // These fields go away, and a wrong value in them would block saving
+    if (!hasOwnPrice(next)) setValue("basePrice", "", { shouldValidate: true, shouldDirty: true });
+    else setValue("variants", [], { shouldValidate: true, shouldDirty: true });
+    if (next === "ADDON") setValue("extraIds", [], { shouldDirty: true });
+  }
+
+  function askToChangeKind(next: ProductKind) {
+    const { basePrice, variants, extraIds } = getValues();
+    const isLosing =
+      (hasOwnPrice(next) ? variants.some((choice) => !isBlankChoice(choice)) : !!basePrice?.trim()) ||
+      (next === "ADDON" && extraIds.length > 0);
+    if (isLosing) setNextKind(next);
+    else changeKind(next);
+  }
+
   function getCategoryPlaceholder() {
     if (categories.isPending) return t("categoriesLoading");
     return t("chooseCategory");
   }
-
-  const problem = error && getProblem(error);
 
   const textProps = (name: "nameAr" | "nameEn" | "descriptionAr" | "descriptionEn" | "imageUrl" | "basePrice") => ({
     id: `${id}-${name}`,
@@ -134,8 +162,11 @@ export function ProductForm({
   return (
     <form
       noValidate
-      onSubmit={handleSubmit(onSave)}
-      className="grid items-start gap-4 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)]"
+      onSubmit={(event) => {
+        // A window opened from here sends its events here too
+        if (event.target === event.currentTarget) void save(false)(event);
+      }}
+      className="grid items-start gap-4 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr]"
     >
       <Card className="gap-5 p-4 md:p-6">
         <h2 className="text-xl leading-8 font-bold">{t("basics")}</h2>
@@ -164,15 +195,12 @@ export function ProductForm({
           <Controller
             control={control}
             name="kind"
-            render={({ field: { ref, value, onChange, ...field } }) => (
+            render={({ field: { ref, value, name, onBlur } }) => (
               <RadioGroup
-                {...field}
+                name={name}
+                onBlur={onBlur}
                 value={value}
-                onValueChange={(next) => {
-                  onChange(next);
-                  // Its field goes away, and a wrong price in it would block saving
-                  if (!hasOwnPrice(next)) setValue("basePrice", "", { shouldValidate: true });
-                }}
+                onValueChange={(next) => askToChangeKind(next as ProductKind)}
                 disabled={!canChangeKind}
                 aria-labelledby={`${id}-kind`}
                 aria-describedby={canChangeKind ? undefined : `${id}-kind-hint`}
@@ -213,63 +241,30 @@ export function ProductForm({
               </p>
             </div>
           ) : (
-            <>
-              <h3 className="font-bold">{t("options")}</h3>
-              {product && product.variants.length > 0 ? (
-                <>
-                  <ul className="divide-y rounded-lg border">
-                    {product.variants.map((variant) => (
-                      <li key={variant.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-3 py-2.5 text-sm">
-                        <span className="font-bold wrap-anywhere">{getName(variant)}</span>
-                        <span className="text-muted-foreground">
-                          {variant.price ? formatPrice(Number(variant.price)) : t("unknownPrice")}
-                          {!variant.isAvailable && ` · ${t("optionOff")}`}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="text-xs text-muted-foreground">{t("optionsKept")}</p>
-                </>
-              ) : (
-                <p className="text-sm text-muted-foreground">{t("optionsHint")}</p>
-              )}
-            </>
+            <ProductOptions control={control} product={product} currency={currency} />
           )}
         </div>
 
-        <Alert variant={product?.status === "PUBLISHED" ? "info" : "warning"} role="note">
-          {product?.status === "PUBLISHED" ? <Info aria-hidden="true" /> : <TriangleAlert aria-hidden="true" />}
-          <AlertTitle>{t(product?.status === "PUBLISHED" ? "publishedTitle" : "draftTitle")}</AlertTitle>
-          <AlertDescription>
-            {t(product?.status === "PUBLISHED" ? "publishedText" : "draftText")}
-          </AlertDescription>
-        </Alert>
-
-        <ErrorBox error={problem && tProblems(problem)} />
-        <div className="flex flex-wrap gap-3">
-          <Button
-            type="submit"
-            loading={isSaving}
-            disabled={isSaving || !!action}
-            // Keeps the keyboard focus here, to try again if saving fails
-            focusableWhenDisabled
-            className="h-auto min-h-11 max-w-full py-2 whitespace-normal"
-          >
-            {!isSaving && <Check aria-hidden="true" />}
-            {t(product?.status === "PUBLISHED" ? "save" : "saveDraft")}
-          </Button>
-          {problem && reloadCodes.includes(problem) && (
-            <Button type="button" variant="outline" loading={isReloading} focusableWhenDisabled onClick={onReload}>
-              {tProblems("reload")}
-            </Button>
-          )}
-        </div>
+        {kind !== "ADDON" && (
+          <Controller
+            control={control}
+            name="extraIds"
+            render={({ field: { value, onChange } }) => (
+              <ProductExtras value={value} onChange={onChange} product={product} userId={userId} currency={currency} />
+            )}
+          />
+        )}
       </Card>
 
-      <Card className="gap-4 p-4 md:p-6">
+      <Card className="gap-4 p-4 md:p-6 xl:row-span-2">
         <h2 className="text-xl leading-8 font-bold">{t("publishing")}</h2>
 
-        <ProductImage url={imageUrl} />
+        <ProductImage
+          url={imageUrl}
+          photo={photo}
+          onPhotoChange={setPhoto}
+          onRemove={() => setValue("imageUrl", "", { shouldValidate: true, shouldDirty: true })}
+        />
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-imageUrl`}>{t("image")}</Label>
           <Input
@@ -328,13 +323,18 @@ export function ProductForm({
             </div>
           )}
           {categories.data && active.length === 0 && (
-            <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <p role="status" className="text-xs text-muted-foreground">
               {t("noCategories")}
-              <Link href="/admin/categories" className={cn(buttonVariants({ variant: "outline", size: "xs" }))}>
-                {t("manageCategories")}
-              </Link>
-            </div>
+            </p>
           )}
+          {/* In a window, so nothing typed here is lost */}
+          <CreateCategoryDialog
+            variant="outline"
+            onSaved={(category) => {
+              setAdded(category);
+              setValue("categoryId", category.id, { shouldDirty: true, shouldValidate: true });
+            }}
+          />
         </div>
 
         {(
@@ -380,13 +380,16 @@ export function ProductForm({
             id={`${id}-displayOrder`}
             {...register("displayOrder", { valueAsNumber: true })}
             type="number"
-            min={0}
+            min={1}
             step={1}
             inputMode="numeric"
             isError={!!errors.displayOrder}
-            aria-describedby={errors.displayOrder ? `${id}-displayOrder-error` : undefined}
+            aria-describedby={errors.displayOrder ? `${id}-displayOrder-error` : `${id}-displayOrder-hint`}
           />
           <ErrorField id={`${id}-displayOrder-error`} error={errors.displayOrder} />
+          <p id={`${id}-displayOrder-hint`} className="text-xs text-muted-foreground">
+            {t("orderHint")}
+          </p>
         </div>
 
         {product && (
@@ -395,11 +398,37 @@ export function ProductForm({
             currency={currency}
             onAction={onAction}
             action={action}
-            isSaving={isSaving}
-            isDirty={isDirty}
+            isSaving={!!saving}
+            isDirty={isDirty || !!photo}
           />
         )}
       </Card>
+
+      <ProductSave
+        control={control}
+        validate={validate}
+        product={product}
+        currency={currency}
+        listHref={listHref}
+        hasPhoto={!!photo}
+        isCategoryActive={isCategoryActive}
+        saving={saving}
+        isBusy={!!saving || !!action}
+        onSave={(isPublishing) => void save(isPublishing)()}
+        error={error}
+        onReload={onReload}
+        isReloading={isReloading}
+      />
+
+      <ConfirmDialog
+        isOpen={!!nextKind}
+        onClose={() => setNextKind(undefined)}
+        title={t("kindTitle")}
+        text={t("kindText")}
+        confirm={t("kindConfirm")}
+        cancel={t("kindCancel")}
+        onConfirm={() => nextKind && changeKind(nextKind)}
+      />
     </form>
   );
 }

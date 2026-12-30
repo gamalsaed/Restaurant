@@ -1094,7 +1094,7 @@ No application bug was found.
 
 ## 10. Admin Products Management
 
-Branch `feat/adminMenu`, on top of `a5523d7`. Everything here is **uncommitted** and waits for an independent review. "Verified" means checked by the author, not approved.
+Committed on `feat/adminMenuEdit` up to `51d37d3`. The OPT part below is **uncommitted** and waits for an independent review. "Verified" means checked by the author, not approved.
 
 ### Corrections from the scope audit (01A)
 
@@ -1172,11 +1172,98 @@ Branch `feat/adminMenu`, on top of `a5523d7`. Everything here is **uncommitted**
 - Prices are whole pounds only, so the admin form and API refuse 91.75. The menu, cart and checkout all round with `applyDiscount`, so their totals match. A price with piasters saved before this rule still shows rounded until someone changes it, and editing the other fields keeps it as it is.
 - On a tablet the table scrolls sideways, like Orders. Below 768 px it becomes cards.
 
-### For OPT
+### OPT: choices, extras, pictures and publishing
 
-- Adding and editing bread and size choices, their prices and their confirmation, and linking extras.
-- Publishing a product with choices. `publishProduct` refuses it now, that is the place to add the rule.
-- Saving the basic details never touches `variants`. Keep that, and use the same `updatedAt` check.
+Started from a clean `feat/adminMenuEdit` at `51d37d3` with 621 of 621 tests. Osama approved the inline flow on 2026-12-30. It replaces decisions 1, 6 and 7 above.
+
+**Decisions**
+
+1. All prices are typed in the form. There is no publish window. Save as Draft, Save and Publish, Cancel.
+2. One click on Save and Publish saves, confirms the prices on sale that the admin sees, and publishes. All or nothing.
+3. A published product has one button, Save Changes. It confirms only the prices changed in that save, and never unpublishes. Hiding is still "unavailable".
+4. Pictures: a path inside this site, or our own public Supabase bucket `images`. No other host.
+5. The last choice on sale of an available published product can't be turned off or archived. A choice in a live combo can't either.
+6. Adding a choice with an archived choice's name brings that row back, its price needs a new confirmation. Renaming another choice to that name is refused.
+7. Only a published fixed add-on with a confirmed price can be linked. An old link stays, with a warning, when its extra isn't ready.
+8. An extra can be added, renamed or repriced from the product form, in a window (`product-extra-dialog.tsx`). It uses the same products API and is saved right away, for every product that offers it. A new one is published with its price confirmed, in the category of the other extras unless the admin picks another, and is ticked for the open product, which still has to be saved.
+9. A sandwich has one-click breads: Fino, Kaiser and Baladi. Each adds a normal choice that only needs its price.
+10. The same window can add an extra to every product: `POST …/[productId]/link-all` with an optional `exceptId`. All that aren't archived or add-ons themselves, last in each list, once each, and their `updatedAt` moves. Products added later pick their own. The product whose form is open is left out, its form ticks the extra instead.
+11. The chosen extras are ordered by dragging a handle, with a mouse, a finger or the keyboard (`product-extras-order.tsx`), on `@dnd-kit/core` like the Operations Board. The choices still use arrows.
+12. `displayOrder` in the products API is the real place in the category, from 1. Saving one puts the product there and renumbers the others, without moving their `updatedAt` (`product-order.service.ts`). A new product starts at 1, a new extra from the window goes last. Drafts and unavailable products have places too. The form sends it only when the admin changed it. Every change to products takes one advisory lock, so two admins can't block each other.
+13. In the list a draft is a faded row, and "Draft" shows next to its name on hover, focus, or always on a touch screen. A published product has no label, only "Unavailable" when it is.
+14. A category can be added from the product form, in the same window as the categories page (`CreateCategoryDialog`). It's saved right away and picked for the product, and nothing typed is lost.
+
+| State | What the customer sees | Buttons |
+| --- | --- | --- |
+| Draft | Nothing | Save as Draft, Save and Publish, Archive |
+| Published, available, active category | The product. A choice without a confirmed price shows no price and can't be ordered | Save Changes, Archive |
+| Published but unavailable, or inactive category | Nothing | The same |
+| Archived | Nothing, old orders stay | None |
+
+**Contracts**
+
+- `variants` and `extraIds` are optional. Not sent means untouched, `extraIds: []` unlinks all. A sent `variants` names every choice that stays, in order, and `archivedVariantIds` names the rest. Without `price` a saved choice keeps its price, piasters too.
+- `POST /api/admin/products/publish` creates and publishes. `POST …/[productId]/publish` takes `{ updatedAt, product? }`; without `product` it works as before. Only these two read `confirmedPrice`, and it has to equal the saved price. A normal POST or PATCH never confirms or publishes.
+- `GET …/extras` lists what can be linked. Only a single product's answer has `extras`, the list doesn't.
+- `POST …/images` takes the raw JPEG or PNG, up to 4 MB. It needs `NEXT_PUBLIC_SUPABASE_URL` and the server-only `SUPABASE_SECRET_KEY`, and answers 503 without them.
+- The server opens the whole picture with `sharp` and stores a new WebP made from its pixels, so EXIF and anything after the picture are gone. See the images follow-up below. A damaged file answers 415. Over 4000 pixels on a side, or over 4 MB before or after, answers 413. A PNG that lost only its end mark still opens, and is stored whole.
+- Every change moves `updatedAt`, even when only a choice or an extra changed.
+
+Examples: a sandwich draft can have `{ nameAr: "فينو", price: null }`. A plate is publishable when every size on sale has a price, and a size without one is unavailable. A published fixed product whose price goes from 45 to 50 stays published, and Save Changes confirms the 50.
+
+| ID | State | Evidence | Next |
+| --- | --- | --- | --- |
+| 01A–01B | verified | Audit, decisions and contracts above | 02A |
+| 02A–02B | verified | API tests: ids of another product, denied accounts, cookie and bearer | 03A |
+| 03A–03B | verified | API tests: swap names, reorder, archive, combo, last choice, old orders | 04A |
+| 04A–04B | verified | API tests: links, stale copies, rollback of a late failure, old callers | 05A |
+| 05A–05B | corrected after review | The first version only read the first bytes, and its tests used 7 and 9 byte samples. Now the tests use real, cut, damaged and huge pictures, and nothing bad reaches the storage. Also the whole path in a browser with a fake local storage: resize, upload, retry, failure, broken picture | See the images follow-up below |
+| 06A–06B | verified | API tests: every kind, forged fields, piasters, inactive category | 07A |
+| 07A–07B | verified | UI tests and a browser: draft, publish, three quick clicks send one request, reorder, archive, stale copy, lost response, cancel | 08A |
+| 08A–08B | verified | List, filters kept on add, open and cancel, the customer page shows the new price right after saving | 09A |
+| 09A–09B | verified | 655 of 655 tests. Arabic and English in a browser, widths 360, 390, 414, 768 and 1440 between them, no sideways scroll where measured | 10A |
+| 10A–10B | verified | `git diff --check`, tsc, ESLint, and an isolated production build without `.env`, with 120 products and with none | Independent review |
+
+**Not covered**
+
+- Two admins saving at the same moment on a real PostgreSQL. The tests use PGlite, which has one connection.
+- Saving a new product twice after a lost response. The form says to check the list first. A real fix needs a key in the database, so a schema change.
+- An uploaded picture stays in the storage when the save after it fails for good, or when it's replaced later. Nothing deletes it.
+
+### Follow-up: the `images` bucket and WebP (2026-12-30)
+
+| ID | State | Evidence |
+| --- | --- | --- |
+| IMG-01–02 Bucket and URLs | verified | One constant, `imageBucket`. API tests: other buckets, other hosts and old addresses are refused, local paths work |
+| IMG-03 WebP | verified | Tests: wide, tall, turned, small, clear background, noise. 38 menu photos measured |
+| IMG-04 Upload and saving | verified with a fake storage | API tests, and a browser: choose, save, reopen, product page and menu card through `/_next/image` |
+| IMG-04B Deleting replaced photos | deferred | See below |
+| IMG-05 Checks | verified | `npm test` 656 of 656, typegen, tsc, ESLint, `git diff --check`, isolated build without `.env` |
+| IMG-06 One real upload | verified, test photo deleted | A drawn photo went through the product form to the real bucket, with a temporary database: 82 KB JPEG to 11 KB WebP, 1200 × 800. It opened without signing in, and showed on the admin page, the product page and the menu card. Then only that file was deleted, and the storage answers `not_found` |
+
+**What is stored:** `images/products/<uuid>.webp`, at most 1200 × 1600, never made bigger. Quality starts at 80. Over 300 KB it tries 72, then 65, then 65 at 1000 × 1333, and keeps that last one whatever its size. JPEG and PNG are still the only files an admin can send. The browser shrinks to the same size first, so the picture is resized once.
+
+**Measured:** 38 photos in `public/images/products`, 7,419 KB to 4,204 KB, 43% less. Average 111 KB, from 55 to 238 KB, all at quality 80. At that size 1,000 photos need about 110 MB.
+
+**Setup**
+
+- `NEXT_PUBLIC_SUPABASE_URL` is read by `next build` and by the browser code, so changing it needs a new build, or a restart of `npm run dev`.
+- `SUPABASE_SECRET_KEY` is read by the server only, when it runs. It's sent in the `apikey` header, not as a Bearer token.
+- The bucket has to be public and allow `image/webp`. Without it Supabase refuses the upload and nothing is saved. It was read with the key: public, 4 MiB, JPEG, PNG and WebP.
+- On 2026-12-30 the local `.env` had the key but not `NEXT_PUBLIC_SUPABASE_URL`, so the upload button stays off until it's added.
+- A deleted photo can still open from Supabase's CDN for a while.
+
+**Why replaced photos aren't deleted:** nothing in the database says which files this form uploaded, others may use the bucket, and another product can start using a photo between the check and the delete. A safe way needs a schema change.
+
+### Follow-up: repeated English names, and main merged in (2026-12-30)
+
+- **Report:** publishing a second product with the same English name sometimes answered 409 `CATEGORY_UNAVAILABLE`, with the category active.
+- **Cause:** the test database, not our code. PGlite is one connection, and with several open at once it mixes up their answers; sign-in got a wrong 401 the same way. The same build and requests work on PostgreSQL 17 (34 products, 8 of them saved at the same moment, each with its own slug and SKU), and on PGlite one connection at a time. No product code changed.
+- **Tests added** in `admin-product-options.test.mjs`: sharing a name when publishing directly, from a draft, after the first is archived and at the same moment, and a category that is off or missing still refuses.
+- To run the built app on PGlite, let one connection through at a time, or use a real PostgreSQL.
+- `main` at `f041432` (Operations Board and drag and drop, sections 11 to 14) is merged into this work as a **pending merge, not committed**.
+- **Checks on the merged files:** `npm ci` with the merged lockfile, typegen, `tsc`, ESLint and a production build are clean. `npm test`: the first run had 683 of 684, the next two had 684 of 684. The one that failed, "a refusal in one tab keeps the key" in `checkout-ui.test.mjs`, expects the first of two requests to arrive first. Neither side changed that file.
+- **In a browser, on a temporary PostgreSQL:** on the board, a drag accepted an order and another gave it to a driver. Page numbers, a WebP upload to a fake storage, a new price, extras, a stale copy, archiving and a customer order work too. Sections 11 to 14 still have their own manual checks open: touch, keyboard, reassigning and two admins.
 
 ---
 

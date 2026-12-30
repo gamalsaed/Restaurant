@@ -3,7 +3,7 @@
 import { Clock, Plus, UtensilsCrossed } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import type { ProductCardProps } from "@/app/[locale]/(customer)/products/_types/product.types";
 import { checkDiscount, openProduct } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +18,7 @@ export function ProductCard(props: ProductCardProps) {
     const product = checkDiscount(props.product, useContext(DiscountContext));
     const t = useTranslations("ProductCard");
     const isEnglish = useLocale() === "en";
+    const [brokenUrl, setBrokenUrl] = useState<string>();
 
     // English text is optional in the database, so fall back to Arabic
     const name = (isEnglish && product.nameEn) || product.nameAr;
@@ -26,13 +27,14 @@ export function ProductCard(props: ProductCardProps) {
     return (
         <Card className="h-full gap-0 py-0">
             <div className="relative h-29.5 md:h-41.5">
-                {product.imageUrl ? (
+                {product.imageUrl && product.imageUrl !== brokenUrl ? (
                     <Image
                         src={product.imageUrl}
                         alt=""
                         fill
                         sizes="(min-width: 768px) 33vw, 50vw"
                         className="object-cover"
+                        onError={() => setBrokenUrl(product.imageUrl ?? undefined)}
                     />
                 ) : (
                     <div className="flex h-full items-center justify-center bg-muted text-muted-foreground">
