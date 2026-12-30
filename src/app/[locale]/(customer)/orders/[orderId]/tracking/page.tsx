@@ -29,7 +29,7 @@ async function Tracking({ params }: { params: Promise<{ orderId: string }> }) {
     getRestaurantSettings(),
   ]);
 
-  return <LiveOrderTracking customerId={customerId} order={order} timeZone={timeZone} />;
+  return <LiveOrderTracking order={order} timeZone={timeZone} />;
 }
 
 export default async function OrderTrackingPage({

@@ -9,17 +9,15 @@ import { OrderTracking } from "./order-tracking";
 
 // Starts with what the server rendered, then keeps it up to date while the page is open
 export function LiveOrderTracking({
-  customerId,
   order: initialOrder,
   timeZone,
 }: {
-  customerId: string;
   order: CustomerOrderDetails;
   timeZone: string;
 }) {
   const t = useTranslations("OrderTrackingPage");
   const router = useRouter();
-  const { order, isDenied } = useTrackedOrder(customerId, initialOrder);
+  const { order, isDenied } = useTrackedOrder(initialOrder);
 
   // The server page already knows where to send them: sign in, not allowed or not found
   useEffect(() => {

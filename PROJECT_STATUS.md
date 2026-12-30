@@ -802,7 +802,7 @@ Planned for the whole feature: placing real orders, confirmation, status trackin
 - **Objective:** `/orders/[orderId]/tracking` updates by itself while it's open. No API, service query, schema, dependency or translation changes.
 - **Endpoint:** `GET /api/orders/{order.id}`, the internal id, URL encoded, fetched with `cache: "no-store"` and TanStack Query's `AbortSignal`.
 - **First view:** the server renders the order as before, and it is the query's initial data. One refresh runs right after the page opens.
-- **Query key:** `["order-tracking", customerId, orderId]`. `customerId` comes from the server's session check and only keeps accounts apart, the API takes identity from the session. `gcTime: 0` drops it when the page is left.
+- **Query key:** `["order-tracking", orderId]`. No customer id is passed to the client or put in the key: the page uses it only for its own protected read, and the API takes identity from the session on every request. `gcTime: 0` drops the data when the page is left.
 
 **When it asks again** (TanStack Query 5.108.9 options, no own timers or listeners)
 - Every 10 seconds, only while the tab is visible. A request still running is reused, so they don't overlap.

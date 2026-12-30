@@ -22,11 +22,10 @@ async function fetchOrder(orderId: string, signal: AbortSignal) {
   return ((await response.json()) as CustomerOrderDetailsResponse).data;
 }
 
-export function useTrackedOrder(customerId: string, initialOrder: CustomerOrderDetails) {
+export function useTrackedOrder(initialOrder: CustomerOrderDetails) {
   const { id } = initialOrder;
   const { data, error } = useQuery({
-    // The customer is only there so two accounts on one browser never share data
-    queryKey: ["order-tracking", customerId, id],
+    queryKey: ["order-tracking", id],
     queryFn: ({ signal }) => fetchOrder(id, signal),
     initialData: initialOrder,
     // Judged from the latest answer. Once false, every kind of refresh stops
