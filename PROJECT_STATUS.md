@@ -1048,3 +1048,44 @@ The extras are `FIXED` products with `isAddon` true, slugs `extra-<name>`: tahin
 - [ ] Stop the database: the error screen shows, with no database details.
 
 **Testing:** left to the project owner/Codex. No tests, type check, lint, build, server or database command was run.
+
+### Customer Following Up — FINAL TASK: Tests use database products — complete
+
+The project owner tested the customer order lifecycle by hand. This task moved the automated tests off the removed sample menu. No application code changed.
+
+**Results**
+- Before: 451 tests, 401 passed, 50 failed, all because the sample menu was gone.
+- After: 476 tests, 476 passed, 0 failed. `tsc --noEmit` passes.
+- Tests run only against the in-memory PGlite database from `tests/setup.mjs`. Nothing connected to Supabase or the database in `.env`.
+
+**Fixtures (`tests/fixtures.mjs`)**
+- `seedMenu`: categories, fixed, choice and weight products, a 10% discount, and extras that only some products allow. It has the old sample values, so the existing price assertions are unchanged.
+- `addProductsThatCantBeOrdered`: draft, archived and sold-out products, a hidden category, unconfirmed prices, unavailable, unconfirmed and archived choices, and extras that can't be offered.
+- Ids are the ones the database makes. Tests read them from the fixtures.
+
+**Replaced assertions**
+| Old | New |
+| --- | --- |
+| The sample menu can't be used in production (checkout and orders API) | Production prices and orders from the database menu |
+| Reorder is refused while the made-up menu is on the real site | Reorder works from the database in production too |
+| Server and cart agree on every sample product (over 100 comparisons) | The same for the fixture menu: exactly 42 comparisons, and what the cart can't price the server refuses |
+| `null` product, choice and extra ids on saved orders | The real ids |
+| A retry finds its order after the sample object changed | The same after the database row changed, and a new order with that choice is refused |
+| `CATALOG_NOT_READY` in the list of messages | `PRODUCT_UNAVAILABLE` |
+
+**New coverage**
+- `tests/catalog.test.mjs` (15): empty database (menu, orders API, home and menu pages in both languages, product page, build, saved cart items), a failing database, what the menu shows and hides, ids and private prices, discount dates, images, changes showing on the next read, old cart items.
+- `tests/reorder.test.mjs` (8): real ids saved at checkout, reordering a delivered order and ordering it again, renamed products, changed prices, unavailable and deleted products, choices and extras, old orders without ids.
+- Also: later menu changes leave saved orders as they were, and checkout reads the menu through the order's transaction.
+
+**Test setup:** `tests/setup.mjs` now replaces `next/image` with a plain `img` and resolves `next/navigation`, so whole pages can be rendered.
+
+**Not covered**
+- The `"use cache"` menu cache: tests run without Next's caching.
+- Clicking in a browser: the remove button, the reorder button and dialog, and the cart sheet.
+- Fitting reordered items into a nearly full cart (`findFittingItems`).
+- Real parallel requests: PGlite runs one transaction at a time.
+
+**Seen, not changed:** tests print a `pg` warning about concurrent queries on one connection, from Prisma loading relations inside a transaction. It was there before this task. Check it before moving to `pg` 9.
+
+No application bug was found.

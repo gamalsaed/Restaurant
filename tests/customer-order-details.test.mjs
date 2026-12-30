@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { NextRequest } from "next/server.js";
 import { addAddress, addOrder, addZone, orderAction, placeOrder, prisma, signUp } from "./helpers.mjs";
+import { seedMenu } from "./fixtures.mjs";
 import { load, requestHeaders, stop } from "./setup.mjs";
 
 const { GET } = await load("app/api/orders/[orderId]/route.ts");
@@ -96,12 +97,13 @@ test("creation, transitions and deterministic ties are visible without internal 
 });
 
 test("real checkout and admin acceptance keep immutable snapshots and the existing account page contract", async () => {
+    const menu = await seedMenu();
     await addZone(0, 10, 20);
     const addressId = await addAddress(customer);
     await prisma.restaurantSettings.create({ data: { nameAr: "Test", isOpen: true } });
     const body = { submissionKey: crypto.randomUUID(), addressId, buildingNumber: "12", floor: "3",
         deliveryNotes: "Call first", items: [
-            { productSlug: "hawawshi", variantId: "spicy", weightGrams: null, quantity: 2, customerNotes: "No onions", extraSlugs: ["extra-tahini"] },
+            { productSlug: "hawawshi", variantId: menu.hawawshi.spicy, weightGrams: null, quantity: 2, customerNotes: "No onions", extraSlugs: ["extra-tahini"] },
             { productSlug: "lamb-chops-kilo", variantId: null, weightGrams: 250, quantity: 1, customerNotes: null, extraSlugs: [] },
         ] };
     const placed = await placeOrder({ headers: customer.cookie, body });

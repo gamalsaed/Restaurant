@@ -9,6 +9,7 @@ import {
     addAddress, addNotification, addOrder, addZone, notificationActions, notifications,
     orderAction, placeOrder, prisma, run, signUp,
 } from "./helpers.mjs";
+import { seedMenu } from "./fixtures.mjs";
 import { load, stop } from "./setup.mjs";
 
 const account = "app/[locale]/(customer)/account";
@@ -21,11 +22,12 @@ after(() => stop(prisma));
 test("customer notification opens the saved order after acceptance, including on a second visit", async () => {
     const customer = await signUp({ phoneNumber: "01012345678" });
     const admin = await signUp({ role: "admin" });
+    const menu = await seedMenu();
     await addZone(0, 10, 25);
     await prisma.restaurantSettings.create({ data: { nameAr: "Test", isOpen: true } });
     const body = {
         addressId: await addAddress(customer), submissionKey: crypto.randomUUID(), buildingNumber: "12",
-        items: [{ productSlug: "kebda", variantId: "fino", quantity: 1, weightGrams: null, extraSlugs: [], customerNotes: null }],
+        items: [{ productSlug: "kebda", variantId: menu.kebda.fino, quantity: 1, weightGrams: null, extraSlugs: [], customerNotes: null }],
     };
     const placed = await placeOrder({ headers: customer.cookie, body });
     assert.equal(placed.status, 201);

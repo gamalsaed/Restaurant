@@ -6,6 +6,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { addAddress, addZone, placeOrder, prisma, signUp } from "./helpers.mjs";
+import { seedMenu } from "./fixtures.mjs";
 import { load, stop } from "./setup.mjs";
 
 const page = "app/[locale]/(customer)/checkout";
@@ -23,7 +24,7 @@ const { CheckoutError } = await load("shared/_utils/service-error.utils.ts");
 
 const realFetch = globalThis.fetch;
 const uuid = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/;
-let client, requests, answer, storage, placed, userId, customer, values, count = 0;
+let client, requests, answer, storage, placed, userId, customer, values, menu, count = 0;
 
 // Node 22 has no Web Locks. Same rules as the browser: in order, one exclusive or many shared
 function createLocks() {
@@ -63,6 +64,7 @@ function createLocks() {
 const setLocks = (value) => Object.defineProperty(navigator, "locks", { value, configurable: true });
 
 before(async () => {
+    menu = await seedMenu();
     await addZone(0, 10, 20);
     await signUp({ phoneNumber: "01199999999", role: "admin" });
     await prisma.restaurantSettings.create({ data: { id: "restaurant", nameAr: "البيضا", isOpen: true, minimumOrderAmount: 0, notifyNewOrders: true } });
@@ -114,9 +116,10 @@ async function lostAnswer(request) {
 }
 const refuse = (status, data = {}) => () => Response.json({ error: "private server text", ...data }, { status });
 
-const newItem = (changes) => ({ productSlug: "hawawshi", variantId: "spicy", weightGrams: null, extraSlugs: [], customerNotes: null, quantity: 1, ...changes });
+const newItem = (changes) => ({ productSlug: "hawawshi", variantId: menu.hawawshi.spicy, weightGrams: null, extraSlugs: [], customerNotes: null, quantity: 1, ...changes });
 const cartOf = (...items) => items.reduce((cart, item) => addToCart(cart, newItem(item)), []);
 const kebab = { productSlug: "lamb-chops-kilo", variantId: null, weightGrams: 250 };
+const liver = () => ({ productSlug: "kebda", variantId: menu.kebda.fino });
 const saveCart = (items, key = "cart") => storage.set(key, JSON.stringify(items));
 const readCart = (key = "cart") => JSON.parse(storage.get(key) ?? "[]");
 const submissions = () => JSON.parse(storage.get(`checkout-submission:${userId}`) ?? "[]");
@@ -167,7 +170,7 @@ test("the request has the real cart and form, and nothing else", async () => {
     assert.deepEqual(body, {
         submissionKey: body.submissionKey, addressId: values.addressId, buildingNumber: "12", floor: "3", apartment: null, landmark: null, deliveryNotes: "Call me",
         items: [
-            { productSlug: "hawawshi", variantId: "spicy", weightGrams: null, extraSlugs: ["extra-cheese", "extra-tahini"], customerNotes: "No onions", quantity: 2 },
+            { productSlug: "hawawshi", variantId: menu.hawawshi.spicy, weightGrams: null, extraSlugs: ["extra-cheese", "extra-tahini"], customerNotes: "No onions", quantity: 2 },
             { productSlug: "lamb-chops-kilo", variantId: null, weightGrams: 250, extraSlugs: [], customerNotes: null, quantity: 1 },
         ],
     });
@@ -315,7 +318,7 @@ test("every change makes a different fingerprint, and the saved one has nothing 
     assert.equal(await print({ floor: "  " }), base);
     const others = await Promise.all([
         ...["addressId", "buildingNumber", "floor", "apartment", "landmark", "deliveryNotes"].map((name) => print({ [name]: "9" })),
-        ...[{ quantity: 2 }, { variantId: "regular" }, { weightGrams: 250 }, { extraSlugs: ["extra-tahini"] }, { customerNotes: "x" }, { productSlug: "burger" }].map((change) => print({}, [{ ...item, ...change }])),
+        ...[{ quantity: 2 }, { variantId: menu.hawawshi.regular }, { weightGrams: 250 }, { extraSlugs: ["extra-tahini"] }, { customerNotes: "x" }, { productSlug: "burger" }].map((change) => print({}, [{ ...item, ...change }])),
     ]);
     assert.equal(new Set([base, ...others]).size, others.length + 1);
 
@@ -358,7 +361,7 @@ test("what another tab added while the order was sent stays in the cart", async 
         [[{ quantity: 2 }], cartOf({ quantity: 1 }), [], true],
         [[{ quantity: 2 }], [], [], true],
         // The ordered one is gone and there is another. It could be an edited copy, so it stays and the customer is told
-        [[{ quantity: 2 }], cartOf({ variantId: "regular", quantity: 2 }), [["hawawshi", 2]], false],
+        [[{ quantity: 2 }], cartOf({ variantId: menu.hawawshi.regular, quantity: 2 }), [["hawawshi", 2]], false],
     ];
     for (const [ordered, now, left, isCartCleared] of cases) {
         saveCart(cartOf(...ordered));
@@ -411,7 +414,7 @@ test("every problem has its own message in both languages, and never the server'
     const show = (locale, error, sentItems = [item]) => intl(locale, h(PlaceOrderErrorAlert, { error, sentItems, lines }));
     const codes = Object.keys(messages("en").CheckoutPage.placeError.messages);
     // The compiler checks that each code has a message, this checks that no code is left out of the list
-    for (const code of ["RESTAURANT_CLOSED", "CATALOG_NOT_READY", "INVALID_EXTRA"]) assert.ok(codes.includes(code) && new CheckoutError(code).message);
+    for (const code of ["RESTAURANT_CLOSED", "PRODUCT_UNAVAILABLE", "INVALID_EXTRA"]) assert.ok(codes.includes(code) && new CheckoutError(code).message);
     for (const locale of ["en", "ar"]) {
         const texts = codes.map((code) => getText(show(locale, new PlaceOrderError(code, { itemIndex: 0, minimumOrderAmount: "150.00" }))));
         assert.equal(new Set(texts).size, codes.length);
@@ -461,7 +464,7 @@ test("the form has the same limits as the server", () => {
 });
 
 test("missing settings and a closed restaurant are told apart, and nothing is ordered until it opens", async () => {
-    const example = cartOf({ productSlug: "kebda", variantId: "fino" });
+    const example = cartOf(liver());
     saveCart(example);
     await prisma.restaurantSettings.delete({ where: { id: "restaurant" } });
     await fails("RESTAURANT_NOT_CONFIGURED");
@@ -475,7 +478,7 @@ test("missing settings and a closed restaurant are told apart, and nothing is or
 });
 
 test("a delayed tab can't order again after the first one succeeded", async () => {
-    saveCart(cartOf({ productSlug: "kebda", variantId: "fino" }));
+    saveCart(cartOf(liver()));
     const digest = crypto.subtle.digest.bind(crypto.subtle);
     const [started, resume] = [Promise.withResolvers(), Promise.withResolvers()];
     let hold = true;
@@ -504,7 +507,7 @@ test("a delayed tab can't order again after the first one succeeded", async () =
 });
 
 test("a lost order keeps its key when the changed one is refused", async () => {
-    saveCart(cartOf({ productSlug: "kebda", variantId: "fino" }));
+    saveCart(cartOf(liver()));
     answer = lostAnswer;
     await fails("noAnswer");
     assert.equal(await orders(), 1);
@@ -656,7 +659,7 @@ test("an old order without an answer stops asking once the customer ordered anyw
 
 for (const slowRequest of ["first", "second"]) {
     test(`late 422 from the ${slowRequest} tab cannot erase another tab's lost success`, async () => {
-        saveCart(cartOf({ productSlug: "kebda", variantId: "fino" }));
+        saveCart(cartOf(liver()));
         const setOpen = (isOpen) => prisma.restaurantSettings.update({ where: { id: "restaurant" }, data: { isOpen } });
         await setOpen(false);
         const refused = Promise.withResolvers();

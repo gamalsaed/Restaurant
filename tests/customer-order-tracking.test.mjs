@@ -130,7 +130,7 @@ test("another customer can't read the order, its driver or its items", async () 
     assert.deepEqual(await run(banned.cookie, () => reorder(own.id)), { error: "failed" });
 });
 
-// The menu as it will be with database ids
+// A hand-made menu, so each rule is checked on its own. reorder.test.mjs uses the database
 const now = Date.parse("2026-12-29T12:00:00Z");
 const menu = (changes) => ({
     productId: "p1", slug: "liver", nameAr: "كبدة", nameEn: "Liver", categoryNameAr: "الكبدة", isAvailable: true,
@@ -188,7 +188,7 @@ test("reorder leaves out anything deleted, unavailable or without an id, and nev
 });
 
 test("reorder reads a delivered order only, and saves nothing", async () => {
-    // Orders placed from the sample menu have no ids
+    // Orders from before the database menu have no ids
     const create = [{ productNameAr: "كبدة", productNameEn: "Liver", categoryNameAr: "الكبدة", quantity: 1, unitPrice: 50, lineTotal: 50 }];
     const count = () => Promise.all([prisma.order.count(), prisma.orderEvent.count(), prisma.notification.count()]);
     for (const status of statuses) {
@@ -197,18 +197,6 @@ test("reorder reads a delivered order only, and saves nothing", async () => {
         const result = await run(customer.cookie, () => reorder(order.id));
         assert.deepEqual(result, status === "DELIVERED" ? { error: null, ...left } : { error: "failed" }, status);
         assert.deepEqual(await count(), counts);
-    }
-});
-
-test("reorder is refused while the made-up menu is on the real site", async () => {
-    const order = await addOrder(customer.id, { status: "DELIVERED" });
-    const { NODE_ENV } = process.env;
-    process.env.NODE_ENV = "production";
-    try {
-        assert.deepEqual(await run(customer.cookie, () => reorder(order.id)), { error: "unavailable" });
-    } finally {
-        if (NODE_ENV === undefined) delete process.env.NODE_ENV;
-        else process.env.NODE_ENV = NODE_ENV;
     }
 });
 

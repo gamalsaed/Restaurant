@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, test } from "node:test";
-import { load, stop } from "./setup.mjs";
+import { stop } from "./setup.mjs";
 import {
     addAddress, addOrder, addZone, adminOrderDetails, adminOrders, notifications, orderAction, placeOrder, prisma, signUp,
 } from "./helpers.mjs";
-
-const { getProducts } = await load("app/[locale]/(customer)/products/_services/product.service.ts");
+import { seedMenu } from "./fixtures.mjs";
 
 const phoneNumber = "01012345678";
 const settings = { nameAr: "البيضا", isOpen: true, minimumOrderAmount: 0, notifyNewOrders: true };
-let customer, admin, addressId, zone;
+let customer, admin, addressId, zone, menu;
 
 before(async () => {
+    menu = await seedMenu();
     zone = await addZone(0, 10, 20);
     customer = await signUp({ phoneNumber, name: "Nour Ahmed" });
     admin = await signUp({ role: "admin", name: "Maryam" });
@@ -25,7 +25,7 @@ const setRestaurant = (data = {}) =>
     prisma.restaurantSettings.upsert({ where: { id: "restaurant" }, create: { ...settings, ...data }, update: { ...settings, ...data } });
 
 const cartItem = (changes) => ({
-    productSlug: "hawawshi", variantId: "spicy", weightGrams: null, extraSlugs: [], customerNotes: null, quantity: 1, ...changes,
+    productSlug: "hawawshi", variantId: menu.hawawshi.spicy, weightGrams: null, extraSlugs: [], customerNotes: null, quantity: 1, ...changes,
 });
 const order = (changes) => ({ submissionKey: randomUUID(), addressId, buildingNumber: "12", items: [cartItem()], ...changes });
 const place = (body = order(), headers = customer.cookie) => placeOrder({ headers, body });
@@ -70,7 +70,7 @@ test("an order is saved with its prices, address, items, extras, event and notif
             cartItem({ extraSlugs: ["extra-tahini", "extra-cheese"], customerNotes: "No onions", quantity: 2 }),
             cartItem({ productSlug: "lamb-chops-kilo", variantId: null, weightGrams: 250, extraSlugs: ["extra-bread"], quantity: 2 }),
             cartItem({ productSlug: "hummus", variantId: null }),
-            cartItem({ productSlug: "burger", variantId: "double" }),
+            cartItem({ productSlug: "burger", variantId: menu.burger.double }),
         ],
     });
     const start = Date.now();
@@ -96,20 +96,24 @@ test("an order is saved with its prices, address, items, extras, event and notif
 
     const { id: itemId, extras, ...item } = plain.items[0];
     assert.deepEqual(item, {
-        orderId: saved.id, productId: null, variantId: null, productNameAr: "حواوشي", productNameEn: "Hawawshi",
+        orderId: saved.id, productId: menu.hawawshi.id, variantId: menu.hawawshi.spicy, productNameAr: "حواوشي", productNameEn: "Hawawshi",
         categoryNameAr: "الحواوشي", variantNameAr: "حار", variantNameEn: "Spicy", quantity: 2, weightGrams: null,
         unitPrice: "60", lineTotal: "160", customerNotes: "No onions",
     });
     assert.deepEqual(
         extras.map(({ id, ...extra }) => (assert.ok(id), extra)).sort((a, b) => a.unitPrice - b.unitPrice),
         [
-            { orderItemId: itemId, extraProductId: null, nameAr: "طحينة", nameEn: "Tahini", quantityPerItem: 1, unitPrice: "5" },
-            { orderItemId: itemId, extraProductId: null, nameAr: "جبنة", nameEn: "Cheese", quantityPerItem: 1, unitPrice: "15" },
+            { orderItemId: itemId, extraProductId: menu.tahini.id, nameAr: "طحينة", nameEn: "Tahini", quantityPerItem: 1, unitPrice: "5" },
+            { orderItemId: itemId, extraProductId: menu.cheese.id, nameAr: "جبنة", nameEn: "Cheese", quantityPerItem: 1, unitPrice: "15" },
         ],
     );
     assert.deepEqual(
         plain.items.slice(1).map(({ productNameEn, unitPrice, weightGrams, quantity, lineTotal, extras }) => [productNameEn, unitPrice, weightGrams, quantity, lineTotal, extras.length]),
         [["Lamb chops by the kilo", "620", 250, 2, "320", 1], ["Hummus", "40", null, 1, "40", 0], ["Beef burger", "126", null, 1, "126", 0]],
+    );
+    assert.deepEqual(
+        plain.items.slice(1).map(({ productId, variantId, extras }) => [productId, variantId, extras.map(({ extraProductId }) => extraProductId)]),
+        [[menu.lamb.id, null, [menu.bread.id]], [menu.hummus.id, null, []], [menu.burger.id, menu.burger.double, []]],
     );
 
     assert.equal(plain.events.length, 1);
@@ -199,7 +203,7 @@ test("a bad body is refused", async () => {
 test("checkout problems keep their code and save nothing", async () => {
     const refused = (changes, status, data) => assertRefused(() => place(order(changes)), status, data);
     await refused({ items: [] }, 422, { error: "The cart is empty", code: "EMPTY_CART" });
-    await refused({ items: [cartItem(), cartItem({ variantId: "double" })] }, 422, { error: "This choice doesn't belong to the product", code: "INVALID_VARIANT", itemIndex: 1 });
+    await refused({ items: [cartItem(), cartItem({ variantId: menu.burger.double })] }, 422, { error: "This choice doesn't belong to the product", code: "INVALID_VARIANT", itemIndex: 1 });
 
     const missing = [404, { error: "Address not found", code: "not-found" }];
     await refused({ addressId: "unknown" }, ...missing);
@@ -235,7 +239,7 @@ test("the minimum counts the food with its extras, never the delivery", async ()
 
     // The discounted price is what counts: 95 becomes 86
     await setRestaurant({ minimumOrderAmount: 87 });
-    await assertRefused(() => place(order({ items: [cartItem({ productSlug: "burger", variantId: "single" })] })), ...tooSmall("87.00"));
+    await assertRefused(() => place(order({ items: [cartItem({ productSlug: "burger", variantId: menu.burger.single })] })), ...tooSmall("87.00"));
 });
 
 // ---------- Notifications ----------
@@ -317,17 +321,17 @@ test("a retry finds its order after everything else changed", async () => {
     await assertReplayed(first, body);
     await setRestaurant();
 
-    const { variants } = (await getProducts()).find(({ slug }) => slug === "hawawshi");
-    const spicy = variants.find(({ id }) => id === "spicy");
+    const setSpicy = (data) => prisma.productVariant.update({ where: { id: menu.hawawshi.spicy }, data });
     await prisma.deliveryZone.update({ where: { id: zone.id }, data: { deliveryFee: 45 } });
     try {
-        spicy.price = 90;
+        await setSpicy({ price: 90 });
         assert.equal((await assertPlaced(place())).total, "135.00");
         await assertReplayed(first, body);
-        spicy.isAvailable = false;
+        await setSpicy({ isAvailable: false });
+        await assertRefused(() => place(), 422, { error: "This choice is not available now", code: "VARIANT_UNAVAILABLE", itemIndex: 0 });
         await assertReplayed(first, body);
     } finally {
-        Object.assign(spicy, { price: 60, isAvailable: true });
+        await setSpicy({ price: 60, isAvailable: true });
         await prisma.deliveryZone.update({ where: { id: zone.id }, data: { deliveryFee: 20 } });
     }
 
@@ -399,11 +403,12 @@ test("a failure at any step leaves nothing behind", async (t) => {
     await assertPlaced(place(body));
 });
 
-test("the made-up menu can't take orders in production", async () => {
+test("the database menu takes orders in production too", async () => {
     const mode = process.env.NODE_ENV;
     process.env.NODE_ENV = "production";
     try {
-        await assertRefused(() => place(), 422, { error: "The menu can't take orders yet", code: "CATALOG_NOT_READY" });
+        const { id, total } = await assertPlaced(place());
+        assert.deepEqual([total, (await readOrder(id)).items[0].productId], ["80.00", menu.hawawshi.id]);
     } finally {
         if (mode === undefined) delete process.env.NODE_ENV;
         else process.env.NODE_ENV = mode;
@@ -411,6 +416,23 @@ test("the made-up menu can't take orders in production", async () => {
 });
 
 // ---------- After the order ----------
+
+test("later changes to the menu don't touch the order", async () => {
+    const placed = await assertPlaced(place(order({ items: [cartItem({ extraSlugs: ["extra-tahini"] })] })));
+    const old = JSON.stringify(await readOrder(placed.id));
+    const { id } = menu.hawawshi;
+
+    await prisma.product.update({ where: { id }, data: { nameAr: "اسم جديد", nameEn: "New name", slug: "new-slug" } });
+    await prisma.productVariant.update({ where: { id: menu.hawawshi.spicy }, data: { price: 99, archivedAt: new Date() } });
+    await prisma.product.update({ where: { id: menu.tahini.id }, data: { basePrice: 50 } });
+    try {
+        assert.equal(JSON.stringify(await readOrder(placed.id)), old);
+    } finally {
+        await prisma.product.update({ where: { id }, data: { nameAr: "حواوشي", nameEn: "Hawawshi", slug: "hawawshi" } });
+        await prisma.productVariant.update({ where: { id: menu.hawawshi.spicy }, data: { price: 60, archivedAt: null } });
+        await prisma.product.update({ where: { id: menu.tahini.id }, data: { basePrice: 5 } });
+    }
+});
 
 test("later changes to the address or the profile don't touch the order", async () => {
     const other = await signUp({ phoneNumber, name: "Old Name" });

@@ -7,6 +7,7 @@ import { after, test } from "node:test";
 import { NextRequest } from "next/server.js";
 import { environmentManager, InfiniteQueryObserver, QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import { addAddress, addNotification, addOrder, addZone, adminOrders, notifications, placeOrder, prisma, signUp } from "./helpers.mjs";
+import { seedMenu } from "./fixtures.mjs";
 import { load, requestHeaders, stop } from "./setup.mjs";
 
 const route = await load("app/api/admin/notifications/route.ts");
@@ -86,6 +87,7 @@ test("cursor pagination and unread count cover the whole admin feed", async () =
 test("polling refreshes a filtered admin table and bell after a real checkout, without manual refetch", async (t) => {
     const admin = await signUp({ role: "admin" });
     const customer = await signUp({ phoneNumber: "01012345678" });
+    const menu = await seedMenu();
     await addZone(0, 10, 25);
     const addressId = await addAddress(customer);
     await prisma.restaurantSettings.create({ data: { nameAr: "Test", isOpen: true } });
@@ -129,7 +131,7 @@ test("polling refreshes a filtered admin table and bell after a real checkout, w
         assert.equal(feed.getCurrentResult().data.pages[0].unreadCount, 0);
         const body = {
             submissionKey: crypto.randomUUID(), addressId, buildingNumber: "12",
-            items: [{ productSlug: "kebda", variantId: "fino", weightGrams: null, extraSlugs: [], customerNotes: null, quantity: 1 }],
+            items: [{ productSlug: "kebda", variantId: menu.kebda.fino, weightGrams: null, extraSlugs: [], customerNotes: null, quantity: 1 }],
         };
         const result = await placeOrder({ headers: customer.cookie, body });
         assert.equal(result.status, 201);

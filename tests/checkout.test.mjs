@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { load, stop } from "./setup.mjs";
 import { addAddress, addZone, prisma, signUp } from "./helpers.mjs";
+import { addProductsThatCantBeOrdered, seedMenu } from "./fixtures.mjs";
 
 const { validateAndPriceCheckout } = await load("shared/_services/checkout.service.ts");
 const { getCheckoutProducts } = await load("shared/_services/checkout-catalog.service.ts");
@@ -16,9 +17,11 @@ const { getUnitPrice } = await load("app/[locale]/(customer)/cart/_utils/cart.ut
 after(() => stop(prisma));
 
 const phoneNumber = "01012345678";
-let customer, addressId, zone;
+let customer, addressId, zone, menu, off;
 
 before(async () => {
+    menu = await seedMenu();
+    off = await addProductsThatCantBeOrdered(menu);
     zone = await addZone(0, 10, 20.5);
     customer = await signUp({ phoneNumber });
     addressId = await addAddress(customer);
@@ -26,7 +29,7 @@ before(async () => {
 
 const cartItem = (changes) => ({
     productSlug: "hawawshi",
-    variantId: "spicy",
+    variantId: menu.hawawshi.spicy,
     weightGrams: null,
     extraSlugs: [],
     customerNotes: null,
@@ -41,18 +44,18 @@ const withItem = (changes) => checkout({ items: [cartItem(changes)] });
 // ---------- Prices, with products made for each test ----------
 
 const now = Date.parse("2026-01-10T12:00:00Z");
-const extra = (slug, price, changes) => ({ slug, productId: null, nameAr: slug, nameEn: null, price, isAvailable: null, ...changes });
-const variant = (id, price, changes) => ({ id, variantId: null, nameAr: id, nameEn: null, price, priceVerified: true, isAvailable: true, ...changes });
+const extra = (slug, price, changes) => ({ slug, productId: `id-${slug}`, nameAr: slug, nameEn: null, price, isAvailable: true, ...changes });
+const variant = (id, price, changes) => ({ id, variantId: id, nameAr: id, nameEn: null, price, priceVerified: true, isAvailable: true, ...changes });
 const product = (changes) => ({
     slug: "food",
-    productId: null,
+    productId: "id-food",
     nameAr: "أكل",
     nameEn: "Food",
     categoryNameAr: "قسم",
     pricingType: "FIXED",
     basePrice: 100,
     priceVerified: true,
-    isAvailable: null,
+    isAvailable: true,
     discountPercent: null,
     discountStartsAt: null,
     discountEndsAt: null,
@@ -233,7 +236,7 @@ test("one bad item refuses the order and says which one it is", () => {
     assert.throws(() => priceCheckout(items, [product()], 0, now), refused("INVALID_EXTRA", 1));
 });
 
-test("database ids go into the order when the menu has them", () => {
+test("database ids go into the order, apart from the ids the cart uses", () => {
     const menu = {
         ...bySize(variant("small", 50, { variantId: "v1" })),
         productId: "p1",
@@ -243,14 +246,16 @@ test("database ids go into the order when the menu has them", () => {
     assert.deepEqual([item.productId, item.variantId, item.extras[0].extraProductId], ["p1", "v1", "e1"]);
 });
 
-// ---------- The sample menu ----------
+// ---------- The database menu ----------
 
-test("the server and the cart agree on every sample product and option", async () => {
-    const menu = await getProducts();
-    const trusted = await getCheckoutProducts(menu.map(({ slug }) => slug));
+test("the server and the cart agree on every product and option on the menu", async () => {
+    const products = await getProducts();
+    const trusted = await getCheckoutProducts(products.map(({ slug }) => slug));
+    const at = Date.now();
     let compared = 0;
+    const unpriced = [];
 
-    for (const shown of menu) {
+    for (const shown of products) {
         const choices =
             shown.pricingType === "VARIANT"
                 ? shown.variants.map(({ id }) => ({ variantId: id }))
@@ -260,25 +265,62 @@ test("the server and the cart agree on every sample product and option", async (
         for (const choice of choices) {
             for (const extraSlugs of [[], shown.extras.map(({ slug }) => slug)]) {
                 const item = cartItem({ productSlug: shown.slug, variantId: null, ...choice, extraSlugs, quantity: 3 });
-                const { items } = priceCheckout([item], trusted, 0, now);
-                const cartPrice = getUnitPrice(checkDiscount(shown, now), item.variantId, item.weightGrams, extraSlugs);
+                const cartPrice = getUnitPrice(checkDiscount(shown, at), item.variantId, item.weightGrams, extraSlugs);
+                const isSold = shown.variants.find(({ id }) => id === item.variantId)?.isAvailable !== false;
+                if (cartPrice === null || !isSold) {
+                    // What the cart can't price, the server must refuse too
+                    assert.throws(() => priceCheckout([item], trusted, 0, at), CheckoutError, shown.slug);
+                    unpriced.push(shown.slug);
+                    continue;
+                }
+                const { items } = priceCheckout([item], trusted, 0, at);
                 assert.equal(Number(items[0].lineTotal), cartPrice * 3, shown.slug);
                 compared++;
             }
         }
     }
-    assert.ok(compared > 100);
+    // Every row is counted, so a product that drops off the menu can't pass unnoticed:
+    // 2 hawawshi, 3 kebda, 4 weights of lamb, 1 hummus, 2 burgers, 1 shawarma and 8 other sides, with and without extras
+    assert.equal(compared, 2 * (2 + 3 + 4 + 1 + 2 + 1 + 8));
+    // Shawarma's two sizes that can't be sold, and the side and extra with no confirmed price
+    assert.deepEqual([...new Set(unpriced)].sort(), ["extra-unpriced", "shawarma", "unpriced"]);
 });
 
-test("the sample menu can't be used in production", async () => {
+test("production prices the same database menu", async () => {
     const mode = process.env.NODE_ENV;
     process.env.NODE_ENV = "production";
     try {
-        await assert.rejects(checkout(), refused("CATALOG_NOT_READY", null));
+        const { items, subtotal } = await checkout();
+        assert.deepEqual([items[0].productId, items[0].variantId, subtotal], [menu.hawawshi.id, menu.hawawshi.spicy, "60.00"]);
     } finally {
         if (mode === undefined) delete process.env.NODE_ENV;
         else process.env.NODE_ENV = mode;
     }
+});
+
+test("checkout refuses what the database turned off", async () => {
+    const plain = (productSlug, changes) => withItem({ productSlug, variantId: null, ...changes });
+    for (const slug of ["draft-dish", "archived-dish", "sold-out", "hidden-dish"]) {
+        await assert.rejects(plain(slug), refused("PRODUCT_UNAVAILABLE"), slug);
+    }
+    await assert.rejects(plain("unpriced"), refused("PRODUCT_PRICE_UNVERIFIED"));
+
+    const shawarma = (variantId, extraSlugs = []) => withItem({ productSlug: "shawarma", variantId, extraSlugs });
+    await assert.rejects(shawarma(off.shawarma.large), refused("VARIANT_UNAVAILABLE"));
+    await assert.rejects(shawarma(off.shawarma.family), refused("PRODUCT_PRICE_UNVERIFIED"));
+    // An archived choice is gone, not just switched off
+    await assert.rejects(shawarma(off.shawarma.old), refused("INVALID_VARIANT"));
+    for (const slug of ["extra-sold-out", "not-an-extra", "extra-hidden"]) {
+        await assert.rejects(shawarma(off.shawarma.small, [slug]), refused("INVALID_EXTRA"), slug);
+    }
+    await assert.rejects(shawarma(off.shawarma.small, ["extra-unpriced"]), refused("PRODUCT_PRICE_UNVERIFIED"));
+    assert.equal((await shawarma(off.shawarma.small, ["extra-tahini"])).subtotal, "50.00");
+});
+
+test("the database ids are not accepted in place of the menu's own rules", async () => {
+    // A real choice of another product, and a real product id where the slug belongs
+    await assert.rejects(withItem({ variantId: menu.kebda.fino }), refused("INVALID_VARIANT"));
+    await assert.rejects(withItem({ productSlug: menu.hawawshi.id }), refused("PRODUCT_NOT_FOUND"));
 });
 
 // ---------- The whole checkout ----------
@@ -319,12 +361,12 @@ test("a full checkout has everything the order saves", async () => {
         zone: { id: zone.id, nameAr: "Test", nameEn: null },
     });
     assert.deepEqual(items[0], {
-        productId: null,
+        productId: menu.hawawshi.id,
         productSlug: "hawawshi",
         productNameAr: "حواوشي",
         productNameEn: "Hawawshi",
         categoryNameAr: "الحواوشي",
-        variantId: null,
+        variantId: menu.hawawshi.spicy,
         variantNameAr: "حار",
         variantNameEn: "Spicy",
         quantity: 2,
@@ -332,10 +374,11 @@ test("a full checkout has everything the order saves", async () => {
         customerNotes: "No onions",
         unitPrice: "60.00",
         lineTotal: "130.00",
-        extras: [{ extraProductId: null, slug: "extra-tahini", nameAr: "طحينة", nameEn: "Tahini", quantityPerItem: 1, unitPrice: "5.00" }],
+        extras: [{ extraProductId: menu.tahini.id, slug: "extra-tahini", nameAr: "طحينة", nameEn: "Tahini", quantityPerItem: 1, unitPrice: "5.00" }],
     });
     assert.deepEqual([items[1].unitPrice, items[1].weightGrams, items[1].lineTotal], ["620.00", 250, "155.00"]);
     assert.deepEqual([items[2].lineTotal, items[2].customerNotes], ["40.00", null]);
+    assert.deepEqual(items.slice(1).map(({ productId, variantId }) => [productId, variantId]), [[menu.lamb.id, null], [menu.hummus.id, null]]);
 });
 
 test("problems in the cart get a code and the place of the item", async () => {
@@ -347,7 +390,7 @@ test("problems in the cart get a code and the place of the item", async () => {
     await assert.rejects(withItem({ variantId: "a b" }), refused("INVALID_VARIANT"));
     await assert.rejects(withItem({ variantId: null }), refused("INVALID_VARIANT"));
     // Belongs to the burger
-    await assert.rejects(withItem({ variantId: "double" }), refused("INVALID_VARIANT"));
+    await assert.rejects(withItem({ variantId: menu.burger.double }), refused("INVALID_VARIANT"));
     await assert.rejects(withItem({ extraSlugs: ["extra-tahini", "extra-tahini"] }), refused("INVALID_EXTRA"));
     // On the menu, but not for this product
     await assert.rejects(withItem({ extraSlugs: ["extra-fries"] }), refused("INVALID_EXTRA"));
@@ -473,18 +516,20 @@ test("inside a transaction it sees that transaction's changes", async () => {
             await tx.deliveryZone.update({ where: { id: zone.id }, data: { deliveryFee: 77 } });
             await tx.user.update({ where: { id: customer.id }, data: { name: "New Name" } });
             await tx.address.update({ where: { id: addressId }, data: { formattedAddress: "New Street" } });
+            await tx.productVariant.update({ where: { id: menu.hawawshi.spicy }, data: { price: 70 } });
             const result = await checkout({}, customer.id, tx);
-            fee = [result.deliveryFee, result.customerName, result.deliveryAddress.formattedAddress];
+            fee = [result.deliveryFee, result.customerName, result.deliveryAddress.formattedAddress, result.subtotal];
             throw undo;
         }),
         undo,
     );
-    assert.deepEqual(fee, ["77.00", "New Name", "New Street"]);
+    assert.deepEqual(fee, ["77.00", "New Name", "New Street", "70.00"]);
     assert.notEqual((await checkout()).deliveryFee, "77.00");
+    assert.equal((await checkout()).subtotal, "60.00");
 });
 
 test("nothing is saved or changed, whether it works or not", async () => {
-    const tables = ["order", "orderAddress", "orderItem", "orderItemExtra", "orderEvent", "notification", "address", "user", "product", "deliveryZone"];
+    const tables = ["order", "orderAddress", "orderItem", "orderItemExtra", "orderEvent", "notification", "address", "user", "category", "product", "productVariant", "productExtra", "deliveryZone"];
     const read = () => Promise.all([...tables.map((table) => prisma[table].findMany()), getProducts()]).then(JSON.stringify);
     const freeze = (value) => {
         if (value && typeof value === "object") Object.values(value).forEach(freeze);

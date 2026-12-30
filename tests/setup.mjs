@@ -36,6 +36,10 @@ const stubs = {
     // Lazy components only show their placeholder
     "next/dynamic": "export default (load, { loading }) => loading;",
     "@/lib/email": "export const sendPasswordResetEmail = async () => {};",
+    // Next's own image needs its build settings, a plain one is enough to render a page
+    "next/image":
+        "import { createElement } from 'react';" +
+        "export default ({ fill, preload, ...props }) => createElement('img', props);",
 };
 
 const findFile = (file) =>
@@ -43,6 +47,8 @@ const findFile = (file) =>
 
 registerHooks({
     resolve(specifier, context, next) {
+        // Next has no export map, so Node needs the file name
+        if (specifier === "next/navigation") return next("next/navigation.js", context);
         if (specifier in stubs) return { url: `stub:${specifier}`, shortCircuit: true };
 
         const parent = context.parentURL ?? "";
