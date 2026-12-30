@@ -29,7 +29,7 @@ const stubs = {
         "export const refresh = () => {}; export const cacheLife = () => {}; export const io = async () => {}; export const cacheTag = () => {}; export const revalidateTag = (...args) => globalThis.revalidatedTags?.push(args);",
     "next/server": "export const after = () => {}; export const connection = async () => {};",
     "next-intl/server":
-        "export const getLocale = async () => 'en'; export const getTranslations = async () => (key) => key;",
+        "export const getLocale = async () => 'en'; export const getTranslations = async (options) => globalThis.testTranslations?.(options) ?? ((key) => key);",
     "@/i18n/navigation":
         "import { createElement } from 'react';" +
         "export const redirect = ({ href }) => { throw Object.assign(new Error('redirect'), { href }); };" +

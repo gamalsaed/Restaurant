@@ -796,7 +796,7 @@
       },
       "environment": {
         "title": "Demo environment",
-        "description": "All operating figures are samples"
+        "description": "Figures come from this environment's data"
       }
     },
     "Orders": {
@@ -814,8 +814,6 @@
         "allDates": "All dates",
         "today": "Today",
         "todayDate": "Today · {date}",
-        "chooseDate": "Choose a day",
-        "apply": "Apply",
         "driver": "Driver",
         "allDrivers": "All drivers",
         "unassigned": "Unassigned",
@@ -1713,6 +1711,103 @@
         "noArchived": "There are no archived drivers.",
         "emptyPage": "There are no drivers on this page.",
         "error": "We couldn't load the drivers. Please try again."
+      }
+    },
+    "Reports": {
+      "title": "Operations and sales reports",
+      "export": "Export report",
+      "date": "Day",
+      "period": "Period",
+      "periods": {
+        "day": "Daily",
+        "week": "Weekly",
+        "month": "Monthly"
+      },
+      "notAvailable": "Not available yet",
+      "empty": "No data in this period",
+      "salesNote": "Sales are the items of completed orders without delivery fees, not the cash collected.",
+      "updatedAt": "Last updated {time}.",
+      "orders": "{count, plural, one {# order} other {# orders}}",
+      "noDeliveries": {
+        "title": "Delivery data isn't available yet",
+        "description": "The system hasn't recorded any completed delivery, so sales can't be calculated. This doesn't mean sales are zero."
+      },
+      "undated": "{count, plural, one {# completed order has} other {# completed orders have}} no delivery time, so sales don't include {count, plural, one {it} other {them}}.",
+      "cards": {
+        "day": "Today's sales",
+        "week": "This week's sales",
+        "month": "This month's sales",
+        "dayOf": "Sales on {range}",
+        "weekOf": "Sales, week of {range}",
+        "monthOf": "Sales in {range}",
+        "caption": "{currency} · completed only"
+      },
+      "categories": {
+        "title": "Sales by category",
+        "description": "By delivery time",
+        "rest": "Other categories"
+      },
+      "products": {
+        "title": "Most ordered products",
+        "description": "Completed orders that include the product"
+      },
+      "recent": {
+        "title": "Completed orders",
+        "description": "The latest two in the period, totals include delivery",
+        "open": "Open orders"
+      },
+      "statuses": {
+        "title": "Delivery and statuses",
+        "description": "Current status of orders created in the period"
+      },
+      "failures": {
+        "title": "Failure reasons",
+        "description": "Latest reason for each failed order created in the period",
+        "NO_ANSWER": "Customer didn't answer",
+        "WRONG_ADDRESS": "Wrong address",
+        "OTHER": "Other reasons",
+        "NOT_RECORDED": "Not recorded"
+      },
+      "drivers": {
+        "title": "Driver performance",
+        "description": "Attempts that ended in the period, by most completed, then fewest failed, then lowest driver number",
+        "top": "Top {shown} of {total} drivers, by most completed, then fewest failed, then lowest driver number",
+        "name": "{name} (no. {number})",
+        "completed": "Completed",
+        "failed": "Failed"
+      },
+      "csv": {
+        "section": "Section",
+        "item": "Item",
+        "measure": "Measure",
+        "value": "Value",
+        "from": "From",
+        "to": "To",
+        "generatedAt": "File created at",
+        "sales": "Sales",
+        "undated": "Completed orders without a delivery time (not counted)",
+        "amount": "Items without delivery",
+        "orders": "Orders",
+        "attempts": "Attempts",
+        "deliveredAt": "Delivered at",
+        "totalWithDelivery": "Total including delivery"
+      },
+      "error": {
+        "title": "We couldn't load the report",
+        "description": "We couldn't read the figures. Please try again.",
+        "retry": "Try again"
+      },
+      "Export": {
+        "title": "Export sales report",
+        "subtitle": "Restaurant admin",
+        "period": "Period",
+        "format": "Format",
+        "noticeTitle": "What's in the file",
+        "noticeDescription": "The same figures as the reports page for this period, with every driver even when the page shows only the top 10, calculated when you download it. It has no customer data.",
+        "download": "Download file",
+        "back": "Back to reports",
+        "failed": "We couldn't create the file. Please try again.",
+        "noAccess": "Your session ended or you can't export reports. Sign in and try again."
       }
     },
     "Customers": {

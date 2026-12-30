@@ -32,6 +32,8 @@ const productActionRoutes = {
     archive: await load("app/api/admin/products/[productId]/archive/route.ts"),
     "link-all": await load("app/api/admin/products/[productId]/link-all/route.ts"),
 };
+const adminReportsRoute = await load("app/api/admin/reports/route.ts");
+const reportExportRoute = await load("app/api/admin/reports/export/route.ts");
 const customer = "app/[locale]/(customer)";
 export const accountActions = await load(`${customer}/account/addresses/_actions/address.actions.ts`);
 export const addressService = await load("shared/_services/address.service.ts");
@@ -78,6 +80,15 @@ export const productAction = (action, productId, options) =>
 export const publishNewProduct = (options) => send(newPublishedProductRoute, "POST", "/admin/products/publish", options);
 export const productExtras = (options) => send(productExtrasRoute, "GET", "/admin/products/extras", options);
 export const productImages = (options) => send(productImagesRoute, "POST", "/admin/products/images", options);
+export const adminReport = (query, options) => send(adminReportsRoute, "GET", `/admin/reports${query}`, options);
+// The file is text, not JSON
+export async function exportReport(query, { headers = {} } = {}) {
+    const request = new NextRequest(`http://localhost:3000/api/admin/reports/export${query}`, { headers });
+    const response = await requestHeaders.run(request.headers, () => reportExportRoute.GET(request));
+    // text() would hide the mark at the start of the file
+    const text = Buffer.from(await response.arrayBuffer()).toString("utf8");
+    return { status: response.status, headers: response.headers, text };
+}
 export const authApi = (method, path, options) => send(authRoute, method, `/auth${path}`, options);
 export const run = (headers, action) => requestHeaders.run(new Headers(headers), action);
 
