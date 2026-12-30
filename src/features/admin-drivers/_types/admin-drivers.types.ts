@@ -15,6 +15,7 @@ import type {
   adminDriverHistoryQuerySchema,
   adminDriversQuerySchema,
   createDriverSchema,
+  updateDriverSchema,
 } from "../_schemas/admin-drivers.schema";
 
 // Types only, so client components can import this file
@@ -111,6 +112,8 @@ export type AdminDriver = AdminDriverListItem & {
   suspension: AdminCustomer["suspension"];
   // Every one, whatever history page is open
   activeAssignments: AdminDriverAssignment[];
+  // The account's updatedAt as an ISO date. An edit sends it back, so it can't act on an old copy
+  version: string;
 };
 
 export type AdminDriverResponse = { success: true; data: AdminDriver };
@@ -133,3 +136,14 @@ export type AdminDriverHistoryPage = {
 };
 
 export type AdminDriverHistoryResponse = AdminDriverHistoryPage & { success: true };
+
+export type UpdateAdminDriverRequest = z.input<typeof updateDriverSchema>;
+export type UpdateAdminDriver = z.output<typeof updateDriverSchema>;
+
+// With the account's state, so the new version is never cached next to an old status
+export type UpdatedDriver = Pick<
+  AdminDriver,
+  "id" | "name" | "phoneNumber" | "version" | "accountStatus" | "suspension"
+>;
+
+export type AdminDriverUpdateResponse = { success: true; data: UpdatedDriver };

@@ -27,6 +27,8 @@ import type {
   AdminDriversQuery,
   CreatedDriver,
   CreateDriverData,
+  UpdateAdminDriver,
+  UpdatedDriver,
 } from "../_types/admin-drivers.types";
 
 // Who counts in the statistics and the default list. Suspended ones do, archived ones don't.
@@ -288,16 +290,61 @@ export async function getAdminDriver(driverId: string): Promise<AdminDriver> {
         select: assignmentSelect,
       });
 
+      const { version, suspension } = getAccountState(driver.user, now.getTime());
+
       return {
         ...toDriver(driver, countFor, now),
+        version,
         withdrawnCount: countFor(driverId, "CANCELLED"),
         isAvailable: driver.isAvailable,
         archivedAt: driver.user.archivedAt?.toISOString() ?? null,
-        suspension: getAccountState(driver.user, now.getTime()).suspension,
+        suspension,
         activeAssignments: active.map(toAssignment),
       };
     },
     { isolationLevel: "RepeatableRead" },
+  );
+}
+
+// Only the name and the phone. Deliveries point at the account, and sessions stay open.
+// Check requireAdminMutation before calling it
+export async function updateAdminDriver(
+  driverId: string,
+  { expected, name, phoneNumber }: UpdateAdminDriver,
+): Promise<UpdatedDriver> {
+  return prisma.$transaction(
+    async (tx) => {
+      // Another change to this account waits until this one is saved
+      await tx.$queryRaw`SELECT "id" FROM "user" WHERE "id" = ${driverId} FOR UPDATE`;
+
+      // Read after the lock, so nothing below can be out of date
+      const driver = await tx.driverProfile.findFirst({
+        where: driverWithId(driverId),
+        select: { user: { select: accountStateSelect } },
+      });
+      if (!driver) throw driverNotFound();
+      if (driver.user.archivedAt) {
+        throw new ConflictError("DRIVER_ARCHIVED", "An archived driver can't be edited");
+      }
+      if (getAccountState(driver.user).version !== expected.version) {
+        throw new ConflictError("DRIVER_CHANGED", "The driver was changed by someone else");
+      }
+
+      const updated = await tx.user.update({
+        // The id was checked above, and the row is locked
+        where: { id: driverId },
+        data: { name, phoneNumber },
+        select: { id: true, name: true, phoneNumber: true, ...accountStateSelect },
+      });
+      return {
+        id: updated.id,
+        name: updated.name,
+        phoneNumber: updated.phoneNumber,
+        ...getAccountState(updated),
+      };
+    },
+    // Has to see what was saved while we waited for the row
+    { isolationLevel: "ReadCommitted" },
   );
 }
 

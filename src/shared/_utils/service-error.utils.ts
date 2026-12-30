@@ -44,6 +44,9 @@ export type CustomerConflictCode =
 // Only from an admin creating a driver account
 export type DriverAccountConflictCode = "EMAIL_TAKEN" | "USERNAME_TAKEN";
 
+// Only from an admin editing a driver's details
+export type DriverEditConflictCode = "DRIVER_CHANGED" | "DRIVER_ARCHIVED";
+
 // The request is fine, but what is saved now doesn't allow it
 export class ConflictError extends Error {
   constructor(
@@ -53,6 +56,7 @@ export class ConflictError extends Error {
       | OrderConflictCode
       | CustomerConflictCode
       | DriverAccountConflictCode
+      | DriverEditConflictCode
       | CategoryConflictCode
       | ProductConflictCode,
     message: string,

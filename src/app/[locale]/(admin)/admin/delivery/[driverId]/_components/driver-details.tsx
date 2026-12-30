@@ -34,6 +34,11 @@ export function DriverDetails({ userId, driverId, ...settings }: DriverDetailsPr
   const isGone = error?.cause === 404;
   const driver = isGone ? undefined : data?.data;
 
+  async function reload() {
+    const result = await refetch();
+    return result.isSuccess ? result.data.data : undefined;
+  }
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
@@ -87,7 +92,7 @@ export function DriverDetails({ userId, driverId, ...settings }: DriverDetailsPr
               <DriverDeliveryHistory userId={userId} driverId={driverId} {...settings} />
               <DriverAssignments driver={driver} {...settings} />
             </Card>
-            <DriverAccountCard status={driver.accountStatus} />
+            <DriverAccountCard userId={userId} driver={driver} onReload={reload} />
           </div>
         </>
       )}

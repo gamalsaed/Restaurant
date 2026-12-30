@@ -2167,3 +2167,60 @@ No change to the service or its answer. The current driver is read from the `ASS
 - A busy, switched off, suspended and archived driver in the dialog; two admins changing the same order.
 - Reject, cancel and close failure dialogs, because their reason field moved.
 - Arabic and English, phone and desktop, keyboard only.
+
+## 27. Admin Delivery Drivers Management — TASK 05: Edit driver information
+
+**Written, not run.** No tests, type check, lint or build. TASK 04.5 was verified separately before this (833/833 tests, type check, lint, build, PostgreSQL concurrency).
+
+The Edit button on `/admin/delivery/[driverId]` now changes a driver's name and phone number.
+
+### `PATCH /api/admin/drivers/[driverId]`
+
+Protected, admins only (`requireAdminMutation`, cookie with a trusted origin or Bearer). `private, no-store`.
+
+- **Body (strict):** `{ name?, phoneNumber?, expected: { version } }`, with at least one of the two.
+- **Answer:** `{ success, data: { id, name, phoneNumber, version, accountStatus, suspension } }`.
+- **Errors:** 400, 401, 403, 404 (no driver profile or no driver role), 415, 500, and 409:
+  - `DRIVER_CHANGED`: the account changed since `version`.
+  - `DRIVER_ARCHIVED`: the account is archived.
+- `GET` on the same route now also returns `version` (the account's `updatedAt`, as for customers).
+
+### Rules
+
+- Name and phone follow the customer and driver creation rules. The phone can't be removed.
+- Active and suspended drivers can be edited, with or without an active delivery.
+- One `ReadCommitted` transaction: lock the account row, check the driver, archive date and version, then write the two fields. Only `user.name`, `user.phoneNumber` and `updatedAt` change.
+- Any write to the account (a suspension too) makes the version old, so the admin looks again.
+
+### Dialog
+
+- Same design and flow as editing a customer: nothing to save until a value changes, one request at a time, "Load latest details" when the driver changed, closed with a message when they are archived or gone. No retries, no optimistic update.
+- After saving: driver details, drivers lists, every order query (lists, board, details, driver options) and the orders filter's driver names get old. Filters, pages and search stay.
+- Suspend, reactivate, archive and restore are still off (TASK 06). Edit is off for an archived driver, with the reason written.
+
+### Files
+
+- New: `edit-driver-dialog.tsx`, `edit-driver-form.tsx` (in `delivery/[driverId]/_components`), `admin-drivers/_hooks/use-update-driver.ts`.
+- Changed: the drivers route, service, schema, types and client service; `driver-account-card.tsx`, `driver-details.tsx` and its types; `service-error.utils.ts` (two codes); `admin-customers.schema.ts` (`accountVersionSchema` exported, same rule); `messages/ar.json` and `en.json`.
+- The form reuses `buildCustomerFormSchema` and `getProfileChanges`. No customer screen or API changed.
+
+### Tests (not run)
+
+- `tests/admin-driver-edit.test.mjs`: saves, sign-in and origin, bad input and extra fields, non-drivers, suspended and archived, stale and simultaneous saves, active delivery and where the new details show, and that nothing else is written.
+- `tests/admin-driver-edit-ui.test.mjs`: request, cache, refused and offline saves, the buttons and the form.
+
+### Known limits
+
+- An account that has a driver profile and the driver role can be edited even if it has another role too, `admin` included.
+- Deliveries store only the driver's id, so old orders and history show the current name and phone.
+- A name has no maximum length. That is the existing shared rule.
+- The "two at once" test runs on a database that takes one transaction at a time.
+- The dialog's clicks, focus and the reload button have no automated test.
+
+### To check
+
+- `npm test`, `npx tsc --noEmit`, `npx eslint src tests`, `npm run build`.
+- On real PostgreSQL: two saves with one version, and a save while that driver is being assigned.
+- Edit an active, a suspended and a busy driver; open two tabs and save in both; an archived driver.
+- The new name and phone on the order page, board, driver choices and the customer's tracking page.
+- Arabic and English, phone and desktop, keyboard only (focus into the dialog and back to the button).

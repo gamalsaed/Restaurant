@@ -1531,7 +1531,8 @@
           "reactivate": "Reactivate account",
           "archive": "Archive account",
           "restore": "Restore account",
-          "unavailable": "Managing driver accounts isn't available yet."
+          "unavailable": "Suspending, archiving and restoring drivers isn't available yet.",
+          "archivedEdit": "An archived driver can't be edited."
         },
         "Notice": {
           "archived": "Archived account",
@@ -1562,6 +1563,31 @@
           "failed": {
             "title": "We couldn't load the driver",
             "description": "Something went wrong for a moment. Please try again."
+          }
+        },
+        "Edit": {
+          "title": "Edit driver details",
+          "description": "You can change the driver's name and phone number. The account, availability and deliveries aren't affected.",
+          "name": "Full name",
+          "phone": "Phone number",
+          "save": "Save changes",
+          "cancel": "Cancel",
+          "close": "Close",
+          "success": "The driver's details were updated.",
+          "missing": "The driver is no longer available, and the change wasn't saved.",
+          "archived": "The driver's account was archived, and the change wasn't saved.",
+          "changed": "The driver's details changed after you opened the form. Load the latest details before saving. This replaces what you typed.",
+          "reload": "Load latest details",
+          "validation": {
+            "nameTooShort": "The name must be at least 3 characters",
+            "invalidName": "The name has characters that can't be saved",
+            "phoneInvalid": "Enter a valid Egyptian mobile number",
+            "phoneRequired": "The phone number can't be removed. Enter a valid one"
+          },
+          "errors": {
+            "invalid": "These details weren't accepted. Check them and try again.",
+            "failed": "The change wasn't saved. Please try again.",
+            "unknown": "We couldn't confirm the change was saved. Check your connection and try again."
           }
         }
       },

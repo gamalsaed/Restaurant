@@ -65,10 +65,12 @@ const suspensionReason = z
 // The suspension form in the dialog
 export const suspensionFormSchema = z.object({ reason: suspensionReason });
 
+// updatedAt the way toISOString writes it, so it can be compared as text
+export const accountVersionSchema = z.iso.datetime({ precision: 3 });
+
 // What the admin reviewed before confirming. The action is refused if any of it is different now
 const expectedAccountSchema = z.strictObject({
-  // updatedAt the way toISOString writes it, so it can be compared as text
-  version: z.iso.datetime({ precision: 3 }),
+  version: accountVersionSchema,
   status: z.enum(accountStatuses),
   // A temporary ban can end without the row changing, and an archived account still reads "ARCHIVED"
   isSuspended: z.boolean(),

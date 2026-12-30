@@ -1,12 +1,17 @@
-import type { DriverAccountConflictCode } from "@/shared/_utils/service-error.utils";
+import type {
+  DriverAccountConflictCode,
+  DriverEditConflictCode,
+} from "@/shared/_utils/service-error.utils";
 import { adminDriverParamsSchema } from "../_schemas/admin-drivers.schema";
 import type {
   AdminDriverHistoryResponse,
   AdminDriverResponse,
   AdminDriversQuery,
   AdminDriversResponse,
+  AdminDriverUpdateResponse,
   CreateDriverRequest,
   CreateDriverResponse,
+  UpdateAdminDriverRequest,
 } from "../_types/admin-drivers.types";
 import { serializeAdminDriversQuery } from "../_utils/admin-drivers-query.utils";
 
@@ -62,3 +67,28 @@ export const fetchAdminDriverHistory = async (
   page: number,
   signal?: AbortSignal,
 ) => getJson<AdminDriverHistoryResponse>(`${getDriverUrl(driverId)}/history?page=${page}`, signal);
+
+export class DriverEditError extends Error {
+  constructor(
+    status: number,
+    // Only with a 409
+    public readonly code?: DriverEditConflictCode,
+  ) {
+    super("Request failed", { cause: status });
+  }
+}
+
+export async function updateDriver(driverId: string, data: UpdateAdminDriverRequest) {
+  const response = await fetch(getDriverUrl(driverId), {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) {
+    // A proxy can answer with a page instead of JSON
+    const body = await response.json().catch(() => null);
+    throw new DriverEditError(response.status, body?.code);
+  }
+  const result: AdminDriverUpdateResponse = await response.json();
+  return result.data;
+}

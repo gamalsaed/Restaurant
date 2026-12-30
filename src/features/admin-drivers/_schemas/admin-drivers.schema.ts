@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   accountStatuses,
+  accountVersionSchema,
   adminCustomerOrdersQuerySchema,
   customerNameSchema,
 } from "@/features/admin-customers/_schemas/admin-customers.schema";
@@ -45,6 +46,20 @@ export const createDriverSchema = z.strictObject({
   // The same limits as emailAndPassword in lib/auth.ts
   password: z.string().min(8).max(128),
 });
+
+// Only these two can be changed. Strict, so a request that also sends an email or a role is refused
+export const updateDriverSchema = z
+  .strictObject({
+    name: customerNameSchema.optional(),
+    // Can be changed but never removed
+    phoneNumber: customerContactSchema.shape.phoneNumber.optional(),
+    // The account as the admin saw it, so newer changes aren't replaced
+    expected: z.strictObject({ version: accountVersionSchema }),
+  })
+  .refine(
+    (data) => data.name !== undefined || data.phoneNumber !== undefined,
+    "Nothing to change",
+  );
 
 type DriverFormMessages = {
   invalidName: string;
