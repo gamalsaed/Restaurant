@@ -15,6 +15,7 @@ const customerTypes: CustomerNotificationType[] = [
   "ORDER_OUT_FOR_DELIVERY",
   "ORDER_DELIVERED",
   "DELIVERY_FAILED",
+  "ASSIGNMENT_UPDATED",
 ];
 
 // customerId must come from requireCustomer, never from the request.

@@ -13,13 +13,18 @@ export function OrderActivityTimeline({ order, ...settings }: OrderSectionProps)
     <OrderSection title={t("title")}>
       {order.events.length === 0 && <p className="text-muted-foreground">{t("empty")}</p>}
       <ol className="flex flex-col gap-3 text-[13px]">
-        {order.events.map(({ id, action, actor, reason, createdAt }) => {
+        {order.events.map(({ id, action, fromStatus, actor, reason, createdAt }) => {
+          // Changing the driver on the way is saved like trying again after a failure.
+          // The status before it tells them apart
+          const isDriverChange = action === "REASSIGNED" && fromStatus === "OUT_FOR_DELIVERY";
           const day = format.day(createdAt);
           const fullDate = format.dateTime(createdAt);
           return (
             <li key={id} className="flex justify-between gap-4">
               <div className="min-w-0 wrap-anywhere">
-                <p className="font-bold">{t(`actions.${action}`)}</p>
+                <p className="font-bold">
+                  {t(`actions.${isDriverChange ? "DRIVER_CHANGED" : action}`)}
+                </p>
                 {actor && (
                   <p className="text-xs text-muted-foreground">{t("by", { name: actor.name })}</p>
                 )}

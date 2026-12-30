@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import type {
   AdminOrderActionResult,
   DriverActionName,
@@ -22,6 +23,14 @@ export type OrderDialogProps = {
   isOutdated: boolean;
   onRefresh: () => void;
   isRefreshing: boolean;
+};
+
+export type OrderReasonFieldProps = ComponentProps<"textarea"> & {
+  label: string;
+  // Without the spaces around it, the way it is saved
+  length: number;
+  // The name of the rule it broke
+  problem: string | undefined;
 };
 
 export type OrderActionFormProps = OrderDialogProps & {

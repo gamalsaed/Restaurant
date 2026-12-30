@@ -33,7 +33,7 @@ export const adminCustomerOrdersQuerySchema = z
 const { name, phoneNumber } = customerContactSchema.shape;
 
 // A name has no line breaks or hidden control characters, and PostgreSQL can't save some of them
-const customerNameSchema = name.refine(
+export const customerNameSchema = name.refine(
   (value) => value.isWellFormed() && !/\p{Cc}/u.test(value),
 );
 

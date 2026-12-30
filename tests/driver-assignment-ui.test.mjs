@@ -376,7 +376,8 @@ test("the real API, from choosing a driver to the new page", async () => {
         await act({ action, driverId, ...(expectedAttemptId && { expectedAttemptId }) }, real);
         const html = show(real);
         const text = getText(html);
-        assert.deepEqual(buttons(html), []);
+        // The only thing left to do with an order on the way
+        assert.deepEqual(buttons(html), ["Change driver"]);
         for (const part of ["Out for delivery", `Driver: ${name}`, "01033345678", action === "assign" ? "Driver assigned" : "Driver reassigned", "By Maryam"]) assert.ok(text.includes(part), part);
         assert.deepEqual([(await find()).availability, (await find()).canAssign], ["BUSY", false]);
         leave();
@@ -386,4 +387,80 @@ test("the real API, from choosing a driver to the new page", async () => {
         const error = await act({ action: "assign", driverId }, { ...real, orderId: other.id }).catch((error) => error);
         assert.equal(getOrderActionProblem(error), "DRIVER_BUSY");
     }
+});
+
+const replace = { action: "replace-driver", driverId: "d1", expectedAttemptId: "t1" };
+const onTheWay = {
+    status: "OUT_FOR_DELIVERY",
+    deliveryAttempts: [{ id: "t1", attemptNumber: 1, status: "ASSIGNED", driver: { id: "d2", number: 12, name: "Tarek", phone: null }, assignedAt: "2026-06-27T11:41:00.000Z" }],
+};
+
+test("changing the driver shows who has the order, and asks for an optional reason", () => {
+    client.setQueryData(options().queryKey, pageOf([karim, tarek]));
+    for (const locale of ["en", "ar"]) {
+        const texts = messages(locale).Admin.Orders.Details.Actions;
+        const dialog = texts.dialogs["replace-driver"];
+        const html = intl(locale, h(QueryClientProvider, { client }, h(AlertDialog, { open: true }, h(DriverDialog, { action: "replace-driver", userId: "admin-1", order: order(onTheWay), onConfirm() {}, onRefresh() {} }))));
+        const text = getText(html);
+        for (const part of [dialog.title, "#1042", texts.drivers.currentDriver, "Tarek", "DRV-012", texts.drivers.searchReplacement, texts.optionalReason, dialog.note, dialog.confirm, texts.back, "0/500"]) assert.ok(text.includes(part), part);
+        assert.ok(!text.includes(texts.drivers.note));
+        assert.match(html, /<textarea[^>]*><\/textarea>/);
+        const confirm = html.match(/<button[^>]*>(?:(?!<\/button>).)*<\/button>/g).find((button) => getText(button) === dialog.confirm);
+        assert.match(confirm, /aria-disabled="true"/);
+    }
+});
+
+test("the driver who has the order can't be chosen, whatever the list says", () => {
+    const html = intl("en", h(DriverList, { picker: picker({ drivers: [karim, { ...tarek, canAssign: true }] }), labelId: "x", currentDriverId: "d2" }));
+    assert.deepEqual(radios(html), [[false, false], [false, true]]);
+    assert.ok(getText(html).includes("Current driver"));
+});
+
+test("changing the driver sends what was reviewed, and the reason only when there is one", async () => {
+    answer = () => saved("REASSIGNED");
+    await act(replace);
+    await act({ ...replace, reason: "Flat tyre" });
+    assert.deepEqual(posts().map(({ url, body }) => [url, JSON.parse(body)]), [
+        ["/api/admin/orders/order-1/replace-driver", { driverId: "d1", expectedAttemptId: "t1" }],
+        ["/api/admin/orders/order-1/replace-driver", { driverId: "d1", expectedAttemptId: "t1", reason: "Flat tyre" }],
+    ]);
+    assert.equal(getOrderActionProblem(new Error("x", { cause: 400 })), "invalid");
+});
+
+test("a changed driver makes both drivers' pages old, and nothing else of theirs or of others", async () => {
+    setOrder(onTheWay);
+    const driverKey = (kind, id, ...rest) => ["admin", "admin-1", "drivers", kind, id, ...rest];
+    const own = [
+        keys.list("admin-1", filters), keys.board("admin-1"), options().queryKey,
+        ["admin", "admin-1", "drivers", "list", { page: 2 }],
+        driverKey("detail", "d1"), driverKey("detail", "d2"), driverKey("history", "d1", 1), driverKey("history", "d2", 3),
+    ];
+    const others = [driverKey("detail", "d3"), driverKey("history", "d3", 1), keys.detail("admin-1", "order-2"), ["admin", "admin-2", "drivers", "detail", "d1"]];
+    for (const key of [...own, ...others]) client.setQueryData(key, pageOf([karim]));
+    answer = () => Response.json({ success: true, data: { id: "order-1", action: "REASSIGNED", previousDriverId: "d2" } });
+    await act(replace);
+    for (const key of [detailKey, ...own]) assert.equal(client.getQueryState(key).isInvalidated, true, JSON.stringify(key));
+    for (const key of others) assert.equal(client.getQueryState(key).isInvalidated, false, JSON.stringify(key));
+});
+
+test("choosing the driver who already has the order keeps the dialog open for another one", async () => {
+    const { problem, loaded } = await failWith(() => Response.json({ error: "private", code: "DRIVER_ALREADY_ASSIGNED" }, { status: 409 }), undefined, replace);
+    assert.deepEqual([problem, isDriverProblem(problem), loaded], ["DRIVER_ALREADY_ASSIGNED", true, ["drivers", "order"]]);
+    for (const locale of ["en", "ar"]) assert.ok(messages(locale).Admin.Orders.Details.Actions.problems[problem]);
+});
+
+test("the activity tells a driver change from trying again after a failure", () => {
+    const moved = (id, fromStatus) => ({ id, action: "REASSIGNED", fromStatus, toStatus: "OUT_FOR_DELIVERY", reason: null, createdAt: "2026-06-27T12:00:00.000Z", actor: null });
+    for (const locale of ["en", "ar"]) {
+        const { actions } = messages(locale).Admin.Orders.Details.Activity;
+        setOrder({ ...onTheWay, events: [moved("e1", "FAILED_DELIVERY"), moved("e2", "OUT_FOR_DELIVERY")] });
+        const text = getText(intl(locale, h(QueryClientProvider, { client }, h(NuqsTestingAdapter, {}, h(OrderDetails, { ...ids, timeZone: "UTC", currency: "EGP" })))));
+        assert.ok(text.indexOf(actions.REASSIGNED) >= 0 && text.indexOf(actions.DRIVER_CHANGED) > text.indexOf(actions.REASSIGNED), locale);
+    }
+});
+
+test("the result of a driver change names the new driver, not the reason", () => {
+    const html = intl("en", h(AlertDialog, { open: true }, h(OrderActionSuccess, { action: "replace-driver", driverName: "Saif", result: { number: 77 }, backHref: "/admin/orders" })));
+    const text = getText(html);
+    assert.ok(text.startsWith("Driver changed") && text.includes("Saif") && !text.includes("Reason"));
 });

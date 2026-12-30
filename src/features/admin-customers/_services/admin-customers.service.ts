@@ -21,12 +21,18 @@ import type {
 } from "../_types/admin-customers.types";
 import { getExpectedAccount, isAllowedFrom, isSameAccount } from "../_utils/customer.utils";
 
+// The one rule for who customer management covers: the customer role, and no part in deliveries.
+// A driver by role or by having a driver profile is left out of every list, page and action
+const isCustomer = {
+  AND: [withRole("user"), { NOT: withRole("driver") }],
+  driverProfile: { is: null },
+} satisfies Prisma.UserWhereInput;
+
 // Who counts in the statistics and the default list. Suspended ones do, archived ones don't
-const customers = { ...withRole("user"), archivedAt: null } satisfies Prisma.UserWhereInput;
+const customers = { ...isCustomer, archivedAt: null } satisfies Prisma.UserWhereInput;
 
 // Any customer, archived ones too. An admin's or a driver's id finds nothing
-const customerWithId = (id: string) =>
-  ({ id, ...withRole("user") }) satisfies Prisma.UserWhereInput;
+const customerWithId = (id: string) => ({ id, ...isCustomer }) satisfies Prisma.UserWhereInput;
 
 // Only plain customers can be changed. Never an admin or a driver, not even one who also orders
 const canManage = (account: { id: string; role: string | null }, adminId: string) =>
@@ -48,7 +54,7 @@ const profileSelect = {
 } satisfies Prisma.UserSelect;
 
 // What an account action is checked against
-const accountStateSelect = {
+export const accountStateSelect = {
   banned: true,
   banReason: true,
   banExpires: true,
@@ -67,13 +73,13 @@ type AccountState = Parameters<typeof isAccountBlocked>[0];
 const isSuspended = (account: AccountState, now?: number) =>
   isAccountBlocked({ ...account, archivedAt: null }, now);
 
-function getAccountStatus(account: AccountState, now?: number): AccountStatus {
+export function getAccountStatus(account: AccountState, now?: number): AccountStatus {
   if (account.archivedAt) return "ARCHIVED";
   return isSuspended(account, now) ? "SUSPENDED" : "ACTIVE";
 }
 
 // The status, the running ban and the version, all as of the same moment
-function getAccountState(
+export function getAccountState(
   account: Prisma.UserGetPayload<{ select: typeof accountStateSelect }>,
   now = Date.now(),
 ) {
@@ -87,7 +93,7 @@ function getAccountState(
 }
 
 function statusFilter(status: AccountStatus | undefined, now: Date): Prisma.UserWhereInput {
-  if (status === "ARCHIVED") return { ...withRole("user"), archivedAt: { not: null } };
+  if (status === "ARCHIVED") return { ...isCustomer, archivedAt: { not: null } };
   if (!status) return customers;
   return { AND: [customers, status === "ACTIVE" ? withoutActiveBan(now) : withActiveBan(now)] };
 }
@@ -237,20 +243,28 @@ export async function updateAdminCustomer(
   customerId: string,
   { expected, name, phoneNumber }: UpdateAdminCustomer,
 ): Promise<UpdatedCustomer> {
-  // Everything is in the "where", so it is checked at the very moment of writing
-  const [updated] = await prisma.user.updateManyAndReturn({
-    where: {
-      id: customerId,
-      // The same rule as canManage
-      role: "user",
-      archivedAt: null,
-      NOT: { id: adminId },
-      name: expected.name,
-      phoneNumber: expected.phoneNumber,
+  const [updated] = await prisma.$transaction(
+    async (tx) => {
+      // The driver profile is in another table, so hold the row while the whole "where" is checked
+      await tx.$queryRaw`SELECT "id" FROM "user" WHERE "id" = ${customerId} FOR UPDATE`;
+
+      return tx.user.updateManyAndReturn({
+        where: {
+          id: customerId,
+          ...customers,
+          // The same rule as canManage
+          role: "user",
+          NOT: { id: adminId },
+          name: expected.name,
+          phoneNumber: expected.phoneNumber,
+        },
+        data: { name, phoneNumber },
+        select: { id: true, name: true, phoneNumber: true, ...accountStateSelect },
+      });
     },
-    data: { name, phoneNumber },
-    select: { id: true, name: true, phoneNumber: true, ...accountStateSelect },
-  });
+    // Has to see what was saved while we waited for the row
+    { isolationLevel: "ReadCommitted" },
+  );
   if (updated) {
     return {
       id: updated.id,

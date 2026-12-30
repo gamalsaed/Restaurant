@@ -36,10 +36,6 @@ export type CustomerAccountCardProps = {
   listHref: string;
 };
 
-export type CustomerAccountNoticeProps = RestaurantFormat & {
-  customer: AdminCustomer;
-};
-
 export type EditCustomerDialogProps = Omit<CustomerAccountCardProps, "listHref"> & {
   // Set when the profile can't be edited, they turn the button off and say why
   disabledProps?: {
@@ -89,10 +85,4 @@ export type EditCustomerFormProps = {
   onSave: (changes: CustomerProfileChanges) => void;
   onCancel: () => void;
   children: ReactNode;
-};
-
-export type CustomerProblemProps = {
-  // From the API. undefined when the network failed
-  status: unknown;
-  onRetry: () => void;
 };

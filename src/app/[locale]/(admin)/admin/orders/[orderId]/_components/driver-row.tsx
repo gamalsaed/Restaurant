@@ -8,21 +8,22 @@ import { getDriverCode } from "../_utils/driver-dialog.utils";
 
 const badgeVariant = { AVAILABLE: "success", BUSY: "warning", UNAVAILABLE: "neutral" } as const;
 
-export function DriverRow({ driver, isSelected }: DriverRowProps) {
+export function DriverRow({ driver, isSelected, isCurrent }: DriverRowProps) {
   const t = useTranslations("Admin.Orders.Details.Actions.drivers");
+  const canChoose = driver.canAssign && !isCurrent;
 
   return (
     <label
       className={cn(
         "relative flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-transparent bg-background p-2.5 has-focus-visible:border-ring has-focus-visible:inset-ring-1 has-focus-visible:inset-ring-ring",
         isSelected && "bg-cream",
-        driver.canAssign ? "cursor-pointer" : "cursor-not-allowed",
+        canChoose ? "cursor-pointer" : "cursor-not-allowed",
       )}
     >
       {/* The whole row is the control, so the small circle isn't needed */}
       <RadioGroupItem
         value={driver.id}
-        disabled={!driver.canAssign}
+        disabled={!canChoose}
         className="absolute opacity-0!"
       />
       <span className="flex min-w-36 flex-1 flex-col text-xs leading-5 text-muted-foreground">
@@ -41,7 +42,7 @@ export function DriverRow({ driver, isSelected }: DriverRowProps) {
           )}
           <span dir="ltr">{getDriverCode(driver.number)}</span>
         </span>
-        {!driver.canAssign && <span>{t("cannotAssign")}</span>}
+        {!canChoose && <span>{t(isCurrent ? "currentDriver" : "cannotAssign")}</span>}
       </span>
       <span className="flex flex-col items-start gap-1 text-xs text-muted-foreground">
         <Badge variant={badgeVariant[driver.availability]}>
@@ -50,7 +51,7 @@ export function DriverRow({ driver, isSelected }: DriverRowProps) {
         </Badge>
         {t("activeOrders", { count: driver.activeOrders })}
       </span>
-      {driver.canAssign && !isSelected && (
+      {canChoose && !isSelected && (
         <span
           aria-hidden="true"
           className={cn(buttonVariants({ variant: "outline" }), "min-w-16")}

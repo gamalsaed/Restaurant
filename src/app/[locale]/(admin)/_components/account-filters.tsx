@@ -18,17 +18,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { accountStatuses } from "@/features/admin-customers/_schemas/admin-customers.schema";
-import type { CustomersFiltersProps } from "../_types/customers.types";
+import type { AccountFiltersProps } from "../_types/account-filters.types";
 
-export function CustomersFilters({
-  filters,
+// The search box and account status of the customers and drivers lists
+export function AccountFilters({
+  namespace,
   searchInput,
   setSearchInput,
+  status,
   setStatus,
   hasActiveFilters,
   clearFilters,
-}: CustomersFiltersProps) {
-  const t = useTranslations("Admin.Customers.Filters");
+}: AccountFiltersProps) {
+  const t = useTranslations(namespace);
+  // Drivers and customers have the same account statuses
   const tStatus = useTranslations("Admin.Customers.Status");
   const id = useId();
   const cardRef = useRef<HTMLElement>(null);
@@ -36,7 +39,7 @@ export function CustomersFilters({
 
   const statuses = [
     { value: null, label: t("allStatuses") },
-    ...accountStatuses.map((status) => ({ value: status, label: tStatus(status) })),
+    ...accountStatuses.map((value) => ({ value, label: tStatus(value) })),
   ];
 
   return (
@@ -83,8 +86,8 @@ export function CustomersFilters({
         <Label htmlFor={`${id}-status`}>{t("status")}</Label>
         <Select
           items={statuses}
-          value={filters.status ?? null}
-          onValueChange={(status) => setStatus(status ?? undefined)}
+          value={status ?? null}
+          onValueChange={(value) => setStatus(value ?? undefined)}
         >
           <SelectTrigger id={`${id}-status`} icon={<ListFilter />} className="w-full">
             <SelectValue />

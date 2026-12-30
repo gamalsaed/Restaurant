@@ -27,8 +27,8 @@ const names = async (params) => (await list(params)).data.map(({ name }) => name
 const only = (...keys) => keys.map((key) => people[key].name);
 
 // Newest first. The two ties joined at the same moment, so the higher number wins
-const everyone = ["tieSecond", "tieFirst", "wildcard", "alsoDriver", "alsoAdmin", "expired", "temporary", "suspended", "english", "arabic"];
-const statistics = { totalCustomers: 10, activeCustomers: 8, suspendedCustomers: 2 };
+const everyone = ["tieSecond", "tieFirst", "wildcard", "alsoAdmin", "expired", "temporary", "suspended", "english", "arabic"];
+const statistics = { totalCustomers: 9, activeCustomers: 7, suspendedCustomers: 2 };
 
 before(async () => {
     admin = await signUp({ role: "admin" });
@@ -58,7 +58,7 @@ before(async () => {
 });
 after(() => stop(prisma));
 
-test("the default list has active and suspended customers of any role mix, newest first", async () => {
+test("the default list has active and suspended customers, newest first, without drivers", async () => {
     const result = await list({ limit: 100 });
     assert.deepEqual(Object.keys(result), ["success", "data", "pagination", "statistics"]);
     assert.deepEqual(result.data.map(({ name }) => name), only(...everyone));
@@ -115,12 +115,12 @@ test("% _ and \\ are normal characters in a search", async () => {
 
 test("pages add up, keep one order and handle the end", async () => {
     const first = await list({ limit: 3 });
-    assert.deepEqual(first.pagination, { page: 1, limit: 3, total: 10, totalPages: 4, hasNextPage: true, hasPreviousPage: false });
+    assert.deepEqual(first.pagination, { page: 1, limit: 3, total: 9, totalPages: 3, hasNextPage: true, hasPreviousPage: false });
     const seen = [];
-    for (let page = 1; page <= 4; page++) seen.push(...(await names({ limit: 3, page })));
+    for (let page = 1; page <= 3; page++) seen.push(...(await names({ limit: 3, page })));
     assert.deepEqual(seen, only(...everyone));
-    const beyond = await list({ limit: 3, page: 5 });
-    assert.deepEqual([beyond.data, beyond.pagination.total, beyond.pagination.hasNextPage], [[], 10, false]);
+    const beyond = await list({ limit: 3, page: 4 });
+    assert.deepEqual([beyond.data, beyond.pagination.total, beyond.pagination.hasNextPage], [[], 9, false]);
 });
 
 test("an empty result still has the statistics of everyone", async () => {

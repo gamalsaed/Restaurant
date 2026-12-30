@@ -28,7 +28,8 @@ export type DriverConflictCode =
   | "DRIVER_NOT_ELIGIBLE"
   | "DRIVER_UNAVAILABLE"
   | "DRIVER_BUSY"
-  | "DELIVERY_ATTEMPT_CHANGED";
+  | "DELIVERY_ATTEMPT_CHANGED"
+  | "DRIVER_ALREADY_ASSIGNED";
 
 // The database was busy and nothing was saved. The same order can be sent again
 export type OrderConflictCode = "ORDER_NOT_SAVED";
@@ -40,6 +41,9 @@ export type CustomerConflictCode =
   | "CUSTOMER_INVALID_TRANSITION"
   | "CUSTOMER_HAS_ACTIVE_ORDERS";
 
+// Only from an admin creating a driver account
+export type DriverAccountConflictCode = "EMAIL_TAKEN" | "USERNAME_TAKEN";
+
 // The request is fine, but what is saved now doesn't allow it
 export class ConflictError extends Error {
   constructor(
@@ -48,6 +52,7 @@ export class ConflictError extends Error {
       | DriverConflictCode
       | OrderConflictCode
       | CustomerConflictCode
+      | DriverAccountConflictCode
       | CategoryConflictCode
       | ProductConflictCode,
     message: string,

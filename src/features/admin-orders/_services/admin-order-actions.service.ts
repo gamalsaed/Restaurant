@@ -33,7 +33,7 @@ const transitions: Record<AdminOrderAction, Transition> = {
   },
 };
 
-const orderChanged = () =>
+export const orderChanged = () =>
   new ConflictError("ORDER_STATE_CONFLICT", "The order was changed by someone else");
 
 // Changes the order first. That locks its row, so another admin's action on the same order waits

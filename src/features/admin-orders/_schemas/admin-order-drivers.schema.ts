@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optionalReasonSchema } from "./admin-order-actions.schema";
 import { recordIdSchema } from "./admin-order-details.schema";
 import { isPageInRange, pageFields, pageTooLarge } from "./admin-orders.schema";
 
@@ -11,4 +12,12 @@ export const reassignDriverSchema = z.strictObject({
   driverId: recordIdSchema,
   // The failure the admin was looking at. If there is a newer one, they must look again
   expectedAttemptId: recordIdSchema,
+});
+
+export const replaceDriverSchema = z.strictObject({
+  driverId: recordIdSchema,
+  // The delivery the admin was looking at
+  expectedAttemptId: recordIdSchema,
+  // Only admins see it
+  reason: optionalReasonSchema,
 });

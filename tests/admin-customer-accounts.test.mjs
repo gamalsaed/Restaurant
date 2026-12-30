@@ -195,7 +195,7 @@ test("only plain customers can be suspended, reactivated, archived or restored",
         [{ role: "admin" }, 404],
         [{ role: "driver" }, 404],
         [{ role: null }, 404],
-        [{ role: "user,driver" }, 409, "CUSTOMER_NOT_EDITABLE"],
+        [{ role: "user,driver" }, 404],
         [{ role: "admin,user" }, 409, "CUSTOMER_NOT_EDITABLE"],
     ];
     for (const action of actions) {
@@ -339,7 +339,7 @@ test("a version from before any change is refused, even when the status is the s
 
 test("a role given after the review stops the action", async () => {
     const setRole = (role) => (id) => prisma.user.update({ where: { id }, data: { role } });
-    await staleAfter({}, "suspend", setRole("user,driver"), 409, "CUSTOMER_NOT_EDITABLE");
+    await staleAfter({}, "suspend", setRole("user,driver"), 404, null);
     await staleAfter({}, "archive", setRole("admin,user"), 409, "CUSTOMER_NOT_EDITABLE");
     await staleAfter({}, "suspend", setRole("driver"), 404, null);
 });

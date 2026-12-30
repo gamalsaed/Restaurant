@@ -10,6 +10,7 @@ export type CustomerNotificationType = Extract<
   | "ORDER_OUT_FOR_DELIVERY"
   | "ORDER_DELIVERED"
   | "DELIVERY_FAILED"
+  | "ASSIGNMENT_UPDATED"
 >;
 
 export type CustomerNotification = {

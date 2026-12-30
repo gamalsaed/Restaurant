@@ -117,7 +117,7 @@ test("only plain customers can be edited", async () => {
         [{ role: "driver" }, 404],
         [{ role: null }, 404],
         [{ archivedAt: new Date() }, 404],
-        [{ role: "user,driver" }, 409, "CUSTOMER_NOT_EDITABLE"],
+        [{ role: "user,driver" }, 404],
         [{ role: "admin,user" }, 409, "CUSTOMER_NOT_EDITABLE"],
     ]) {
         const account = await add(data);

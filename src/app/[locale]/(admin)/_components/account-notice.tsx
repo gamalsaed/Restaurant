@@ -1,14 +1,14 @@
 import { Archive, Ban } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { useOrderFormat } from "../../../orders/[orderId]/_hooks/use-order-format";
-import type { CustomerAccountNoticeProps } from "../_types/customer-details.types";
+import { useOrderFormat } from "../admin/orders/[orderId]/_hooks/use-order-format";
+import type { AccountNoticeProps } from "../_types/account-details.types";
 
 // Why the account is closed. Nothing to show for an active one
-export function CustomerAccountNotice({ customer, ...settings }: CustomerAccountNoticeProps) {
-  const t = useTranslations("Admin.Customers.Details.Notice");
+export function AccountNotice({ namespace, account, ...settings }: AccountNoticeProps) {
+  const t = useTranslations(namespace);
   const format = useOrderFormat(settings);
-  const { accountStatus, archivedAt, suspension } = customer;
+  const { accountStatus, archivedAt, suspension } = account;
 
   return (
     <>

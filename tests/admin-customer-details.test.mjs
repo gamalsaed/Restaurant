@@ -96,7 +96,7 @@ test("an archived customer can still be opened, with the suspension they had", a
 });
 
 test("accounts that also have another role can be read but not managed", async () => {
-    for (const role of ["user,driver", "admin,user"]) {
+    for (const role of ["admin,user"]) {
         assert.equal((await details((await addCustomer({ role })).id)).canManage, false, role);
     }
     await prisma.user.update({ where: { id: admin.id }, data: { role: "user,admin" } });
@@ -105,7 +105,7 @@ test("accounts that also have another role can be read but not managed", async (
 });
 
 test("anyone who isn't a customer, or doesn't exist, gives the same 404", async () => {
-    const others = [{ role: "admin" }, { role: "driver" }, { role: null }, { role: "superuser" }];
+    const others = [{ role: "admin" }, { role: "driver" }, { role: "user,driver" }, { role: null }, { role: "superuser" }];
     const ids = [admin.id, "does-not-exist"];
     for (const data of others) ids.push((await addCustomer(data)).id);
     for (const id of ids) {
