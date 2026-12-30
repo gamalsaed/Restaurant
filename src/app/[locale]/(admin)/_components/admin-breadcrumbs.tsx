@@ -27,6 +27,7 @@ export function AdminBreadcrumbs() {
   else if (pathname.startsWith("/admin/customers/")) innerPage = t("Customers.Details.title");
   else if (pathname === "/admin/menu/new") innerPage = t("Products.Form.newTitle");
   else if (pathname.startsWith("/admin/menu/")) innerPage = t("Products.Form.editPage");
+  else if (pathname === "/admin/reports/export") innerPage = t("Reports.Export.title");
 
   return (
     <Breadcrumb aria-label={t("Header.breadcrumb")} className="min-w-0">

@@ -1,11 +1,11 @@
-import { type FormEvent, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { cn } from "cn";
-import { Clock } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DayCalendar, getFocusedDay } from "../../../_components/day-calendar";
 import type { DateFilterProps } from "../_types/orders-filters.types";
 import { getToday } from "../_utils/orders-filters.utils";
 
@@ -14,9 +14,9 @@ export function OrdersDateFilter({ date, onChange, timeZone }: DateFilterProps) 
   const format = useFormatter();
   const locale = useLocale();
   const id = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const today = getToday(timeZone);
+  const numerals = locale === "ar" ? "arab" : "latn";
 
   function getLabel() {
     if (!date) return t("allDates");
@@ -26,7 +26,7 @@ export function OrdersDateFilter({ date, onChange, timeZone }: DateFilterProps) 
       day: "numeric",
       month: "long",
       year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
-      numberingSystem: locale === "ar" ? "arab" : "latn",
+      numberingSystem: numerals,
     });
     return date === today ? t("todayDate", { date: text }) : text;
   }
@@ -34,11 +34,6 @@ export function OrdersDateFilter({ date, onChange, timeZone }: DateFilterProps) 
   function choose(value: string | undefined) {
     onChange(value);
     setOpen(false);
-  }
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    choose(inputRef.current?.value);
   }
 
   return (
@@ -57,9 +52,9 @@ export function OrdersDateFilter({ date, onChange, timeZone }: DateFilterProps) 
           <span id={`${id}-value`} className={cn("truncate", !date && "text-muted-foreground")}>
             {getLabel()}
           </span>
-          <Clock aria-hidden="true" className="text-muted-foreground" />
+          <CalendarDays aria-hidden="true" className="text-muted-foreground" />
         </PopoverTrigger>
-        <PopoverContent align="start" aria-labelledby={`${id}-label`} className="gap-3 p-3">
+        <PopoverContent align="start" initialFocus={getFocusedDay} aria-labelledby={`${id}-label`} className="w-auto">
           <div className="grid grid-cols-2 gap-2">
             <Button
               variant={date ? "outline" : "secondary"}
@@ -78,16 +73,7 @@ export function OrdersDateFilter({ date, onChange, timeZone }: DateFilterProps) 
               {t("today")}
             </Button>
           </div>
-          {/* A form, because typing a date passes through other dates like the year 0002 */}
-          <form onSubmit={handleSubmit} className="space-y-2">
-            <Label htmlFor={`${id}-input`}>{t("chooseDate")}</Label>
-            <div className="flex gap-2">
-              <Input ref={inputRef} id={`${id}-input`} type="date" defaultValue={date} />
-              <Button type="submit" className="min-w-0">
-                {t("apply")}
-              </Button>
-            </div>
-          </form>
+          <DayCalendar value={date} today={today} numerals={numerals} onChange={choose} />
         </PopoverContent>
       </Popover>
     </div>
