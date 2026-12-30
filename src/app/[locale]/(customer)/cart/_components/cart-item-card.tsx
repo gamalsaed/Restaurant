@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 import { CartContext } from "@/shared/providers/cart-provider";
 import { QuantityInput } from "@/app/[locale]/(customer)/_components/quantity-input";
-import { openProduct } from "@/app/[locale]/(customer)/products/_utils/product.utils";
+import { openProduct, supportedWeights } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import type { CartItemCardProps } from "../_types/cart.types";
 import { getItemKey } from "../_utils/cart.utils";
 
@@ -32,10 +32,10 @@ export function CartItemCard({ item, product, unitPrice, editsOnPage }: CartItem
       }),
     );
   }
-  if (item.weightGrams) {
-    choices.unshift(
-      tProduct(`weights.${item.weightGrams as 250 | 500 | 1000 | 1500}`),
-    );
+  // An old saved cart can have a weight we no longer sell, and that one has no name
+  const weight = supportedWeights.find((grams) => grams === item.weightGrams);
+  if (weight) {
+    choices.unshift(tProduct(`weights.${weight}`));
   }
 
   return (

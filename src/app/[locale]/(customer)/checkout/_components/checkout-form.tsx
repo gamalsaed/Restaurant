@@ -3,18 +3,16 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Banknote, MapPin } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { cn } from "cn";
-import { Controller, useForm, useWatch, type SubmitHandler } from "react-hook-form";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Link } from "@/i18n/navigation";
-import { ErrorBox } from "@/shared/components/error-box";
 import { ErrorField } from "@/shared/components/error-field";
 import { OptionLabel } from "@/shared/components/option-label";
-import { createCheckoutSchema, type CheckoutSchemaType } from "../_schema/checkout.schema";
+import { createCheckoutSchema } from "../_schema/checkout.schema";
 import type { CheckoutFormProps } from "../_types/checkout.types";
 import { getFormValues } from "../_utils/checkout";
 import { OrderSummary } from "./order-summary";
@@ -28,10 +26,18 @@ const addressFields = [
   { name: "landmark", className: "sm:col-span-3" },
 ] as const;
 
-export function CheckoutForm({ lines, hasUnavailable, addresses }: CheckoutFormProps) {
+export function CheckoutForm({
+  lines,
+  addresses,
+  onSubmit,
+  onAddressChange,
+  isPending,
+  isBlocked,
+  children,
+}: CheckoutFormProps) {
   const t = useTranslations("CheckoutPage");
   const validation = useTranslations("CheckoutPage.validation");
-  const { register, control, reset, handleSubmit, formState: { errors, isSubmitting } } = useForm({
+  const { register, control, reset, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(createCheckoutSchema(validation)),
     defaultValues: getFormValues(addresses[0]),
   });
@@ -39,16 +45,12 @@ export function CheckoutForm({ lines, hasUnavailable, addresses }: CheckoutFormP
   const addressId = useWatch({ control, name: "addressId" });
   const deliveryFee = addresses.find(({ id }) => id === addressId)?.deliveryFee ?? null;
 
-  const onSubmit: SubmitHandler<CheckoutSchemaType> = async () => {
-    // The button is off too, but Enter in a field also submits
-    if (hasUnavailable) return;
-    // TODO: send the order to the server
-  };
-
   return (
     <form
       noValidate
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={handleSubmit((values) => {
+        if (!isBlocked && !isPending) onSubmit(values);
+      })}
       className="grid items-start gap-4.5 md:gap-6 lg:grid-cols-[1fr_minmax(0,25rem)]"
     >
       <div className="flex min-w-0 flex-col gap-4.5">
@@ -66,9 +68,11 @@ export function CheckoutForm({ lines, hasUnavailable, addresses }: CheckoutFormP
                   aria-labelledby="address-title"
                   value={field.value}
                   // The fields below belong to the address, so they change with it
-                  onValueChange={(id) =>
-                    reset(getFormValues(addresses.find((address) => address.id === id)))
-                  }
+                  onValueChange={(id) => {
+                    reset(getFormValues(addresses.find((address) => address.id === id)));
+                    onAddressChange();
+                  }}
+                  disabled={isPending}
                 >
                   {addresses.map((address) => (
                     <OptionLabel key={address.id} className="items-start">
@@ -104,6 +108,7 @@ export function CheckoutForm({ lines, hasUnavailable, addresses }: CheckoutFormP
                   inputSize="lg"
                   id={name}
                   {...register(name)}
+                  readOnly={isPending}
                   isError={!!errors[name]}
                   aria-describedby={errors[name] ? `${name}-error` : undefined}
                   placeholder={t(`address.${name}Placeholder`)}
@@ -126,18 +131,11 @@ export function CheckoutForm({ lines, hasUnavailable, addresses }: CheckoutFormP
       </div>
 
       <div className="flex flex-col gap-3.5">
-        {hasUnavailable && (
-          <>
-            <ErrorBox error={t("unavailable")} />
-            <Link href="/cart" className={cn(buttonVariants({ variant: "outline" }))}>
-              {t("reviewCart")}
-            </Link>
-          </>
-        )}
         <OrderSummary lines={lines} deliveryFee={deliveryFee}>
-          <Button type="submit" loading={isSubmitting} disabled={hasUnavailable} className="w-full">
-            {t("confirm")}
-            <ArrowLeft aria-hidden="true" className="size-4.5 ltr:rotate-180" />
+          {children}
+          <Button type="submit" loading={isPending} disabled={isBlocked} className="w-full">
+            {t(isPending ? "sending" : "confirm")}
+            {!isPending && <ArrowLeft aria-hidden="true" className="size-4.5 ltr:rotate-180" />}
           </Button>
         </OrderSummary>
         <p className="text-xs text-muted-foreground">{t("confirmHint")}</p>

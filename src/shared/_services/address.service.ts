@@ -6,7 +6,7 @@ import type { AddressChanges, AddressData } from "../_schemas/address.schema";
 import type { Address, SaveAddressOptions } from "../_types/address.types";
 import type { Coordinates } from "../_types/delivery-zone.types";
 import { ServiceError } from "../_utils/service-error.utils";
-import { resolveDeliveryZone } from "./delivery-zone.service";
+import { requireDeliveryZone, resolveDeliveryZone } from "./delivery-zone.service";
 
 // customerId must come from requireCustomer, never from the request.
 // It is in every "where", so a customer can't reach someone else's address
@@ -36,19 +36,12 @@ function toAddress({ zone, ...address }: AddressRow): Address {
   };
 }
 
-const deliveryProblems = {
-  outside: "This location is outside our delivery area",
-  ambiguous: "This location is in more than one delivery area",
-  unconfigured: "Delivery areas are not set up yet",
-};
-
 // The zone sets the delivery fee, so it always comes from the location and never from the client
 async function getZoneId(location: Coordinates, { requireDelivery = true }: SaveAddressOptions) {
-  const delivery = await resolveDeliveryZone(location);
-  if (delivery.status === "available") return delivery.zone.id;
-  if (!requireDelivery) return null;
+  if (requireDelivery) return (await requireDeliveryZone(location)).id;
 
-  throw new ServiceError(delivery.status, deliveryProblems[delivery.status]);
+  const delivery = await resolveDeliveryZone(location);
+  return delivery.status === "available" ? delivery.zone.id : null;
 }
 
 // Prisma gives P2025 when no row matches. A missing address and someone else's look the same,
@@ -71,8 +64,12 @@ export async function getCustomerAddresses(
   return addresses.map(toAddress);
 }
 
-export async function getCustomerAddress(customerId: string, id: string): Promise<Address | null> {
-  const address = await prisma.address.findUnique({
+export async function getCustomerAddress(
+  customerId: string,
+  id: string,
+  db: Prisma.TransactionClient = prisma,
+): Promise<Address | null> {
+  const address = await db.address.findUnique({
     where: { id, customerId },
     select: addressSelect,
   });

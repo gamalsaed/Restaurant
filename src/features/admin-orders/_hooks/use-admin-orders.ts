@@ -34,7 +34,12 @@ export const adminOrdersOptions = ({ userId = "", filters }: UseAdminOrdersOptio
     // Orders change all the time, so they get old faster than the default
     staleTime: 10 * 1000,
     gcTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: true,
+    refetchInterval: ({ state }) => {
+      const status = state.error?.cause;
+      return userId && status !== 401 && status !== 403 ? 10_000 : false;
+    },
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: "always",
     retry: shouldRetry,
   });
 

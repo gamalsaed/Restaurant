@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { io } from "next/cache";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 import { getProducts } from "@/app/[locale]/(customer)/products/_services/product.service";
@@ -12,6 +13,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 async function CheckoutSession() {
+    // Better Auth uses the clock and random values, so wait for a real request
+    await io();
     const session = await auth.api.getSession({ headers: await headers() });
 
     return <CheckoutContent products={await getProducts()} userId={session?.user.id} />;

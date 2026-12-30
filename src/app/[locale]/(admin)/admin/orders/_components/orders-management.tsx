@@ -73,7 +73,7 @@ export function OrdersManagement({ userId, timeZone, currency }: OrdersManagemen
         hasActiveFilters={hasActiveFilters}
         // Not isLoading, that one is false while the computer is offline
         isLoading={orders.isPending}
-        isFetching={orders.isFetching}
+        isFetching={orders.isFetching && (orders.isPlaceholderData || orders.isError)}
         isError={orders.isError}
         onRetry={orders.refetch}
         timeZone={timeZone}

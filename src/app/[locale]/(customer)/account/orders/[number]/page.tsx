@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { redirect } from "@/i18n/navigation";
+import { notFound } from "next/navigation";
+import { ReorderButton } from "@/features/reorder/_components/reorder-button";
+import { Link } from "@/i18n/navigation";
 import { OrderStatusBadge } from "@/shared/components/order-status-badge";
 import { AccountShell } from "../../_components/account-shell";
 import { getUser } from "../../_services/account.service";
-import { OrderAgainButton } from "../_components/order-again-button";
-import { orders } from "../_services/order.service";
+import { getCustomerOrderByNumber } from "../_services/order.service";
 import type { OrderDetailsProps } from "../_types/order.types";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -30,9 +32,9 @@ export default async function OrderPage({
 }
 
 async function OrderDetails({ number }: OrderDetailsProps) {
-  await getUser();
-  const order = orders.find((order) => String(order.number) === number);
-  if (!order) return redirect({ href: "/not-allowed", locale: await getLocale() });
+  const { id } = await getUser();
+  const order = await getCustomerOrderByNumber(id, number);
+  if (!order) notFound();
 
   const t = await getTranslations("AccountPage.orders");
   const format = await getFormatter();
@@ -48,7 +50,7 @@ async function OrderDetails({ number }: OrderDetailsProps) {
         minute: "2-digit",
       }),
     },
-    { label: t("address"), value: order.address },
+    { label: t("address"), value: order.address ?? "—" },
     { label: t("payment"), value: t(`paymentMethod.${order.paymentMethod}`) },
   ];
 
@@ -57,12 +59,27 @@ async function OrderDetails({ number }: OrderDetailsProps) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[22px] leading-8 font-bold">
           {t.rich("orderNumber", {
-            number: number,
+            number: String(order.number),
             bdi: (chunks) => <bdi className="whitespace-nowrap">{chunks}</bdi>,
           })}
         </h2>
         <OrderStatusBadge status={order.status} />
       </div>
+
+      {/* Tracking opens by order.id, only this page uses the number */}
+      <Link
+        href={`/orders/${encodeURIComponent(order.id)}/tracking`}
+        className={buttonVariants({ className: "w-full sm:w-auto sm:self-start" })}
+      >
+        {t("track")}
+      </Link>
+      {order.status === "DELIVERED" && (
+        <ReorderButton
+          orderId={order.id}
+          variant="outline"
+          className="w-full sm:w-auto sm:self-start"
+        />
+      )}
 
       <dl className="flex flex-col gap-3.5 text-sm">
         {rows.map(({ label, value }) => (
@@ -108,10 +125,7 @@ async function OrderDetails({ number }: OrderDetailsProps) {
             <dd className="shrink-0">{t("price", { price: order.total })}</dd>
           </div>
         </dl>
-        <p className="text-xs text-muted-foreground">{t("sampleData")}</p>
       </Card>
-
-      <OrderAgainButton items={order.items} className="w-full" />
     </>
   );
 }

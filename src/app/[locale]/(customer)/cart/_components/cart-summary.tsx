@@ -37,7 +37,6 @@ export function CartSummary({ lines, children }: CartSummaryProps) {
           </dd>
         </div>
       </dl>
-      <p className="text-xs text-muted-foreground">{t("sampleData")}</p>
       {children}
     </Card>
   );

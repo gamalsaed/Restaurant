@@ -1,0 +1,86 @@
+"use client";
+
+import { Bell } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { ItemGroup } from "@/components/ui/item";
+import { Skeleton } from "@/components/ui/skeleton";
+import { NotificationItem } from "@/features/notifications/_components/notification-item";
+import { NotificationsError } from "@/features/notifications/_components/notifications-error";
+import { useNotifications } from "@/features/notifications/_hooks/use-notifications";
+import type { NotificationAudience, NotificationsProps } from "@/features/notifications/_types/notification.types";
+
+export function NotificationsList({ userId, audience = "customer" }: NotificationsProps & {
+  audience?: NotificationAudience;
+}) {
+  const t = useTranslations("Notifications");
+  const {
+    data,
+    error,
+    isPending,
+    isFetchNextPageError,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+  } = useNotifications(audience, userId);
+
+  // Same size as the shell's placeholder, so the page doesn't jump
+  if (isPending) return <Skeleton className="h-48 w-full" />;
+
+  const notifications = data?.pages.flatMap((page) => page.notifications) ?? [];
+
+  return (
+    <>
+      {!error && notifications.length === 0 && (
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Bell aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>{t("emptyTitle")}</EmptyTitle>
+            <EmptyDescription>{t(audience === "admin" ? "adminEmpty" : "emptyDescription")}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+      {notifications.length > 0 && (
+        <ItemGroup className="gap-3.5">
+          {notifications.map((notification) => (
+            <NotificationItem
+              key={notification.id}
+              notification={notification}
+              userId={userId}
+              ordersHref={audience === "admin" ? "/admin/orders" : "/account/orders"}
+            />
+          ))}
+        </ItemGroup>
+      )}
+      {error ? (
+        // What already loaded stays above it
+        <NotificationsError
+          error={error}
+          onRetry={() => (isFetchNextPageError ? fetchNextPage() : refetch())}
+        />
+      ) : (
+        hasNextPage && (
+          <Button
+            type="button"
+            variant="outline"
+            loading={isFetchingNextPage}
+            disabled={isFetchingNextPage}
+            onClick={() => fetchNextPage()}
+          >
+            {t("showMore")}
+          </Button>
+        )
+      )}
+    </>
+  );
+}

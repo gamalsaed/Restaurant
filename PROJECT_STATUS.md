@@ -1,8 +1,10 @@
-# Project Status: Admin Orders Management
+# Project Status: Admin Orders Management and Customer Following Up
 
-Handoff for a new Claude Code session. Written 2026-12-29, updated after TASK 14.
+Handoff for a new Claude Code session. Written 2026-12-29, updated after the review fixes of Customer Following Up TASK 03.
 
-**Where things stand:** TASKS 01–08 are complete and merged. TASKS 09–14 are complete and validated but not committed. TASK 14 is waiting for the user's review. No later task has been given yet (see sections 4 and 5).
+**Where things stand:** the Admin feature (its TASKS 01–14, sections 2–6) is complete and merged into main. A new 14-task feature, **Customer Following Up**, has started on `feat/customer-following-up`. Its TASKS 01, 02 and 03 are committed (`c55ec02`). TASKS 01 and 02 were reviewed. The review fixes of TASK 03 are not committed and are waiting for a second review (section 9). The two features number their tasks separately.
+
+**Update:** Customer Following Up TASKS 04–07 are committed too (`898c57b`). The TASK 07 completion fix (last part of section 9) is committed too (`00cf4ff`). Its final corrections (driver phone, restaurant timezone) are not committed or tested. Sections 7 and 8 describe an older state.
 
 ---
 
@@ -293,7 +295,7 @@ Conventions are in `AGENTS.md`: kebab-case files, `_components/_types/_schemas/_
 ### Roles
 
 - `user` (customer), `driver`, `admin`, defined in `src/lib/permissions.ts`. An account can hold several, stored like `"user,admin"`, so match a role exactly and never by substring.
-- `src/lib/api-auth.ts`: `requireUser`, `requireCustomer`, `requireAdmin`, `requireAdminMutation`. Each re-reads the user on every request and rejects banned or archived accounts.
+- `src/lib/api-auth.ts`: `requireUser`, `requireCustomer`, `requireAdmin`, `requireCustomerMutation`, `requireAdminMutation`. Each re-reads the user on every request and rejects banned or archived accounts.
 - `getAdmin` does the same job for admin pages. It sends guests to `/sign-in`, expired sessions to `/session-expired` and others to `/not-allowed`, and returns only the id.
 
 **What is guarded today:** `/admin/orders`, `/admin/orders/[orderId]` and every admin API. The `/admin` overview page and the admin layout are not guarded (see section 5).
@@ -331,7 +333,8 @@ Thin routes: `await connection()`, then `requireAdmin`, Zod validation, service,
 
 - `src/features/notifications/`, `src/shared/_services/notification.service.ts`, `/api/notifications` (customers only).
 - Used by the customer and admin headers. Uses polling, not realtime. Key: `["notifications", audience, userId]`.
-- There is no admin notifications API yet. The admin feed URL is `null` and its query is skipped.
+- Admin alerts use protected GET/PATCH `/api/admin/notifications`. Only NEW_ORDER from CREATED events addressed to that admin for another customer's order appears. The bell polls every 10 seconds, including background tabs, and shares its data with `/admin/notifications`. New arrivals trigger a toast and the existing sound when allowed. The first load stays silent.
+- The visible admin orders table polls every 10 seconds with its current filters and refreshes on focus. Both polling timers stop on 401/403. See `tests/admin-notifications.test.mjs`.
 - `variant` only changes the look. It never decides who may see data.
 
 ### i18n and direction
@@ -406,6 +409,11 @@ If a new task seems to need one of these, ask first.
 | Closed or reassigned failure | `getOrderState` |
 | Changing an order's status | `admin-order-actions.service.ts` |
 | Drivers who can take an order | `useDriverOptions`; not `useDeliveryOptions`, which is for the orders filter |
+| Saving a customer's order | `placeOrder` in `src/shared/_services/place-order.service.ts` |
+| Placing an order from the web | `usePlaceOrder` in `checkout/_hooks/use-place-order.ts` |
+| Taking ordered items out of the cart | `removeItems` in `cart-provider.tsx` |
+| Customer check for an API change | `requireCustomerMutation` |
+| Active accounts with a role, in a query | `activeWithRole` in `src/lib/permissions.ts` |
 | JSON body of an API request | `readJsonBody` |
 | The driver to show for an order | `getShownAttempt` |
 | Query keys | `adminOrdersKeys` |
@@ -434,56 +442,53 @@ There are two status badges on purpose: `src/shared/components/order-status-badg
 
 ## 7. Git state
 
-- Branch `feat/admin-order-details`, no upstream. HEAD is `81ba63d` (merge of PR #35, which holds TASKS 01–08). No stashes.
-- **TASKS 09–14 are not committed or pushed.** They exist only in this working folder, so do not run `git reset --hard`, `git checkout .`, `git clean` or similar.
+- Branch `feat/customer-following-up`. HEAD is `ef9148e` (merge of PR #36, which holds Admin TASKS 09–14). No stashes.
+- **Customer Following Up TASKS 01, 02 and 03 are not committed or pushed.** They exist only in this working folder, so do not run `git reset --hard`, `git checkout .`, `git clean` or similar.
 
 ```
 Modified:
 PROJECT_STATUS.md
 messages/ar.json
 messages/en.json
-src/app/[locale]/(admin)/_components/admin-breadcrumbs.tsx
-src/app/[locale]/(admin)/admin/orders/_components/orders-columns.tsx
-src/app/[locale]/(admin)/admin/orders/_components/orders-management.tsx
-src/app/[locale]/(admin)/admin/orders/_utils/orders-table.utils.ts
-src/features/admin-orders/_hooks/use-orders-filters.ts
-src/features/admin-orders/_schemas/admin-orders.schema.ts
-src/features/admin-orders/_services/admin-orders-client.service.ts
-src/features/admin-orders/_services/admin-orders.service.ts
+src/app/[locale]/(customer)/cart/_types/cart.types.ts
+src/app/[locale]/(customer)/cart/_utils/cart.utils.ts
+src/app/[locale]/(customer)/checkout/_components/checkout-content.tsx
+src/app/[locale]/(customer)/checkout/_components/checkout-form.tsx
+src/app/[locale]/(customer)/checkout/_hooks/use-checkout.ts
+src/app/[locale]/(customer)/checkout/_schema/checkout.schema.ts
+src/app/[locale]/(customer)/checkout/_types/checkout.types.ts
+src/app/[locale]/(customer)/products/_components/product-choices.tsx
+src/app/[locale]/(customer)/products/_utils/product.utils.ts
 src/features/admin-orders/_services/delivery-options.service.ts
-src/features/admin-orders/_utils/admin-orders-query.utils.ts
-src/features/admin-orders/_utils/orders-filters.utils.ts
 src/lib/api-auth.ts
 src/lib/api-error.ts
+src/lib/permissions.ts
+src/shared/_services/address.service.ts
+src/shared/_services/delivery-zone.service.ts
 src/shared/_utils/service-error.utils.ts
+src/shared/providers/cart-provider.tsx
 tests/helpers.mjs
-tests/setup.mjs
 
 Untracked:
-src/app/[locale]/(admin)/admin/orders/[orderId]/
-src/app/api/admin/orders/[orderId]/
-src/features/admin-orders/_hooks/use-admin-order-actions.ts
-src/features/admin-orders/_hooks/use-admin-order-details.ts
-src/features/admin-orders/_hooks/use-driver-options.ts
-src/features/admin-orders/_schemas/admin-order-actions.schema.ts
-src/features/admin-orders/_schemas/admin-order-details.schema.ts
-src/features/admin-orders/_schemas/admin-order-drivers.schema.ts
-src/features/admin-orders/_services/admin-order-actions.service.ts
-src/features/admin-orders/_services/admin-order-details.service.ts
-src/features/admin-orders/_services/admin-order-drivers.service.ts
-src/features/admin-orders/_types/admin-order-actions.types.ts
-src/features/admin-orders/_types/admin-order-details.types.ts
-src/features/admin-orders/_types/admin-order-drivers.types.ts
-src/features/admin-orders/_utils/admin-order-actions.utils.ts
-src/features/admin-orders/_utils/driver-availability.utils.ts
-src/features/admin-orders/_utils/pagination.utils.ts
-src/lib/api-body.ts
-tests/admin-order-actions.test.mjs
-tests/admin-order-details.test.mjs
-tests/admin-order-drivers.test.mjs
-tests/driver-assignment-ui.test.mjs
-tests/order-actions-ui.test.mjs
-tests/order-details-ui.test.mjs
+src/app/[locale]/(customer)/checkout/_components/missing-items-alert.tsx
+src/app/[locale]/(customer)/checkout/_components/place-order-error.tsx
+src/app/[locale]/(customer)/checkout/_components/unconfirmed-order-dialog.tsx
+src/app/[locale]/(customer)/checkout/_hooks/use-place-order.ts
+src/app/[locale]/(customer)/checkout/_schema/place-order.schema.ts
+src/app/[locale]/(customer)/checkout/_services/
+src/app/[locale]/(customer)/checkout/_utils/place-order.utils.ts
+src/app/api/orders/
+src/shared/_schemas/checkout.schema.ts
+src/shared/_schemas/place-order.schema.ts
+src/shared/_services/checkout-catalog.service.ts
+src/shared/_services/checkout.service.ts
+src/shared/_services/place-order.service.ts
+src/shared/_types/checkout.types.ts
+src/shared/_types/place-order.types.ts
+src/shared/_utils/checkout-pricing.utils.ts
+tests/checkout-ui.test.mjs
+tests/checkout.test.mjs
+tests/place-order.test.mjs
 ```
 
 ---
@@ -494,8 +499,593 @@ tests/order-details-ui.test.mjs
 2. Read this file.
 3. Run `git status` and compare it with section 7.
 4. Read the actual code before changing anything, starting with `admin/orders/_components/orders-management.tsx`, `admin/orders/[orderId]/` and `src/features/admin-orders/`. If this file and the code disagree, trust the code.
-5. Verify TASKS 09–14: run `npm test` (expect at least 327 passing), `npx tsc --noEmit` and `npx eslint src tests`. After a fresh clone run `npx next typegen` before `tsc`, because route types are generated.
+5. Verify the uncommitted work: run `npm test` (expect at least 401 passing), `npx tsc --noEmit` and `npx eslint src tests`. After a fresh clone run `npx next typegen` before `tsc`, because route types are generated.
 6. If anything fails, stop and tell the user. Do not start new work.
 7. Once they are confirmed, get the next task from the user.
 8. Extend what exists. Never recreate completed functionality.
 9. Stop after each task and report what was built and what was actually tested.
+
+---
+
+## 9. Customer Following Up
+
+Planned for the whole feature: placing real orders, confirmation, status tracking, notification updates, order history and reordering. Live driver tracking, WebSockets, SSE and extra polling are not part of it.
+
+### Customer Following Up — TASK 01: Server-side checkout validation and pricing — complete
+
+- **Objective:** one server service that checks a checkout and works out its prices from trusted data. It only reads. There is no endpoint, no saved order and no UI change.
+- **Entry:** `validateAndPriceCheckout({ customerId, input }, db?)` in `src/shared/_services/checkout.service.ts`. `customerId` comes from `requireCustomer`. `input` is the raw request, the service checks it itself.
+
+| New file in `src/shared/` | What it does |
+| --- | --- |
+| `_services/checkout.service.ts` | Input, contact, address, zone, then prices |
+| `_services/checkout-catalog.service.ts` | The only place where checkout reads the menu |
+| `_schemas/checkout.schema.ts` | Strict input schema, contact rules |
+| `_utils/checkout-pricing.utils.ts` | `priceCheckout`: product rules and money, no database |
+| `_types/checkout.types.ts` | `CheckoutProduct` (what the menu must give), `CheckoutResult` |
+
+- **Also changed:** `supportedWeights` moved from `product-choices.tsx` to `product.utils.ts`; `requireDeliveryZone` in `delivery-zone.service.ts`, now used by addresses too; an optional `db` on `getCustomerAddress` and the zone functions; `CheckoutError` in `service-error.utils.ts` and its 422 answer in `api-error.ts`. New tests are in `tests/checkout.test.mjs`.
+- **Input limits:** 1–50 items, quantity 1–100, up to 20 different extras per item, item notes up to 500 characters, address details as in `address.schema.ts`. Unknown fields are refused at every level.
+- **Delivery:** the zone and fee are found again from the saved coordinates each time. The zone saved on the address is ignored.
+- **Money:** whole piasters inside, text like `"164.00"` in the result.
+  - Unit price = `applyDiscount(base or variant price)`, rounded to a whole pound, as the menu shows it.
+  - Line = (unit price × grams / 1000 + extras) × quantity. Extras and delivery are never discounted or rounded.
+  - The most allowed is `9999999999.99`, the limit of the columns.
+- **`CheckoutError` codes:** `EMPTY_CART`, `CUSTOMER_INFO_INCOMPLETE`, `CATALOG_NOT_READY`, `PRODUCT_NOT_FOUND`, `PRODUCT_UNAVAILABLE`, `PRODUCT_PRICE_UNVERIFIED`, `INVALID_VARIANT`, `VARIANT_UNAVAILABLE`, `INVALID_WEIGHT`, `INVALID_EXTRA`, `INVALID_QUANTITY`, `INVALID_CHECKOUT_TOTAL`. `itemIndex` is the item's place in the request. Address and delivery problems use the existing `ServiceError`: `not-found`, `outside`, `ambiguous`, `unconfigured`. Other bad input is a `ZodError` (400).
+- **Tests:** 358/358 (31 new). `tsc` and `next build` pass. ESLint has 0 errors and the same older warning.
+
+**Not ready for production: products and prices are still sample data.**
+
+- `getCheckoutProducts` throws `CATALOG_NOT_READY` when `NODE_ENV` is `production`. That includes `next start` on your own computer.
+- Checked with the sample menu: the product exists, its category exists, prices are confirmed, variants exist and are available, extras are allowed.
+- Can't be checked yet: product published, product available, category active, variant archived, extra available or its price confirmed. `isAvailable` is `null` for these, and all product, variant and extra ids are `null`.
+- **When products come from the database**, replace only `getCheckoutProducts`: read through the `db` transaction, not through a cached function; set `isAvailable` from published and available; give a `null` category name when the category is off, a `null` price for an extra that isn't confirmed; leave archived variants out; remove the production stop. Never fall back to sample prices.
+- `origin/feat/adminCategory` removes the `categories` list that `checkout-catalog.service.ts` imports, so merging it gives a type error there. It also edits `service-error.utils.ts` and `api-error.ts`.
+- The checkout form has no length limits and the cart has no top quantity, so the UI needs messages for the limits above.
+
+### Customer Following Up — TASK 02: Place Order API — complete
+
+- **Objective:** `POST /api/orders`, protected, customers only. It saves a real order from the cart and a saved address. Backend only.
+- **New files:** `src/app/api/orders/route.ts`; in `src/shared/`: `_services/place-order.service.ts`, `_schemas/place-order.schema.ts`, `_types/place-order.types.ts`; `tests/place-order.test.mjs`.
+- **Also changed:** `requireCustomerMutation` in `api-auth.ts`, which shares its code with `requireAdminMutation`; `activeWithRole` in `permissions.ts`, moved there from the driver filter; new codes in `service-error.utils.ts`; `minimumOrderAmount` in the 422 answer of `api-error.ts`; `placeOrder` in `tests/helpers.mjs`.
+- **Request:** the TASK 01 checkout input plus `submissionKey`, a UUID.
+- **Answer:** `{ success: true, data: { id, number, status, paymentMethod, paymentStatus, subtotal, deliveryFee, total, createdAt, replayed } }`. 201 for a new order, 200 with `replayed: true` when the key already has one. Always `Cache-Control: private, no-store`.
+
+| Status | When |
+| --- | --- |
+| 400 | `{ error }`: bad key, bad JSON, unknown field, bad details |
+| 401, 403 | Not signed in; not an active customer, or a cookie from an origin we don't trust |
+| 404 | `not-found`: the address is missing or someone else's |
+| 409 | `ORDER_NOT_SAVED`: the database was busy, send the same key again |
+| 415 | Not JSON |
+| 422 | `RESTAURANT_NOT_CONFIGURED`, `RESTAURANT_CLOSED`, `MINIMUM_ORDER_NOT_REACHED` (with `minimumOrderAmount`), every TASK 01 code, and `outside`, `ambiguous`, `unconfigured` |
+
+- **One key, one order:** the key is looked up first, before the settings and prices, so a retry works after the restaurant closed. The rest of the body is not read then. **A changed cart or address needs a new key**, the old one always gives the old order. The unique index in the database is what stops duplicates, and only that index counts as "already saved".
+- **One transaction** (`ReadCommitted`, up to 15 s): key, settings, checkout, minimum, then order, address, items, extras, event and notifications. Any failure undoes all of it.
+- **Minimum:** compared with the discounted food and extras, without delivery.
+- **Notifications:** `NEW_ORDER` for every active admin when `notifyNewOrders` is on. **The person who placed the order is left out**, because the customer feed shows people the `NEW_ORDER` of their own orders. With no admins the order is still saved.
+- **Tests:** 382/382 (24 new). `tsc` and `next build` pass, ESLint has 0 errors and the same older warning.
+- **On a temporary PostgreSQL 18 server:** the new tests, the checkout tests and the admin action tests pass (24, 31, 62). So did 13 parallel checks: the same key 6 and 8 times at once, another request holding the key, closing while checking, two customers with one key, 60 orders at once, a real deadlock, and a 50-item cart. Those scripts are not in the repo.
+- **On the built server over HTTP:** 10/10 checks of sign-in, bad requests and the production stop. No order can be placed there because of `CATALOG_NOT_READY`, so a successful order was only checked by calling the route from the tests.
+
+### Customer Following Up — TASK 03: Checkout places real orders — complete
+
+- **Objective:** the confirm button on `/checkout` calls `POST /api/orders`. No confirmation page yet, only a message with the order number.
+- **New files in `checkout/`:** `_hooks/use-place-order.ts`, `_services/place-order-client.service.ts`, `_schema/place-order.schema.ts`, `_utils/place-order.utils.ts`, `_components/place-order-error.tsx`, `missing-items-alert.tsx`, `unconfirmed-order-dialog.tsx`. Also `tests/checkout-ui.test.mjs`.
+- **Also changed:** the other checkout files, `removeItems` and `reloadCart` in the cart provider, `subtractFromCart` in `cart.utils.ts`, `CheckoutPage` in both message files.
+- **One key per order:** the key, a hash of the request and the time are saved in `localStorage` as a list in `checkout-submission:<userId>` before sending. localStorage and not sessionStorage, so two tabs with the same cart send the same key. No address or notes are saved.
+  - Same request within an hour: same key. A changed request, or an older one: the customer is warned first, then it gets a new key.
+  - An answer ends only its own key. The others stay, so a lost order can still be tried again after a changed one was refused.
+  - At most 5 are kept. When it's full, only ones older than an hour make room, otherwise the new order is stopped (`tooManyUnconfirmed`). Old ones also go once the customer reads the warning and an order is placed.
+  - The key ends after a success or a clear refusal (404 and 422 with a known code; 400, 401, 403 and 415 only on the first try). It stays after 409, 500, no answer, or an answer that doesn't look right.
+- **Cart:** only the ordered quantities are removed, from the latest saved cart and from `unSignedUserCart`. The saved key is removed at the same moment, so it happens once even with two tabs. If the cart can't be cleared, the key stays, so sending that cart again within the hour returns the same order.
+- **Two tabs (review fix):** `lockCheckout` uses Web Locks, one tab at a time per customer. The cart is checked and the key saved inside it, after the hash is ready, and clearing the cart uses it too. It is not held while the order is sent.
+  - It waits 50 ms before reading. In Chrome a tab can get the lock before it sees what the last tab saved: 610 of 8,000 fast handovers read old data without the wait, 0 of 4,800 with it. Don't remove it.
+  - Each request holds a shared lock while sending. A local pendingAttempt value records whether requests overlapped, even after one tab has finished. A delayed refusal cannot remove the key after another tab lost a successful response. An isolated retry can settle it. This marker is never sent to the API.
+  - Without Web Locks nothing is sent and the customer is told (`unsupported`).
+- **Items the menu doesn't know** block the order and can be removed from checkout. Before, they were left out without a word.
+- **Tests:** 401/401 (19 new, against the real route). `tsc`, ESLint (no warnings left) and `next build` pass.
+- **In Chrome, with `next dev` on a copy of the project and a temporary PostgreSQL 18:** placing an order, fast clicks and Enter, the saved row, the admin API and page, a closed restaurant, a 500, a lost answer with a reload, a changed order, a cart changed in another tab, leaving the page while sending, a deleted session. Arabic and English, 320 to 1440 px. Those scripts are not in the repo.
+- **Review fixes:** 11 new tests in `tests/checkout-ui.test.mjs`; both duplicate cases failed before the fix with 2 orders and now make 1. 412/412 tests at that point. In Chrome, with two real tabs on a temporary PostgreSQL 18: a delayed tab, 12 rounds of pressing in both tabs at once, pieces added while sending, a lost order followed by a refused one and a reload (Arabic and English), no settings, no Web Locks.
+- **Limits:**
+  - After a lost answer, ordering the very same cart and address within the hour returns the lost order, and doesn't make a new one.
+  - The built site can't take orders while `CATALOG_NOT_READY` is there.
+  - The browser gives `crypto.randomUUID` only on https and localhost, so checkout can't be tested from a phone through a local network address.
+  - After an unknown answer, changing the order can still make two orders if the customer confirms the warning.
+  - Older problems, not changed: `next dev` reports `new Date()` while prerendering at the session check in `checkout/page.tsx`; the site header is wider than a 320 px screen.
+
+**For TASK 04 and later:**
+
+1. `onPlaced` in `use-place-order.ts` is the place to open the confirmation page. The order id is in the answer. It also runs when the customer has already left checkout.
+2. Test with `next dev`, with a `RestaurantSettings` row that has `isOpen` on. There is no screen for it yet.
+3. **Reordering:** orders have no slugs, and their product, variant and extra ids are `null` until the menu comes from the database. An order made from the sample menu can't be turned back into a cart.
+4. An admin feed must not reuse the customer feed's query. An admin who orders gets no `NEW_ORDER` for their own order.
+
+### Customer Following Up — TASK 04: Customer Order Details API — written, not tested
+
+- **Objective:** `GET /api/orders/[orderId]`, protected, customers only. Read only, for the coming confirmation and tracking screens. No UI changes.
+- **The id is `Order.id`**, never the number. Web pages and notifications still use `/account/orders/[number]`.
+- **New files:** `src/app/api/orders/[orderId]/route.ts`; in `src/shared/`: `_services/customer-order.service.ts`, `_schemas/customer-order.schema.ts`, `_types/customer-order.types.ts`.
+- **Also changed:** `getCustomerOrderByNumber` in the account `order.service.ts` now uses the shared read (`findCustomerOrder`) and returns the same shape as before. The list query is unchanged.
+- **Answer:** `{ success: true, data }` with `id`, `number`, `status`, `paymentMethod`, `paymentStatus`, `subtotal`, `deliveryFee`, `total`, `createdAt`, `updatedAt`, `deliveredAt`, `deliveryAddress` (or `null`), `items` with their `extras`, and `statusHistory` (`status`, `createdAt`). Money is text with two decimals, dates are UTC ISO.
+- **`statusHistory`:** the `CREATED` event and real status changes only, oldest first. It can be incomplete, `status` is the current one.
+- **Errors:** 400 bad id (up to 100 letters, digits, `_` or `-`), 401, 403, 404 (missing or someone else's), 500. Always `Cache-Control: private, no-store`.
+- **Testing:** left to the project owner. No tests, type check, lint or build were run, and no tests were written for this task.
+
+### Customer Following Up — TASK 05: Order confirmation screen — written, not tested
+
+- **Objective:** `/checkout/confirmation/[orderId]` (`Order.id`), built from the owner's Figma screenshot. Protected, customers only.
+- **New files** in `checkout/confirmation/[orderId]/`: `page.tsx`, `_components/order-confirmation.tsx`. It calls `getCustomerOrderDetails` directly, so every value comes from the saved order.
+- **Also changed:** `use-place-order.ts`, `checkout-content.tsx`, `isUnsuccessful` in `place-order.utils.ts`, `PlaceOrderResult` in `checkout.types.ts`, both message files.
+- **Status (review fix):** only `PENDING` shows the success title and waiting text. Other statuses are the title themselves, with their own icon and color.
+- **Shown:** date and time (Cairo), payment method and status, subtotal, delivery fee and total, all as saved. `UNPAID` reads “Not collected”, so a cancelled order doesn't ask for money.
+- **Cart and screen are separate (review fix):** the cart is cleared inside the mutation, which now returns `{ order, isCartCleared }`. `onPlaced` is optional and its errors are only logged.
+- **Only the order this visit sent (review fix):** the hook remembers the submission's `variables` object and the customer, in memory only. The shared mutation key only stops double sends. Leaving or hiding checkout, a new `userId` or a confirmed sign-out or other account forgets it, also before the answer. Coming back doesn't revive it: the cart is still cleared, but there is no move, link or message, not even the cart warning.
+- **Verified owner:** the page move, link and messages need the sending customer, the page's `userId` and a loaded, error-free session to match. While the session is loading or has failed, checkout shows “Checking your account” (with a session-only retry), no order details and no confirm button.
+- **If the page doesn't open:** checkout shows “Your order is saved” with a link, and no confirm button.
+- **Replay of a cancelled, rejected or failed order:** no success message. The cart warning still shows.
+- **View order details** opens `/account/orders/[number]` until the tracking screen (TASK 06) exists.
+- **Errors** go to `[locale]/error.tsx`. The page is not indexed by search engines.
+- **No sample-data warnings** on this page. The checkout summary and its production catalog guard are unchanged.
+- **Testing:** left to the project owner. Nothing was run, and no tests were written for this task.
+
+### Customer Following Up — TASK 06: Order tracking, foundation and PENDING — written, not tested
+
+- **Route:** `/orders/[orderId]/tracking`, one page for all seven statuses. Protected, customers only. The URL and the read use `Order.id`; the screen shows only `#B-{number}`, and the details link uses the number (`/account/orders/[number]`).
+- **New files:** `orders/[orderId]/tracking/page.tsx` with `_components/order-tracking.tsx` and `tracking-timeline.tsx`; `src/shared/components/saved-order-cards.tsx`.
+- **Also changed:** the confirmation page has a primary “Track your order” link (details and menu stay). Its summary and address cards moved unchanged into `saved-order-cards.tsx`, so both screens share them. `OrderTrackingPage` and `OrderConfirmationPage.track` in both message files.
+- **Read and errors:** the Server Component calls `getUser`, `customerOrderParamsSchema` and `getCustomerOrderDetails`, nothing is cached. A bad, missing or foreign id is the same not-found. Other errors go to `[locale]/error.tsx`, whose retry only reads again. Not indexed.
+- **PENDING:** “Waiting for the restaurant to confirm”, the sent time from `createdAt` (Cairo), and the other three steps inactive with no time.
+- **Timeline:** `status` decides the current step. Times come only from `createdAt` and `statusHistory`. An earlier step with no saved event is not ticked and has no time. Cancelled, rejected and failed orders show their state and badge, with no timeline.
+- **Deferred (TASKS 07–08):** state-specific designs and actions, such as back to menu on finished orders.
+- **Design:** from Figma frame `2:45` (mobile) and the owner’s desktop screenshots, not checked in a browser. Left out on purpose: sample notes, preview buttons, contact button, driver name, ETA and reasons.
+- **Limits:** no automatic updates, the customer reloads or opens the page again. Going back with the browser may show the status as it was.
+- **Testing:** left to the project owner. Nothing was run, and no tests were written for this task.
+- **404 on `/ar/orders/3/tracking` (investigated, no code change):** `3` is an order number, not an `Order.id`, so the read finds nothing and the page calls `notFound()`. That is the intended answer. Static review plus the existing `next dev` log and trace; nothing was run.
+  - The route works: the log shows the page running and `getCustomerOrderDetails` answering “Order not found”.
+  - No link in the code makes that URL. The confirmation page is the only one that links to tracking, and it uses `order.id`. The trace has no visit to the confirmation page after that link was added; the requests go from `/account/orders/3` to `/account/orders/3/tracking` and then `/orders/3/tracking`, which looks like a URL edited by hand.
+  - To test, open `/checkout/confirmation/{Order.id}` and press “Track your order”. The admin order page has the same id in its URL.
+  - **Gap, not changed:** `/account/orders/[number]` has no link to tracking, so after leaving the confirmation page a customer has no way back to it. Closed later, see “TASK 07-B: Track My Order button” below.
+
+> **Three parts are called TASK 07.** They are separate pieces of work, in this order:
+> - **07-A:** Tracking UI correction (the owner's visual addendum)
+> - **07-B:** Track My Order button on the order details page
+> - **07-C:** Completion fix: driver, reorder, timezone and tests
+>
+> 07-A and 07-B say "not tested" because that was true when they were written. The tracking screen of 07-A was tested in 07-C.
+
+### Customer Following Up — TASK 07-A: Tracking UI correction — written, not tested
+
+- **Scope:** the owner's visual addendum, from all seven desktop frames. No TASK 07 functional brief, notes or code were in the repo, so this is applied on top of TASK 06. It replaces the TASK 06 lines about finished orders having no timeline and no actions.
+- **Layout:** content up to 1296px, tracking and summary columns about 68:31 with a 24px gap, stacked with tracking first under `lg`. The status pill sits at the end side of the tracking card, with the screen's own wording. Account and admin badges are unchanged.
+- **Timeline:** all seven statuses show the four rows. Cancelled, rejected and failed orders get a grey outline with numbers and dashes, and a note that the order isn't moving through these steps now.
+- **Under the steps:** out for delivery has a line that only the status is shown; delivered shows `deliveredAt` (Cairo) in green.
+- **Actions:** active orders have “View order details”. Delivered and the three exceptional states have “Back to menu”, with the details link second.
+- **Summary:** `SavedOrderCards` takes an optional `moreLabel`. With it, subtotal, date and payment are in a closed “More details” section. The confirmation page passes nothing and looks as before.
+- **Left out from the frames:** “Contact restaurant”, preview buttons and status switches, driver name, ETA, reasons, the sample-data line and the “final status, contact us” note.
+- **Contact restaurant needs:** a real public number. `contact.service.ts` is sample data, and nothing public reads `RestaurantSettings.phoneNumber` yet.
+- **Deferred (TASK 08):** exceptional-state logic and reasons.
+- **Testing:** left to the project owner. Nothing was run or viewed in a browser, and no tests were written.
+
+### Customer Following Up — TASK 07-B: Track My Order button — written, not tested
+
+- **Numbering:** the owner's brief for this is also called Task 07. It is separate from the tracking UI correction above.
+- **Objective:** `/account/orders/[number]` has a primary “Track My Order” / “تابع طلبك” link under the order number and status, for all seven statuses. Full width on phones, its own width from `sm`.
+- **`order.id` and `order.number`:** the details page still opens by `order.number`. The link goes to `/orders/{order.id}/tracking`, because tracking only finds orders by `Order.id`. The id is only in the URL, never shown as text.
+- **Modified files:** in `account/orders/`: `[number]/page.tsx` and `_services/order.service.ts`; `AccountPage.orders.track` in both message files.
+- **Data:** `findCustomerOrder` already read the id, `getCustomerOrderByNumber` just didn't return it. It now does. No new query, and the shared service and API are unchanged.
+- **Security:** both pages still check the customer and put `customerId` in the `where`, each on its own.
+- **Limits:** the orders list has no tracking link, the customer opens the details first. No automatic updates.
+- **Testing:** left to the project owner. Nothing was run or viewed in a browser, and no tests were written.
+
+### Customer Following Up — TASK 07-C: Completion fix — implemented, final corrections not tested
+
+**Still pending:** full production verification of Reorder, which needs the menu to come from the database. Details below.
+
+**Driver**
+- While an order is `OUT_FOR_DELIVERY`, the tracking screen shows the name and phone number of the driver with the `ASSIGNED` attempt. Earlier or withdrawn drivers and other statuses show nothing.
+- The phone is `User.phoneNumber`. The owner decided customers may see it, so no schema change is needed. A driver without one shows the name only.
+- It is plain text, always left to right. There is no call button or `tel:` link.
+- `getCustomerOrderDetails` and `GET /api/orders/[orderId]` have an optional `driver: { name, phone }`, `phone` can be `null`. The key is missing when there is no driver to show.
+- Ids, username, email and failure notes are never selected for customers. The order is still read by `customerId`.
+
+**Reorder**
+- **Status:** the implementation is present, but it is **not verified for production**. It must be checked again when the database-backed catalog is available.
+- Delivered orders have a “Reorder” / “اطلب تاني” button. It adds the items to the cart and opens `/cart`. Items already in the cart stay. No order is created, the customer goes through the normal checkout.
+- `getReorder` reads only the customer's own delivered order. `getReorderItems` matches products, choices and extras by saved database id only, never by name, and then runs checkout's own `priceCheckout`.
+- No prices go to the cart, it always shows today's.
+- An item that can't be made exactly as it was is left out, and the customer sees its name. Nothing is swapped or dropped from inside an item.
+- **Limitation today:** the menu is sample data without database ids, so orders placed from it have null ids. The button then says the items can't be reordered and points to the menu. On the real site the catalog guard gives the same message. It starts working for orders placed after the menu comes from the database and `getCheckoutProducts` returns ids. Older orders can't be repaired without guessing.
+- The old `OrderAgainButton` and `toCartItems` are still unused. They expect menu slugs that saved orders don't have.
+
+**Timezone**
+- The tracking and confirmation pages read `RestaurantSettings.timezone` with `getRestaurantSettings` (one query per page, after the customer check) and pass `timeZone` down to the timeline and the saved order cards. These are Server Components, so the browser never formats the dates again. Saved UTC dates are unchanged.
+- `getRestaurantSettings` now also uses `Africa/Cairo` when the saved name isn't a real timezone, not only when there is none. The admin pages get the same fallback.
+- **Not changed:** `/account/orders` and `/account/orders/[number]`, and other dates outside these two screens, still use `src/i18n/request.ts` (`Africa/Cairo`). If the setting is ever changed, they will not follow it.
+- **Not changed:** the admin date filter reads the setting in its own SQL, so a wrong name there would still fail.
+
+**Files**
+- New: `src/shared/_services/reorder.service.ts`, `_utils/reorder.utils.ts`, `_types/reorder.types.ts`; in `orders/[orderId]/tracking/`: `_actions/reorder.actions.ts`, `_hooks/use-reorder.ts`, `_types/reorder.types.ts`, `_components/reorder-button.tsx`; `tests/customer-order-tracking.test.mjs`.
+- Changed: `order-tracking.tsx`, `tracking-timeline.tsx`, `saved-order-cards.tsx`, `customer-order.service.ts`, `customer-order.types.ts`, both message files.
+- No database, dependency or configuration changes. No existing test was changed.
+- Final corrections changed: `customer-order.service.ts`, `customer-order.types.ts`, `restaurant-settings.service.ts`, the tracking and confirmation pages, `order-confirmation.tsx`, `order-tracking.tsx`, `tracking-timeline.tsx`, `saved-order-cards.tsx` and `tests/customer-order-tracking.test.mjs` (its old checks expected no phone and the app's timezone).
+
+**Testing of the final corrections:** left to the project owner. Nothing was run, including the updated tests.
+
+**Results before the final corrections (2026-12-29)**
+- Full suite: 442 of 442 passed, 13 of them new. `npx tsc --noEmit`, `npx eslint src tests` and `npm run build` passed.
+- Layout: all seven statuses in both languages, drawn with made-up data and the built CSS in headless Chrome at 320, 375, 768 and 1280 px. Nothing overflowed. This was a one-time check, not part of the suite, and it used a fallback font.
+- **Not checked:** clicking Reorder in a real signed-in browser. The tests cover the server action, the item matching and the button's place on the screen, but not the click, the messages or the move to the cart.
+
+### Customer Following Up — TASK 08: Exceptional order states — implemented, waiting for review
+
+**How each state is decided**
+
+| State | Rule | What the customer sees | Time shown |
+|---|---|---|---|
+| `REJECTED` | order status | `reason` of the latest `REJECTED` event | that event's `createdAt` |
+| `CANCELLED` | order status | `reason` of the latest `CANCELLED` event | that event's `createdAt` |
+| `FAILED_DELIVERY` | order status | `failureReason` of the latest `FAILED` attempt, translated | that attempt's `completedAt` |
+| `REASSIGNED` (derived) | `OUT_FOR_DELIVERY` and any attempt resolved `REASSIGNED` | sent out again, with the current driver | `resolvedAt` of the latest reassigned attempt |
+| `FAILURE_CLOSED` (derived) | `FAILED_DELIVERY` and the latest attempt resolved `CLOSED` | the failure, then that the case is closed | failure time and `resolvedAt` |
+
+- A missing reason or time is left out, nothing is made up.
+- The two derived rules are the admin's own. They moved to `shared/_utils/order-state.utils.ts`, and the admin's `order-details.utils.ts` re-exports them, so its behaviour is the same.
+- No new `OrderStatus`, migration, dependency or endpoint.
+
+**Data and privacy**
+- `getCustomerOrderDetails` and `GET /api/orders/[orderId]` have an optional `stateDetails`. The key is missing for every other state.
+- Every private query keeps `customerId` in its `where`.
+- `failureNote` and `resolutionNote` are not read for customers. No app code writes `failureNote` yet, and the admin screen treats it as internal. `resolutionNote` belongs to closing a case, which sends the customer nothing.
+- No admin, actor or driver ids, and nothing about earlier drivers.
+
+**Screen**
+- The reason and times are under the status description. The four timeline rows stay grey and numbered, and the actions and Reorder are unchanged.
+- Figma has no frames for Reassigned or Failure Closed. Its “Contact restaurant” button and “status is final” note were left out: there is no real restaurant number to call.
+
+**Limits**
+- **For the owner to decide:** the admin reject and cancel dialogs only say the reason is saved in the activity log. Customers now read it, including reasons typed before this task.
+- Nothing in the app records a failed delivery yet (there is no driver flow), so the failed, reassigned and closed states only appear for data written another way.
+- A typed reason is shown as written, it is not translated.
+- No automatic updates, the page is reloaded to see a change.
+
+**Files**
+- New: `shared/_utils/order-state.utils.ts`, `orders/[orderId]/tracking/_components/tracking-state-details.tsx`.
+- Changed: `customer-order.service.ts`, `customer-order.types.ts`, `order-tracking.tsx`, the admin `order-details.utils.ts`, both message files, `tests/customer-order-tracking.test.mjs` (9 tests added, no old test changed).
+
+**Results (2026-12-30)**
+- Full suite: 451 of 451 passed. `npx tsc --noEmit`, `npx eslint src tests` and `npm run build` passed.
+- Layout: rejected, cancelled, failed, reassigned and closed in both languages, drawn with made-up data and the built CSS in headless Chrome at 320, 375, 768 and 1280 px. Nothing overflowed, long reasons wrap. A one-time check with a fallback font.
+- **Not checked:** the screen in a real signed-in browser with database orders.
+
+### Customer Following Up — TASK 09: Current driver and fresh order state for tracking — written, not tested
+
+- **Objective:** get the existing order read ready for the tracking page's polling (TASK 10). Backend only: no UI, hooks, polling or notification changes.
+- **Reused:** `GET /api/orders/[orderId]` → `requireCustomer` → `getCustomerOrderDetails`. No new endpoint. The tracking and confirmation pages call the same service.
+- **Changed:** `shared/_services/customer-order.service.ts` (returns `currentDriver`), `shared/_types/customer-order.types.ts` (its type), and this section. The route did not need a change.
+- **Ownership:** `customerId` comes from the verified session. The order is found by `Order.id` and `customerId` together, and the driver query repeats `customerId`. A missing or foreign order is the same 404.
+
+**`currentDriver`**
+- Shape: `currentDriver?: { name: string, phoneNumber: string | null }`, optional. `name` can't be null, `User.name` is required in the schema.
+- Rule: the order is `OUT_FOR_DELIVERY` and has a `DeliveryAttempt` with status `ASSIGNED`, read through `DriverProfile` to `User`. The index `DeliveryAttempt_one_active_per_order` allows only one per order.
+- With no active assigned driver, including every other status, the key is left out, and so is `driver`. It is never `null`.
+- After a reassignment only the new `ASSIGNED` attempt matches, so the earlier driver is never returned.
+- Reading changes nothing, including the driver's availability.
+- The older `driver: { name, phone }` is still there, from the same row, because the tracking screen reads it.
+
+**State and cache**
+- Every request reads the database, nothing is cached. `status` is the saved status, never worked out from `statusHistory`, and `updatedAt` is the order's own.
+- Assignment, reassignment and closing a failure all update the order row, so `updatedAt` moves with them. A closed failure stays `FAILED_DELIVERY`, with `stateDetails.state` `FAILURE_CLOSED` (TASK 08).
+- The route already sends `Cache-Control: private, no-store` on success and on errors.
+- **Never returned:** driver, user, attempt and admin ids, driver number, email, username, earlier drivers, `failureNote`, `resolutionNote`.
+
+**TASK 10 handoff (not implemented)**
+- Poll `GET /api/orders/[orderId]` every 10 seconds while the tracking page is visible.
+- Pause while the tab is hidden, and refetch when it is visible again.
+- Stop after `DELIVERED`, `REJECTED` and `CANCELLED`. Don't stop on `FAILED_DELIVERY` alone, the admin can still close or reassign it.
+- No second timer for notifications, and no dependency on a notification arriving.
+- Update the timeline and the driver from the latest response. Replace the old data, don't merge into it, so a missing `currentDriver` removes the driver.
+- No overlapping requests. Cancel or ignore old ones when the page unmounts or the order changes.
+- Keep the loading and error screens, and keep the shown data when a refresh fails.
+- Don't skip an update just because `updatedAt` is the same: a change to the driver's name or phone doesn't move it.
+
+**Limits and decisions for the owner**
+- The response has the driver twice (`currentDriver` and `driver`). TASK 10 can move the screen to `currentDriver` and then remove `driver`.
+- The order and driver are read one after the other, not in one snapshot. A change that lands in between can give one response that says out for delivery with no driver; the next read corrects it.
+- A closed case (`FAILURE_CLOSED`) can't be reassigned by the admin code, so TASK 10 could also stop there. It follows the rule above unless the owner says otherwise.
+- The plan at the top of this part says “no extra polling”. The TASK 10 polling replaces that for the tracking page only.
+
+**Testing:** left to the project owner/Codex. Nothing was run and no tests were written.
+
+### Customer Following Up — TASK 10: Automatic order tracking updates — written, not tested
+
+- **Objective:** `/orders/[orderId]/tracking` updates by itself while it's open. No API, service query, schema, dependency or translation changes.
+- **Endpoint:** `GET /api/orders/{order.id}`, the internal id, URL encoded, fetched with `cache: "no-store"` and TanStack Query's `AbortSignal`.
+- **First view:** the server renders the order as before, and it is the query's initial data. One refresh runs right after the page opens.
+- **Query key:** `["order-tracking", orderId]`. No customer id is passed to the client or put in the key: the page uses it only for its own protected read, and the API takes identity from the session on every request. `gcTime: 0` drops the data when the page is left.
+
+**When it asks again** (TanStack Query 5.108.9 options, no own timers or listeners)
+- Every 10 seconds, only while the tab is visible. A request still running is reused, so they don't overlap.
+- Right away when the tab is visible again (`refetchOnWindowFocus`) or the network is back (`refetchOnReconnect`). Offline, requests wait.
+- Leaving the page unsubscribes and aborts the request, also when Next keeps the page hidden.
+
+**When it stops**
+- Latest answer is `DELIVERED`, `REJECTED` or `CANCELLED`, or has `stateDetails.state` `FAILURE_CLOSED`.
+- `FAILED_DELIVERY` alone keeps polling, the case can still be closed or reassigned.
+- A 401, 403 or 404.
+
+**What is shown**
+- Each answer replaces the whole saved order, so fields it no longer has are gone too. It is applied even when `updatedAt` didn't change.
+- The whole screen follows it: title, description, badge, timeline, state details, driver, delivery time and actions.
+- The driver comes from `currentDriver` only. When an answer has none, the name and phone go away. After a reassignment only the new ones show.
+- **`driver` is still in the response.** No screen reads it now, but `tests/customer-order-tracking.test.mjs` does, so it was kept. Removing it means changing those checks to `currentDriver`.
+
+**Errors**
+- Network or 5xx: one retry, the last good data stays, and polling goes on. No message is shown.
+- 401, 403, 404: not retried. The order is taken off the screen and `router.refresh()` lets the server page answer as it always does: session expired or sign in, not allowed, or not found. Another customer's order looks the same as a missing one.
+
+**Files**
+- New in `orders/[orderId]/tracking/`: `_hooks/use-tracked-order.ts`, `_components/live-order-tracking.tsx`.
+- Changed: its `page.tsx` and `_components/tracking-timeline.tsx`, one comment in `customer-order.types.ts`, and this section. Notifications and their polling are not touched.
+
+**Limits**
+- A failing refresh is silent, so the page can show an old status while offline or during an outage.
+- Coming back with the browser's back button can show the first loaded data until the refresh answers.
+- A request that never answers holds back the next ones until the browser gives up on it.
+- Dates are now also formatted in the browser. One with other date data than the server could log a hydration warning.
+- The restaurant's timezone is read when the page opens, not by the polling.
+
+**Testing:** left to the project owner/Codex. Nothing was run and no tests were written.
+
+### Customer Following Up — TASK 13: One reorder for tracking and order details — written, not tested
+
+TASKS 11 and 12 were skipped by the owner: the account's order history and details already cover them.
+
+**What was already there**
+- A protected reorder used by the tracking screen: `requireCustomer`, only the customer's own `DELIVERED` order, matching by saved database ids, checked with checkout's `priceCheckout`. It reads only.
+- An unused `OrderAgainButton` and `toCartItems` in the account folder, which put old items in the cart without any check.
+
+**What changed**
+- The reorder UI moved to `src/features/reorder/`: `_actions/reorder.actions.ts`, `_hooks/use-reorder.ts`, `_components/reorder-button.tsx` and `reorder-dialog.tsx`, `_types/reorder.types.ts`, `_utils/reorder-cart.utils.ts`. The server logic stays in `src/shared` (`reorder.service.ts`, `reorder.utils.ts`, `reorder.types.ts`).
+- The tracking screen and `/account/orders/[number]` use the same `ReorderButton` with `order.id`, for `DELIVERED` only.
+- `tracking/_actions/reorder.actions.ts` is now a one-line re-export, kept because the tests import it.
+- Removed: `OrderAgainButton`, `toCartItems`, the account types only they used, `AccountPage.orders.orderAgain`, and the `partial` message.
+- `checkout.schema.ts` now exports the item schema and names the limits (100 pieces a line, 50 lines). Checkout behaves the same.
+
+**Price changes**
+- For each item that can be ordered, the saved `lineTotal` is compared with today's `lineTotal` from `priceCheckout`, for the same choices and quantity. Extras, weight and today's discount are in it, delivery is not.
+- Both are two-decimal text, so there is no floating-point comparison. Higher and lower totals are both shown.
+- The result gets an optional `priceChanges`, missing when nothing changed. Old totals are only shown, the cart still takes today's prices.
+
+**Unavailable items**
+- Left out whole, never altered: a missing or unavailable product, category, variant or extra, an extra no longer offered, a weight not sold, an unverified price, or anything the checkout item schema refuses.
+
+**What the customer sees**
+- Everything available at the same prices: added, then `/cart`.
+- Something unavailable, a changed price, or an item over the cart's limits: one dialog with all of it. Cancel leaves the cart as it is.
+- Nothing to add: a message, the cart is untouched and there is no redirect.
+- A failed request: a message, the cart is untouched and the button works again.
+
+**Cart**
+- Never cleared. Items go through the same `addItem` as the rest of the site, so equal choices merge.
+- An item that would take a line over 100 or the cart over 50 lines is not added, and is never cut down.
+- If another tab changes the cart while the dialog is open and the result differs, the customer is asked again.
+- Nothing is added after the customer leaves the page, and leaving closes the dialog. Refs stop a double click from adding twice.
+
+**Catalog limitation: reorder does not work with the current menu**
+- The sample menu has `null` product, variant and extra ids, so every item is unavailable and the customer gets the “can’t be reordered” message.
+- In production `getCheckoutProducts` throws `CATALOG_NOT_READY`, with the same message. That guard is unchanged.
+- So adding to the cart, the dialog and the price changes cannot be reached in the running app today.
+
+**Still needed**
+- A database catalog behind `getCheckoutProducts` with real product, variant and extra ids, availability and verified prices, using the same slugs as the `Product` table.
+- Orders placed from the sample menu have no ids and stay impossible to reorder.
+
+**Manual verification**
+Possible now:
+- [ ] A delivered order shows “Reorder” on tracking and on its details page, other statuses don't.
+- [ ] Pressing it shows the “can’t be reordered” message, and the cart and page stay as they were.
+- [ ] Offline, it shows the failure message, and works again once back online.
+- [ ] Arabic and English, phone and desktop.
+
+Needs the real catalog:
+- [ ] Same prices: items are added to what is already in the cart, then `/cart` opens.
+- [ ] A raised and a lowered price (also by a discount, an extra and a weight) show the old and new totals.
+- [ ] Unavailable items and changed prices show in one dialog. Cancel and Escape change nothing.
+- [ ] A line already near 100, or a cart near 50 lines.
+- [ ] Double clicks on “Reorder” and “Add to cart” add once.
+- [ ] Leaving while the request runs, or with the dialog open, adds nothing.
+- [ ] The dialog with keyboard only, right to left, and a long list on a small phone.
+
+**Testing:** left to the project owner/Codex. Nothing was run, and no tests were written or changed.
+
+### Customer Following Up — TASK 13.1: Database menu for the cart, checkout and reorder — written, not tested
+
+**Root cause of “every product is unavailable” on reorder**
+The menu was a list of sample products in `product.service.ts`, and `getCheckoutProducts` gave all of them `null` database ids. Reorder matches old items to today's menu by those ids, so nothing could match. No code read the `Product` table.
+
+**What changed**
+- `src/shared/_services/menu.service.ts` (new) is the only place that reads the menu tables: category, variants without the archived ones, allowed extras with their own product, discount, availability and prices. One `findMany` with a `select`, no query per product.
+- The customer pages (home, menu, product, cart, cart sheet, checkout) get it through `getMenu` / `getProducts`, cached for up to 5 minutes. Only confirmed prices and extras that can be ordered reach the browser.
+- Checkout and reorder get it through `getCheckoutProducts`, never cached. Checkout reads it in the order's transaction.
+- Empty “combos”, “featured” and “rest” headings are now left out, because a real menu may have nothing for them.
+- The pricing engine, the reorder rules, the schema and the order writing are unchanged.
+
+**Which menu is used**
+| Database | Development and tests | Production |
+| --- | --- | --- |
+| At least one `Product` row, any status | database | database |
+| No products | sample menu | empty menu, checkout answers `CATALOG_NOT_READY` |
+
+A failed query is an error, and a product missing from the database is “not found”. Neither falls back to the sample menu.
+
+**Identifiers**
+| Used by | Product | Choice (bread, size) | Extra |
+| --- | --- | --- | --- |
+| Cart and menu | `Product.slug` | `ProductVariant.id` | `Product.slug` |
+| Order rows | `OrderItem.productId` | `OrderItem.variantId` | `OrderItemExtra.extraProductId` |
+
+**Availability rules**
+- Product: `PUBLISHED`, `isAvailable` and an active category. Otherwise it is not on the menu, and checkout answers `PRODUCT_UNAVAILABLE`.
+- Choices: only for `VARIANT` products. An unavailable one shows as disabled, an archived one is gone.
+- Extra: linked in `ProductExtra`, and the extra product is `isAddon`, `FIXED`, `PUBLISHED`, available, price confirmed, in an active category.
+- Prices: only confirmed ones are used. Discounts, weights and quantity limits work as before.
+
+**Checkout and reorder**
+- New orders from database products save the product, variant and extra ids next to the same name and price snapshots as before.
+- A delivered order with those ids can be reordered. Price confirmation, partial availability, the cart limits, notes, duplicate-click protection and the ownership check are unchanged.
+
+**Old orders**
+Orders placed from the sample menu keep their `null` ids and still can't be reordered. Nothing matches them by name, and no order was changed.
+
+**Production safeguards**
+- Sample prices are never shown or charged in production. Before this task, production showed the sample menu with a note, now it shows an empty menu until real products exist.
+- The “sample data” note on home, cart and checkout shows only with sample products. The footer note about contact details is unchanged.
+
+**Remaining limitations**
+- No products were added, and there is no admin screen or seed for them. Until then nothing changes in development.
+- The first `Product` row, even a draft, replaces the whole sample menu.
+- `next build` now needs a reachable database, because the menu pages are built from it.
+- The menu can be up to 5 minutes old. In that time the cart and checkout can show an old price while the order is charged today's price, and a brand new product can be missing from the cart view. There is no price confirmation at checkout.
+- A published product that is unavailable is hidden, there is no “sold out” look. A cart item of it disappears from the cart, and checkout offers to remove it. The same happens to sample items saved in a browser before the switch.
+- Product slugs can only use English letters, numbers, `-` and `_`, checkout refuses others.
+- Only image paths on this site (`/images/...`) are shown. Other addresses need `images.remotePatterns` in `next.config.ts` and a change in `getLocalImage`.
+- The home combos section looks for the category slug `combos`. `ComboItem` is not read, a combo sells at its own price.
+- Choices have no photo of their own in the database.
+- Existing tests expect the sample menu, so they need an empty `Product` table. No test covers the database menu yet.
+
+**Manual verification** (needs real products in a development database)
+- [ ] No products: the sample menu works as before, with its note.
+- [ ] One published, available, price-confirmed product: it shows on home, menu and its own page, and the sample products are gone.
+- [ ] Draft, unavailable, unconfirmed price, inactive category: not orderable.
+- [ ] Sizes, weights, extras and an active and an upcoming discount show the same totals in the cart and on the saved order.
+- [ ] Archived choice: gone. Unavailable choice: disabled.
+- [ ] A new order has `productId`, `variantId` and `extraProductId` filled.
+- [ ] Deliver it, then reorder: items land in the cart next to what was there.
+- [ ] Change a price, then reorder: the old and new totals show. Turn one item off: partial reorder.
+- [ ] An old order with no ids still says it can't be reordered.
+- [ ] Production build: with products the menu shows them, without products it is empty and no sample price appears.
+
+**Testing:** left to the project owner/Codex. No tests, type check, lint, build, server or database command was run.
+
+Docs used (the copies shipped with the installed Next.js, in `node_modules/next/dist/docs/`): [use cache](https://nextjs.org/docs/app/api-reference/directives/use-cache), [cacheLife](https://nextjs.org/docs/app/api-reference/functions/cacheLife), [empty generateStaticParams](https://nextjs.org/docs/messages/empty-generate-static-params).
+
+### Customer Following Up — TASK 13.2: The menu comes only from the database — written, not tested
+
+This replaces the “Which menu is used” and sample menu parts of TASK 13.1.
+
+**Removed**
+- The sample products, categories, extras, choices and prices in `product.service.ts`, `sampleMenu`, and `hasDatabaseMenu`.
+- The `isSample` and `SampleProduct` types, the “sample data” notes on home, cart and checkout, and their translation keys, including an unused one under the account orders.
+- The `CATALOG_NOT_READY` code and its messages. It only stopped sample prices being charged.
+- Reorder's `unavailable` error answer, which only that code could raise. An order with nothing to add still shows the same message.
+
+Product images in `public/images/products` and the sample contact details are unchanged.
+
+**How the catalog works now**
+- `menu.service.ts` is the only place that reads the menu tables.
+- Pages: `getMenu` / `getProducts` in `product.service.ts`. Home, menu, product page and customization, cart, cart sheet, checkout page, customer layout and discount times all use these.
+- Checkout, placing an order and reorder: `getCheckoutProducts`, never cached, inside the order's transaction.
+- Availability rules, identifiers and price checks are the ones listed in TASK 13.1. A discount of 0% now shows no badge.
+
+**Empty database**
+- Home shows the hero and “the menu is empty”, the menu page shows the same message without search and filters.
+- A product address shows “not found”. Saved cart items are reported as not orderable, with a button to remove them.
+- Checkout answers `PRODUCT_NOT_FOUND` for any item.
+- Home leaves out the “combos” and “featured” headings when there is nothing for them.
+
+**Errors**
+A failed query is not replaced with anything. Pages show the existing `[locale]/error.tsx` screen, which has no database details. A build without a reachable database fails.
+
+**Cache**
+- The customer menu uses `"use cache"` with `stale: 300, revalidate: 60, expire: 300`. A database change shows without restarting the dev server: after about a minute, one request still gets the old menu while it is refreshed, and the next gets the new one. Moving between pages in the browser can keep the old one for up to 5 minutes.
+- There is no `cacheTag`, because nothing in the app changes products yet. An admin product screen should add a tag and `updateTag`.
+- Checkout and reorder always read the database.
+
+**Old carts**
+- A saved item is priced only if it fits today's menu exactly: the product, an available choice, a weight that is sold, and every extra. Otherwise it is left out, and the cart, cart sheet and checkout offer to remove it. Other items stay.
+- Old sample choice ids (`fino`, `spicy`, `small`…) don't match database ids, so those items can't be ordered.
+- An old item with no choice and no extras still counts if the database has a product with the same slug.
+- The cart button's number still includes items that can't be ordered until they are removed.
+- While the menu cache is behind, something just added or switched back on in the database can show as not orderable for up to 5 minutes.
+- Orders were not changed. Old orders without ids still can't be reordered.
+
+**Still a limitation:** the cart and checkout can show a price up to 5 minutes old, while the order is charged today's price without asking.
+
+**Tests that need database fixtures**
+They expect the sample menu and were not changed or run.
+
+| Test file | What breaks | What it needs |
+| --- | --- | --- |
+| `checkout.test.mjs` | the two tests under “The sample menu”, and the whole-checkout tests from “a full checkout…” on | fixtures. “Server and cart agree” needs a seeded menu (it expects over 100 comparisons). Delete “can't be used in production” |
+| `place-order.test.mjs` | every test that places an order | fixtures. “A retry finds its order…” must update the variant row instead of the sample object. Delete “the made-up menu can't take orders in production” |
+| `checkout-ui.test.mjs` | tests that send to the real route | fixtures. Remove `CATALOG_NOT_READY` from the list of codes |
+| `customer-order-details.test.mjs` | “real checkout and admin acceptance…” | fixtures |
+| `customer-order-notification.test.mjs` | the placed order | fixtures |
+| `admin-notifications.test.mjs` | the test that places an order | fixtures |
+| `customer-order-tracking.test.mjs` | “reorder is refused while the made-up menu is on the real site” | delete it |
+
+One shared fixture (for example in `tests/helpers.mjs`) with these rows would cover the sample values those tests use. Each needs a `sku`, `status: PUBLISHED`, `isAvailable` and `priceVerified` true. Choice ids must be set to the ids shown, because they are the cart ids.
+
+| Product (category slug) | Price | Choices: id = price | Extras (`ProductExtra`) |
+| --- | --- | --- | --- |
+| `hawawshi` (`hawawshi`) | `VARIANT` | `regular` = 60, `spicy` = 60 | tahini, pickles, cheese, salad |
+| `kebda` (`kebda`) | `VARIANT` | `fino` = 55, `kaiser` = 60, `baladi` = 50 | tahini, pickles, hot-sauce, fries |
+| `lamb-chops-kilo` (`by-kilo`) | `WEIGHT`, 620 per kg | — | tahini, pickles, bread, salad |
+| `hummus` (`sides`) | `FIXED`, 40 | — | bread, hot-sauce, pickles |
+| `burger` (`sandwiches`), 10% off | `VARIANT` | `single` = 95, `double` = 140 | cheese, pickles, bbq-sauce, fries |
+
+The extras are `FIXED` products with `isAddon` true, slugs `extra-<name>`: tahini 5, pickles 5, hot-sauce 5, bbq-sauce 10, cheese 15, fries 20, salad 10, bread 5. Names are in the old `product.service.ts`, in git history at commit `6e88323`.
+
+**Manual verification** (development database)
+- [ ] No products: home and menu show the empty message in both languages, nothing sample appears, the other pages don't crash.
+- [ ] Add a product: it appears within a couple of minutes without a restart, on home, menu, category links and its own page.
+- [ ] `FIXED`, `VARIANT` and `WEIGHT` products with extras and discounts: cart, checkout and the saved order agree.
+- [ ] Order and category display order follow the database.
+- [ ] A cart saved before this task: old items are reported and can be removed, valid ones stay.
+- [ ] Change a product from `VARIANT` to `FIXED`, or remove an extra, with it in the cart: it is reported, not repriced.
+- [ ] Place, deliver and reorder an order, including a price change and one item turned off.
+- [ ] Stop the database: the error screen shows, with no database details.
+
+**Testing:** left to the project owner/Codex. No tests, type check, lint, build, server or database command was run.
+
+### Customer Following Up — FINAL TASK: Tests use database products — complete
+
+The project owner tested the customer order lifecycle by hand. This task moved the automated tests off the removed sample menu. No application code changed.
+
+**Results**
+- Before: 451 tests, 401 passed, 50 failed, all because the sample menu was gone.
+- After: 476 tests, 476 passed, 0 failed. `tsc --noEmit` passes.
+- Tests run only against the in-memory PGlite database from `tests/setup.mjs`. Nothing connected to Supabase or the database in `.env`.
+
+**Fixtures (`tests/fixtures.mjs`)**
+- `seedMenu`: categories, fixed, choice and weight products, a 10% discount, and extras that only some products allow. It has the old sample values, so the existing price assertions are unchanged.
+- `addProductsThatCantBeOrdered`: draft, archived and sold-out products, a hidden category, unconfirmed prices, unavailable, unconfirmed and archived choices, and extras that can't be offered.
+- Ids are the ones the database makes. Tests read them from the fixtures.
+
+**Replaced assertions**
+| Old | New |
+| --- | --- |
+| The sample menu can't be used in production (checkout and orders API) | Production prices and orders from the database menu |
+| Reorder is refused while the made-up menu is on the real site | Reorder works from the database in production too |
+| Server and cart agree on every sample product (over 100 comparisons) | The same for the fixture menu: exactly 42 comparisons, and what the cart can't price the server refuses |
+| `null` product, choice and extra ids on saved orders | The real ids |
+| A retry finds its order after the sample object changed | The same after the database row changed, and a new order with that choice is refused |
+| `CATALOG_NOT_READY` in the list of messages | `PRODUCT_UNAVAILABLE` |
+
+**New coverage**
+- `tests/catalog.test.mjs` (15): empty database (menu, orders API, home and menu pages in both languages, product page, build, saved cart items), a failing database, what the menu shows and hides, ids and private prices, discount dates, images, changes showing on the next read, old cart items.
+- `tests/reorder.test.mjs` (8): real ids saved at checkout, reordering a delivered order and ordering it again, renamed products, changed prices, unavailable and deleted products, choices and extras, old orders without ids.
+- Also: later menu changes leave saved orders as they were, and checkout reads the menu through the order's transaction.
+
+**Test setup:** `tests/setup.mjs` now replaces `next/image` with a plain `img` and resolves `next/navigation`, so whole pages can be rendered.
+
+**Not covered**
+- The `"use cache"` menu cache: tests run without Next's caching.
+- Clicking in a browser: the remove button, the reorder button and dialog, and the cart sheet.
+- Fitting reordered items into a nearly full cart (`findFittingItems`).
+- Real parallel requests: PGlite runs one transaction at a time.
+
+**Seen, not changed:** tests print a `pg` warning about concurrent queries on one connection, from Prisma loading relations inside a transaction. It was there before this task. Check it before moving to `pg` 9.
+
+No application bug was found.

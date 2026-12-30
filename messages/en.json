@@ -20,8 +20,7 @@
     "discounts": "Discounts",
     "categories": "Pick a category",
     "featured": "Featured picks",
-    "fullMenu": "See the full menu",
-    "sampleData": "Sample data and prices for preview only"
+    "fullMenu": "See the full menu"
   },
   "MenuPage": {
     "metaTitle": "Menu | El Beida Abu Shahd",
@@ -39,7 +38,9 @@
     "count": "{count, plural, =0 {No dishes} one {# dish} other {# dishes}}",
     "emptyTitle": "No dishes found",
     "emptyDescription": "Try another name or pick a different category.",
-    "showAll": "Show the full menu"
+    "showAll": "Show the full menu",
+    "noDishesTitle": "The menu is empty for now",
+    "noDishesDescription": "No dishes are available right now. Please check back soon."
   },
   "ProductCard": {
     "menuPreview": "Menu preview",
@@ -106,7 +107,6 @@
     "delivery": "Delivery fee",
     "deliveryPending": "Depends on your area",
     "total": "Total before delivery",
-    "sampleData": "Sample data and prices, for preview only",
     "checkout": "Continue to checkout",
     "continueShopping": "Back to the menu",
     "empty": {
@@ -206,11 +206,12 @@
     "orders": {
       "title": "My orders",
       "detailsTitle": "Order details",
+      "empty": "You haven’t placed an order yet.",
       "number": "#B-{number}",
       "orderNumber": "Order <bdi>#B-{number}</bdi>",
       "details": "Details",
       "detailsOf": "Details of order #B-{number}",
-      "orderAgain": "Order again",
+      "track": "Track My Order",
       "date": "Order date",
       "address": "Address",
       "payment": "Payment",
@@ -222,8 +223,7 @@
       "weight": "{grams, number} g",
       "delivery": "Delivery fee",
       "total": "Total",
-      "price": "EGP {price, number}",
-      "sampleData": "Sample data and prices, for preview only"
+      "price": "EGP {price, number}"
     }
   },
   "CheckoutPage": {
@@ -256,17 +256,184 @@
       "delivery": "Delivery fee",
       "deliveryPending": "Depends on your area",
       "total": "Total",
-      "totalBeforeDelivery": "Total before delivery",
-      "sampleData": "Sample data and prices, for preview only"
+      "totalBeforeDelivery": "Total before delivery"
     },
     "loadError": "We couldn’t load your order details. Please try again.",
     "unavailable": "Some items in your cart aren't available right now and aren't in the total. Remove them from the cart before you confirm.",
     "reviewCart": "Review the cart",
     "confirm": "Confirm order",
     "confirmHint": "Press once. Wait for the order confirmation before trying again.",
+    "sending": "Sending your order…",
+    "placed": {
+      "title": "We received your order #{number}",
+      "total": "Total: EGP {price, number}.",
+      "replayed": "It was already saved, so nothing was ordered twice. Status now: {status}.",
+      "checkCart": "Some items may still be in your cart. Check it before you order again.",
+      "saved": "Your order is saved.",
+      "open": "Open your order",
+      "checking": "Checking your account…",
+      "checkFailed": "We couldn’t check your account."
+    },
+    "missingItems": {
+      "title": "{count, plural, one {# item in your cart can’t be ordered now} other {# items in your cart can’t be ordered now}}",
+      "description": "They are not in the summary or the total. Remove them to continue.",
+      "remove": "Remove them"
+    },
+    "unconfirmed": {
+      "title": "Your last order may have reached us",
+      "description": "We never got an answer about it, and this order is different. If you send this one too, you could get two orders. If you’re not sure, contact the restaurant first.",
+      "back": "Go back",
+      "confirm": "Send this order"
+    },
+    "placeError": {
+      "unknownItem": "one of the items",
+      "links": {
+        "cart": "Edit the cart",
+        "profile": "Complete your profile",
+        "address": "Add another address",
+        "signIn": "Sign in"
+      },
+      "messages": {
+        "not-found": "We couldn’t find this address. Choose another one.",
+        "outside": "This address is outside our delivery area. Choose another one.",
+        "ambiguous": "We couldn’t tell which delivery area this address is in. Pick its place on the map again, or choose another address.",
+        "unconfigured": "Delivery isn’t available right now. Please try again later.",
+        "RESTAURANT_NOT_CONFIGURED": "The restaurant can’t take online orders yet. Please try again later.",
+        "RESTAURANT_CLOSED": "The restaurant is closed now. Your cart is saved, so you can order when we open.",
+        "MINIMUM_ORDER_NOT_REACHED": "The smallest order is EGP {price, number} before delivery. Add more items to continue.",
+        "EMPTY_CART": "Your cart is empty. Add items to continue.",
+        "CUSTOMER_INFO_INCOMPLETE": "We need your name and a valid mobile number to deliver the order.",
+        "PRODUCT_NOT_FOUND": "“{item}” is no longer on the menu. Remove it to continue.",
+        "PRODUCT_UNAVAILABLE": "“{item}” isn’t available now. Remove it to continue.",
+        "PRODUCT_PRICE_UNVERIFIED": "The price of “{item}” isn’t confirmed yet. Remove it to continue.",
+        "INVALID_VARIANT": "The choice you made for “{item}” is no longer offered. Edit it to continue.",
+        "VARIANT_UNAVAILABLE": "The choice you made for “{item}” isn’t available now. Edit it to continue.",
+        "INVALID_WEIGHT": "“{item}” can’t be ordered in this weight. Choose another one.",
+        "INVALID_EXTRA": "An extra you chose for “{item}” isn’t available. Edit it to continue.",
+        "INVALID_QUANTITY": "The quantity of “{item}” can’t be ordered. Change it to continue.",
+        "INVALID_CHECKOUT_TOTAL": "We couldn’t work out the total of this order. Check the quantities in your cart.",
+        "ORDER_NOT_SAVED": "We’re busy right now and your order wasn’t saved. Press confirm again.",
+        "signedOut": "Your session ended. Sign in again, your cart is still saved.",
+        "notAllowed": "This account can’t place orders. Use a customer account, or contact the restaurant.",
+        "invalid": "Some details can’t be accepted. Check the address details, that each item’s notes are 500 characters or less and its quantity is 100 or less.",
+        "failed": "Something went wrong, and we can’t tell if your order was saved. Press confirm again without changing anything, and it won’t be ordered twice.",
+        "noAnswer": "We got no answer, so your order may have reached us. Check your internet and press confirm again without changing anything. It won’t be ordered twice.",
+        "cartChanged": "Your cart changed in another tab. Check the summary, then confirm again.",
+        "unconfirmed": "Your last order may have reached us.",
+        "tooManyUnconfirmed": "We still don’t know if your last few orders reached us. Contact the restaurant before you send another one.",
+        "unsupported": "This browser can’t send orders safely. Update it or use another one."
+      }
+    },
     "validation": {
       "addressRequired": "Choose a delivery address",
-      "buildingRequired": "Building number is required"
+      "buildingRequired": "Building number is required",
+      "tooLong": "Use {max, number} characters or less"
+    }
+  },
+  "OrderConfirmationPage": {
+    "metaTitle": "Order confirmation | El Beida Abu Shahd",
+    "title": "Your order is in!",
+    "orderNumber": "Order number <bdi>#B-{number}</bdi>",
+    "waiting": "Waiting for the restaurant to confirm.",
+    "status": "Order status: {status}",
+    "backToMenu": "Back to menu",
+    "viewDetails": "View order details",
+    "loading": "Loading your order…",
+    "subtotal": "Subtotal",
+    "paymentMethod": "Payment method",
+    "paymentStatus": "Payment status",
+    "paymentStatuses": {
+      "UNPAID": "Not collected",
+      "COLLECTED": "Collected"
+    },
+    "track": "Track your order"
+  },
+  "OrderTrackingPage": {
+    "metaTitle": "Track your order | El Beida Abu Shahd",
+    "loading": "Loading your order’s progress…",
+    "orderNumber": "Order <bdi>#B-{number}</bdi>",
+    "timeline": "Your order’s progress",
+    "details": "View order details",
+    "states": {
+      "PENDING": {
+        "title": "Waiting for the restaurant to confirm",
+        "description": "Your order was sent to the restaurant. We’ll let you know when it’s confirmed."
+      },
+      "IN_PROGRESS": {
+        "title": "Your order is being prepared",
+        "description": "The restaurant accepted your order and is preparing it now."
+      },
+      "OUT_FOR_DELIVERY": {
+        "title": "Your order is on the way",
+        "description": "Your order left with the driver and is on its way to you."
+      },
+      "DELIVERED": {
+        "title": "Delivered",
+        "description": "Enjoy your meal! We hope you like it."
+      },
+      "FAILED_DELIVERY": {
+        "title": "We couldn’t deliver your order",
+        "description": "The driver wasn’t able to hand over your order."
+      },
+      "REJECTED": {
+        "title": "Order rejected",
+        "description": "The restaurant couldn’t accept your order."
+      },
+      "CANCELLED": {
+        "title": "Order cancelled",
+        "description": "The restaurant cancelled your order."
+      }
+    },
+    "steps": {
+      "PENDING": "Order sent",
+      "IN_PROGRESS": "Accepted and being prepared",
+      "OUT_FOR_DELIVERY": "On the way",
+      "DELIVERED": "Delivered"
+    },
+    "stepStates": {
+      "done": "Done",
+      "current": "Current step",
+      "upcoming": "Not yet",
+      "unrecorded": "Time not recorded"
+    },
+    "menu": "Back to menu",
+    "more": "More details",
+    "outline": "These are the usual steps of an order. This order isn’t moving through them now.",
+    "statusOnly": "This shows the order’s status only, not where the driver is.",
+    "deliveredAt": "Delivered at {time}",
+    "driver": "Your driver: <bdi>{name}</bdi>",
+    "reorder": {
+      "button": "Reorder",
+      "unavailable": "These items can’t be reordered right now. You can choose from the menu.",
+      "failed": "Something went wrong. Refresh the page and try again.",
+      "confirmTitle": "Check before adding",
+      "confirmDescription": "Your cart changes only if you confirm. It shows today’s prices.",
+      "notAvailable": "Not available now. Only your other items will be added:",
+      "priceChanged": "Prices have changed:",
+      "previousPrice": "Before: {price}",
+      "currentPrice": "Now: {price}",
+      "overLimit": "Your cart can’t hold more of some items, so they won’t be added.",
+      "cartFull": "Your cart can’t hold more of these items. Nothing was added.",
+      "confirm": "Add to cart",
+      "cancel": "Cancel"
+    },
+    "reason": "Reason: <bdi>{reason}</bdi>",
+    "reassigned": "We sent your order out again after a delivery attempt didn’t work out.",
+    "closed": "This delivery attempt has ended and the case is closed.",
+    "times": {
+      "REJECTED": "Rejected: {time}",
+      "CANCELLED": "Cancelled: {time}",
+      "REASSIGNED": "Sent out again: {time}",
+      "FAILED_DELIVERY": "Delivery failed: {time}",
+      "FAILURE_CLOSED": "Case closed: {time}"
+    },
+    "failureReasons": {
+      "CUSTOMER_REFUSED": "The order was refused at the door",
+      "NO_ANSWER": "Your phone wasn’t answered",
+      "PHONE_OFF": "Your phone was off",
+      "WRONG_ADDRESS": "The address wasn’t right",
+      "CUSTOMER_ABSENT": "Nobody was at the address",
+      "OTHER": "Something else stopped the delivery"
     }
   },
   "AddressPage": {
@@ -369,6 +536,11 @@
     "openMenu": "Open menu"
   },
   "Notifications": {
+    "adminEmpty": "New order notifications will appear here.",
+    "adminNewOrder": {
+      "title": "New order received",
+      "description": "Open order <bdi>#{number}</bdi> to review the details."
+    },
     "title": "Notifications",
     "new": "New",
     "description": "Follow your order updates in one place.",

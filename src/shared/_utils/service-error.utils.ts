@@ -29,13 +29,50 @@ export type DriverConflictCode =
   | "DRIVER_BUSY"
   | "DELIVERY_ATTEMPT_CHANGED";
 
+// The database was busy and nothing was saved. The same order can be sent again
+export type OrderConflictCode = "ORDER_NOT_SAVED";
+
 // The request is fine, but what is saved now doesn't allow it
 export class ConflictError extends Error {
   constructor(
-    public readonly code: ConflictCode | DriverConflictCode | CategoryConflictCode,
+    public readonly code: ConflictCode | DriverConflictCode | OrderConflictCode | CategoryConflictCode,
     message: string,
   ) {
     super(message);
     this.name = "ConflictError";
+  }
+}
+
+const checkoutMessages = {
+  RESTAURANT_NOT_CONFIGURED: "The restaurant is not set up to take orders yet",
+  RESTAURANT_CLOSED: "The restaurant is closed now",
+  MINIMUM_ORDER_NOT_REACHED: "The order is below the minimum amount",
+  EMPTY_CART: "The cart is empty",
+  CUSTOMER_INFO_INCOMPLETE: "The account needs a name and a valid phone number",
+  PRODUCT_NOT_FOUND: "This product is not on the menu",
+  PRODUCT_UNAVAILABLE: "This product is not available now",
+  PRODUCT_PRICE_UNVERIFIED: "The price of this item is not confirmed yet",
+  INVALID_VARIANT: "This choice doesn't belong to the product",
+  VARIANT_UNAVAILABLE: "This choice is not available now",
+  INVALID_WEIGHT: "This weight can't be ordered for the product",
+  INVALID_EXTRA: "An extra can't be added to this product",
+  INVALID_QUANTITY: "The quantity is not valid",
+  INVALID_CHECKOUT_TOTAL: "The total is not valid",
+};
+
+export type CheckoutErrorCode = keyof typeof checkoutMessages;
+
+// The cart or the account has to change before this order can be placed.
+// Address and delivery problems keep using ServiceError
+export class CheckoutError extends Error {
+  constructor(
+    public readonly code: CheckoutErrorCode,
+    // The place of the item in the request, so the customer can find it
+    public readonly itemIndex?: number,
+    // Only when the order is too small, so the customer knows how much is needed
+    public readonly minimumOrderAmount?: string,
+  ) {
+    super(checkoutMessages[code]);
+    this.name = "CheckoutError";
   }
 }

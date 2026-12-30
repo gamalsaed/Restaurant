@@ -77,7 +77,7 @@ export function NotificationsPopover({
             <PopoverTrigger
                 render={<Button variant={styles.button} className={cn(styles.className, className)} />}
             >
-                <span className="relative">
+                <span className="relative" aria-live="polite">
                     <Bell aria-hidden="true" className={styles.icon} />
                     {unreadCount > 0 && (
                         <span
@@ -87,11 +87,11 @@ export function NotificationsPopover({
                             {unreadCount > 9 ? "9+" : unreadCount}
                         </span>
                     )}
+                    {unreadCount > 0 && (
+                        <span className="sr-only">{t("unread", { count: String(unreadCount) })}</span>
+                    )}
                 </span>
                 <span className={styles.label}>{t("title")}</span>
-                {unreadCount > 0 && (
-                    <span className="sr-only">{t("unread", { count: String(unreadCount) })}</span>
-                )}
             </PopoverTrigger>
 
             <PopoverContent
@@ -107,7 +107,7 @@ export function NotificationsPopover({
                 )}
                 {isEnabled && isPending && <Skeleton className="h-48 w-full" />}
                 {data && !error && recent.length === 0 && (
-                    <p className="py-4 text-center text-muted-foreground">{t("emptyDescription")}</p>
+                    <p className="py-4 text-center text-muted-foreground">{t(audience === "admin" ? "adminEmpty" : "emptyDescription")}</p>
                 )}
                 {recent.length > 0 && (
                     <ItemGroup className="gap-2">

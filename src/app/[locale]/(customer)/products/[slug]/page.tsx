@@ -11,9 +11,11 @@ import { ProductDetailsSkeleton } from "./_components/product-details-skeleton";
 
 // Builds the known product pages ahead of time so they open fast
 export async function generateStaticParams() {
-    const params = (await getProducts()).map(({ slug }) => ({ slug }));
-    // Next.js refuses to build with an empty list, like on a new database. No product has this slug, so it's a 404
-    return params.length > 0 ? params : [{ slug: "__placeholder__" }];
+    const products = await getProducts();
+    // The build fails on an empty list, and this address only shows "not found"
+    if (products.length === 0) return [{ slug: "__placeholder__" }];
+
+    return products.map(({ slug }) => ({ slug }));
 }
 
 export async function generateMetadata({

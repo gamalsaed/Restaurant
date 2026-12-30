@@ -1,95 +1,52 @@
-import type { Order } from "../_types/order.types";
+import "server-only";
 
-// Sample data, replace it once orders are saved in the database
+import prisma from "@/lib/prisma";
+import { findCustomerOrder } from "@/shared/_services/customer-order.service";
+import { orderNumberSchema } from "../_schemas/order.schema";
 
-export const orders: Order[] = [
-  {
-    number: 1048,
-    status: "OUT_FOR_DELIVERY",
-    paymentMethod: "CASH_ON_DELIVERY",
-    createdAt: new Date("2026-12-26T13:20:00+02:00"),
-    address: "شارع الحجاز، مصر الجديدة، القاهرة",
-    items: [
-      {
-        id: "1048-1",
-        productSlug: "hawawshi",
-        productNameAr: "حواوشي",
-        productNameEn: "Hawawshi",
-        variantId: "spicy",
-        variantNameAr: "حار",
-        variantNameEn: "Spicy",
-        weightGrams: null,
-        customerNotes: null,
-        extras: [],
-        quantity: 2,
-        lineTotal: 120,
-      },
-      {
-        id: "1048-2",
-        productSlug: "sogoq",
-        productNameAr: "سجق",
-        productNameEn: "Egyptian sausage",
-        variantId: "fino",
-        variantNameAr: "فينو",
-        variantNameEn: "Fino",
-        weightGrams: null,
-        customerNotes: null,
-        extras: [],
-        quantity: 1,
-        lineTotal: 50,
-      },
-    ],
-    deliveryFee: 25,
-    total: 195,
-  },
-  {
-    number: 1042,
-    status: "DELIVERED",
-    paymentMethod: "CASH_ON_DELIVERY",
-    createdAt: new Date("2026-12-22T14:10:00+02:00"),
-    address: "شارع الحجاز، مصر الجديدة، القاهرة",
-    items: [
-      {
-        id: "1042-1",
-        productSlug: "kebda",
-        productNameAr: "كبدة إسكندراني",
-        productNameEn: "Alexandrian liver",
-        variantId: "kaiser",
-        variantNameAr: "كيزر",
-        variantNameEn: "Kaiser",
-        weightGrams: null,
-        customerNotes: null,
-        extras: [],
-        quantity: 2,
-        lineTotal: 120,
-      },
-    ],
-    deliveryFee: 25,
-    total: 145,
-  },
-  {
-    number: 1029,
-    status: "CANCELLED",
-    paymentMethod: "CASH_ON_DELIVERY",
-    createdAt: new Date("2026-12-20T20:35:00+02:00"),
-    address: "شارع الحجاز، مصر الجديدة، القاهرة",
-    items: [
-      {
-        id: "1029-1",
-        productSlug: "kebda-onion",
-        productNameAr: "كبدة بالبصل",
-        productNameEn: "Liver with onions",
-        variantId: "small",
-        variantNameAr: "صغير",
-        variantNameEn: "Small",
-        weightGrams: null,
-        customerNotes: null,
-        extras: [{ slug: "extra-tahini", nameAr: "طحينة", nameEn: "Tahini" }],
-        quantity: 1,
-        lineTotal: 95,
-      },
-    ],
-    deliveryFee: 25,
-    total: 120,
-  },
-];
+const summary = {
+  number: true,
+  status: true,
+  createdAt: true,
+  total: true,
+} as const;
+
+// customerId comes from the verified account session on both pages.
+export async function getCustomerOrders(customerId: string) {
+  const orders = await prisma.order.findMany({
+    where: { customerId },
+    orderBy: [{ createdAt: "desc" }, { number: "desc" }],
+    select: summary,
+  });
+  return orders.map((order) => ({ ...order, total: order.total.toNumber() }));
+}
+
+export async function getCustomerOrderByNumber(customerId: string, rawNumber: string) {
+  const number = orderNumberSchema.safeParse(rawNumber);
+  if (!number.success) return null;
+
+  const order = await findCustomerOrder(customerId, { number: number.data });
+  if (!order) return null;
+
+  return {
+    id: order.id,
+    number: order.number,
+    status: order.status,
+    createdAt: order.createdAt,
+    paymentMethod: order.paymentMethod,
+    address: order.deliveryAddress?.formattedAddress ?? null,
+    total: order.total.toNumber(),
+    deliveryFee: order.deliveryFee.toNumber(),
+    items: order.items.map((item) => ({
+      id: item.id,
+      productNameAr: item.productNameAr,
+      productNameEn: item.productNameEn,
+      variantNameAr: item.variantNameAr,
+      variantNameEn: item.variantNameEn,
+      weightGrams: item.weightGrams,
+      quantity: item.quantity,
+      lineTotal: item.lineTotal.toNumber(),
+      extras: item.extras.map(({ nameAr, nameEn }) => ({ nameAr, nameEn })),
+    })),
+  };
+}

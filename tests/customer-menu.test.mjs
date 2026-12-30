@@ -12,19 +12,38 @@ const { generateStaticParams } = await load(`${products}/[slug]/page.tsx`);
 
 let admin;
 
-const add = (slug, data = {}) => prisma.category.create({ data: { slug, nameAr: slug, ...data } });
+// Seed actual published rows in the isolated database. The category seed only creates categories.
+const counts = { combos: 4, kebda: 5, hawawshi: 3, sandwiches: 5, plates: 5, pasta: 4, "by-kilo": 3, sides: 5 };
+async function addProducts({ id, slug }) {
+    if (!counts[slug]) return;
+    await prisma.product.createMany({
+        data: Array.from({ length: counts[slug] }, (_, i) => ({
+            categoryId: id, slug: slug + "-" + i, sku: slug + "-" + i, nameAr: slug,
+            status: "PUBLISHED", isAvailable: true, priceVerified: true, basePrice: 50,
+        })),
+        skipDuplicates: true,
+    });
+}
+async function add(slug, data = {}) {
+    const category = await prisma.category.create({ data: { slug, nameAr: slug, ...data } });
+    await addProducts(category);
+    return category;
+}
 const shownSlugs = async () => (await getCategories()).map(({ slug }) => slug);
 
 // The variables are set here, so the script can't reach the database in .env
-const addSamples = () =>
-    promisify(execFile)(process.execPath, ["prisma/sample-categories.mjs"], {
+const addSamples = async () => {
+    await promisify(execFile)(process.execPath, ["prisma/sample-categories.mjs"], {
         env: { ...process.env, DOTENV_CONFIG_PATH: "no-env-file" },
     });
+    for (const category of await prisma.category.findMany()) await addProducts(category);
+};
 
 before(async () => {
     admin = await signUp({ role: "admin" });
 });
 beforeEach(async () => {
+    await prisma.product.deleteMany();
     await prisma.category.deleteMany();
     globalThis.revalidatedTags = [];
 });
