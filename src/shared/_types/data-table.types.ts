@@ -40,6 +40,8 @@ export type DataTableProps<TData extends RowData> = {
   data: TData[] | undefined;
   columns: DataTableColumns<TData>;
   getRowId: (row: TData) => string;
+  // Phones show this instead of the columns
+  renderCard?: (row: TData) => ReactNode;
   // Read by screen readers
   label?: string;
 

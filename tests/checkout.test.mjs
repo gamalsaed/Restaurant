@@ -12,7 +12,7 @@ const { handleApiError } = await load("lib/api-error.ts");
 const { CheckoutError } = await load("shared/_utils/service-error.utils.ts");
 const { getProducts } = await load("app/[locale]/(customer)/products/_services/product.service.ts");
 const { applyDiscount, checkDiscount, supportedWeights } = await load("app/[locale]/(customer)/products/_utils/product.utils.ts");
-const { getUnitPrice } = await load("app/[locale]/(customer)/cart/_utils/cart.utils.ts");
+const { getCartLines, getCartTotal, getUnitPrice } = await load("app/[locale]/(customer)/cart/_utils/cart.utils.ts");
 
 after(() => stop(prisma));
 
@@ -152,6 +152,24 @@ test("food prices become whole pounds, the way the menu shows them", () => {
     assert.equal(unit(33, 10), "30.00"); // 29.7
     assert.equal(unit(12.5, null), "13.00");
     assert.equal(unit(12.49, null), "12.00");
+});
+
+test("the cart total and the order total are the same", () => {
+    for (const basePrice of [100, 91, 91.75, 91.25, 0.4]) {
+        for (const discountPercent of [null, 10, 15]) {
+            for (const weightGrams of [null, ...supportedWeights]) {
+                const item = food({ weightGrams, quantity: 3, extraSlugs: ["sauce"] });
+                const menu = (weightGrams ? byKilo : product)({ basePrice, discountPercent });
+                const lines = getCartLines([{ ...item, id: "1" }], [checkDiscount(menu, now)]);
+                assert.equal(lines.length, 1);
+                assert.equal(
+                    getCartTotal(lines).toFixed(2),
+                    priceCheckout([item], [menu], 0, now).total,
+                    JSON.stringify({ basePrice, discountPercent, weightGrams }),
+                );
+            }
+        }
+    }
 });
 
 test("the menu's rounding matches exact whole-number math", () => {
