@@ -735,15 +735,38 @@
       "title": "Order operations board",
       "subtitle": "By status · last 24 hours",
       "tableView": "Table view",
-      "noticeTitle": "The status changes inside the order",
-      "noticeDescription": "The columns are only for viewing. Confirming, assigning a driver and the delivery result move the order, following the operating rules.",
+      "noticeTitle": "The status changes only after you confirm",
+      "noticeDescription": "Drag a card to the next column that lights up, or open the order. Accepting, assigning a driver and the delivery result move the order, following the operating rules.",
       "count": "{count, plural, one {# order} other {# orders}}",
       "review": "Review",
       "emptyColumn": "No orders",
       "empty": "No orders in the last 24 hours",
       "error": "We couldn't load the board. Please try again.",
       "refreshError": "We couldn't refresh the board, so these orders may be out of date.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "actions": {
+        "checking": "Checking the order…",
+        "checkFailed": "We couldn't check the order. Nothing was changed.",
+        "acceptTitle": "Accept this order?",
+        "acceptNote": "The order moves to “In progress” and the customer is told.",
+        "accepted": "Order #{number} was accepted",
+        "noAccess": "You can't do this anymore. Sign in again and check your access.",
+        "left": "This order is no longer on the board, it may be older than 24 hours. Nothing was changed, you can find it in the table view."
+      },
+      "dnd": {
+        "drop": {
+          "accept": "Drop here to accept the order",
+          "assign": "Drop here to assign a driver",
+          "reassign": "Drop here to reassign a driver"
+        },
+        "instructions": "To drag this order, press Space. Use the left and right arrows to choose a column, then Space or Enter to drop it, or Escape to cancel. Enter opens the order.",
+        "picked": "Picked up order #{number} from {column}.",
+        "over": "Over {column}. {label}",
+        "outside": "Not over a column that takes this order.",
+        "dropped": "Released order #{number} over {column}. Confirm in the window that opens.",
+        "returned": "Order #{number} went back to {column}.",
+        "cancelled": "Dragging cancelled. Order #{number} stays in {column}."
+      }
     },
     "Header": {
       "breadcrumb": "Breadcrumb",

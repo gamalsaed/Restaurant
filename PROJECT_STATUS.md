@@ -1198,3 +1198,159 @@ Branch `feat/admin-operations-board`. **Uncommitted and not tested:** no tests, 
 - Each refresh makes one request per 100 orders, cancelled and rejected ones included.
 - "Back to orders" on an order opened from the board goes to the table. The browser's Back returns to the board.
 - The sidebar's "Demo environment" box still says the figures are samples, but the board shows real orders.
+
+---
+
+## 12. Operations Board Drag & Drop — TASK 01
+
+Branch `feat/operations-board-dnd`. **Uncommitted and not verified:** no tests, type check, lint, build, dev server or browser check ran (the task said not to). Section 11 is merged (PR #40).
+
+**What it does:** cards can be picked up and dropped on an allowed column, with visual feedback. A drop changes nothing: no request, no cache write, and the card goes back.
+
+### Files (in `src/app/[locale]/(admin)/admin/` unless noted)
+
+- New: `_components/board-dnd.tsx` (DndContext, columns, announcements), `_components/draggable-order-card.tsx`, `_components/order-drag-overlay.tsx`, `_hooks/use-board-dnd.ts` (sensors, snapshot, click guard, sideways scroll), `_utils/board-transitions.utils.ts`.
+- Changed: `_components/operations-board.tsx` (loading and error only now), `orders-column.tsx` (droppable, holds the `li`), `order-card.tsx` (`memo`, takes link props, `draggable={false}`), `_types/operations-board.types.ts`, `messages/{ar,en}.json` (`Admin.Board.dnd`), `package.json`, `package-lock.json`.
+
+### Dependency
+
+`@dnd-kit/core` 6.3.1 (installed with `--ignore-scripts`). No sortable preset. `@dnd-kit/utilities` comes with it and isn't used directly. Docs: https://dndkit.com/legacy/api-documentation/context-provider/dnd-context, /legacy/api-documentation/draggable/use-draggable, /api-documentation/draggable/drag-overlay, /api-documentation/sensors.
+
+### Allowed moves
+
+| From | To | Action |
+| --- | --- | --- |
+| `PENDING` | `IN_PROGRESS` | `accept` |
+| `IN_PROGRESS` | `OUT_FOR_DELIVERY` | `assign` |
+| `FAILED_DELIVERY` (open failure only) | `OUT_FOR_DELIVERY` | `reassign` |
+
+**Failed cards can't be dragged yet.** The list response has no latest attempt `status` or `resolution`, so an open failure looks the same as a closed one. `getBoardTransition(status, isFailureOpen)` allows it once that is known.
+
+### Click, touch and keyboard
+
+- Mouse: a drag starts after 8 px. Less than that is a click and opens the order.
+- Touch: hold for 250 ms (up to 8 px of movement). A swipe scrolls. No drag handle.
+- Keyboard: Space picks up, left and right arrows move between allowed columns, Space or Enter drops, Escape or Tab cancels. Enter on a card still opens the order.
+- dnd-kit hides the click that can follow a drag from React only, so `use-board-dnd.ts` also stops the browser from following the link.
+
+### Polling
+
+Polling keeps running. While a card is held, the board draws the orders and the error banner as they were at pick up. The copy is dropped on drop or cancel, and React Query's cache is never written. After a 401 or 403 the data is cleared, which removes the whole drag board and its copy. A window resize or a hidden tab cancels the drag.
+
+### Known limits
+
+- dnd-kit reads scroll positions left to right. The board's sideways scroll is done by hand for pointer and touch. With a keyboard, in Arabic, on a screen narrow enough to scroll, a column can stay off screen.
+- The card lists don't auto-scroll during a drag, the drop target is the whole column.
+- The board's notice still says the columns are for viewing only.
+
+### For TASK 02
+
+- Pass `onOrderDrop` to `BoardDnd`. It gets `{ orderId, from, to, action }` (`BoardDrop`).
+- Open the existing accept, assign and reassign flows with their confirmation. Don't move cards before the server answers.
+- Check the fresh order still has status `from`; it can change while the card is held.
+- Reassign needs the latest attempt id (`expectedAttemptId`) and whether it is still open, from the order details or a new list field.
+- Update the board's notice text and the "status has not changed" announcement.
+
+### Manual checks
+
+- [ ] Click opens the order; a drag, and Escape in the middle of a drag, don't.
+- [ ] Only the two allowed targets light up; delivered, out for delivery and failed cards don't drag.
+- [ ] A drop returns the card and sends no request (Network tab).
+- [ ] Phone: swipe scrolls the list and the board; hold picks up; no link preview menu.
+- [ ] Narrow screen in Arabic and English: the board scrolls at both edges during a drag.
+- [ ] Keyboard and screen reader: instructions and messages, focus stays on the card, Enter opens.
+- [ ] Hold a card for over 10 seconds while another admin changes orders: nothing moves until release.
+- [ ] Reduced motion: no tilt and no slide back.
+
+---
+
+## 13. Operations Board Drag & Drop — TASK 02
+
+Same branch, on top of TASK 01. **Uncommitted and not verified:** no tests, type check, lint, build, dev server or browser check ran (the task said not to). This replaces section 12 where it says a drop changes nothing, failed cards can't be dragged, and the notice is view only.
+
+**What it does:** a drop opens a dialog. The card moves only after the server saved the change and the board loaded again.
+
+| Drop | Dialog | Sends |
+| --- | --- | --- |
+| Pending → In progress | `accept-order-dialog` (new) | `accept` |
+| In progress → Out for delivery | the existing `DriverDialog` | `assign` |
+| Failed delivery → Out for delivery | the existing `DriverDialog` | `reassign` with `expectedAttemptId` |
+
+- **The details page had no accept confirmation**, it accepts with one click and still does. The board's confirmation is new.
+- **Check first:** each drop loads the order details again. The action must be in `getOrderActions`, the same rule as the page's buttons. All failed cards can be picked up, a closed failure is refused after the drop with the existing message.
+- **Reused:** `useAdminOrderActions` (no double sending, refresh of details and lists), `adminOrderDetailsOptions`, `DriverDialog` and its picker, `getOrderActions`, `getOrderActionProblem` and the existing `Actions` messages. No API, service or schema change.
+- **Moved:** the choice of the error message is now `getProblemMessage` in `orders/[orderId]/_utils/order-actions.utils.ts`, used by `order-actions.tsx` and the board. The page should behave as before.
+- **Cancel** (button or Escape) sends nothing. It's blocked while a request is on its way.
+- **Success:** the dialog closes and a toast says what happened.
+- **Refused driver:** the dialog stays, to choose another. **Changed by someone else:** the dialog closes with a toast and the board reloads. **No answer or server error:** the dialog stays with the message; if the order couldn't be reloaded, only "Check the order" is offered.
+- **Lost access (401/403):** the board is cleared and a toast says why.
+
+### Files (in `src/app/[locale]/(admin)/admin/` unless noted)
+
+- New: `_components/board-action-dialog.tsx`, `_components/accept-order-dialog.tsx`, `_hooks/use-board-action.ts`.
+- Changed: `_components/operations-board.tsx` (holds the dropped card), `order-card.tsx` (`data-order-id`, for focus), `_hooks/use-board-dnd.ts` (the click guard only blocks links), `_utils/board-transitions.utils.ts` (`getDropRefusal`), `_types/operations-board.types.ts`, `orders/[orderId]/_components/order-actions.tsx`, `orders/[orderId]/_utils/order-actions.utils.ts`, `messages/{ar,en}.json`.
+
+### Known limits
+
+- A closed failed delivery still looks draggable. Fixing it needs the latest attempt in the list response.
+- A failure closed by another admin while the dialog is open is found when you confirm, not before.
+- Rejecting, cancelling and closing a failure stay on the order's page.
+- The board shows the last 24 hours only, so an older order can't be dragged.
+
+### Manual checks
+
+- [ ] Accept: confirm moves the card right away; Back and Escape change nothing.
+- [ ] Assign: choose a driver, the card moves; a busy driver is refused and the dialog stays.
+- [ ] Reassign an open failure; a closed one shows the message and doesn't move.
+- [ ] Change the order in a second tab while the dialog is open.
+- [ ] Offline before confirming: a message, no move, "Check the order" works when back.
+- [ ] The details page still accepts, assigns, rejects and cancels as before.
+- [ ] Both languages, keyboard only and on a phone.
+- [ ] `npm test`, `npx tsc --noEmit`, `npx eslint src tests`.
+
+---
+
+## 14. Operations Board Drag & Drop — TASK 03
+
+Same branch, on top of TASK 02. **Tests written but not run.** No type check, lint, build, dev server or browser check ran either (the task said not to).
+
+### Fixed
+
+- **Order left the board:** an open dialog treated a missing order as unchanged. It now closes with a message. No data at all (loading, lost access) still means "unknown", and a failed refresh keeps the last data.
+- **Changed while held:** the drop is checked against the latest board before a dialog opens.
+- **Second send:** the confirm button could be pressed again while the dialog faded out after a success.
+- **Closing dialog:** it flashed "Checking the order…".
+- **Stuck drop:** an old cached "not found" could keep the dialog from ever opening.
+- **Offline check:** an endless spinner, now "couldn't check".
+- **Saved but board not refreshed:** the success message now says so.
+
+### Other admins
+
+The server decides (`409`, `401`, `403`), nothing is retried. On the screen, `getDropEnd` closes the dialog when the board or the details show another status, a closed failure, a newer attempt, a missing order or lost access. A refused driver keeps the dialog open.
+
+### Polling
+
+No change to polling. Data keeps loading during a drag, the board draws the copy from pick up, and shows the latest data right after. A saved action cancels an older poll and loads again.
+
+### Files (in `src/app/[locale]/(admin)/admin/` unless noted)
+
+- Changed: `_utils/board-transitions.utils.ts` (`getBoardDrop`, `getBoardChange`, `getDropEnd`), `_hooks/use-board-action.ts`, `_hooks/use-board-dnd.ts`, `_components/operations-board.tsx`, `_components/board-dnd.tsx`, `_types/operations-board.types.ts`, `messages/{ar,en}.json` (`Admin.Board.actions.left`).
+- New: `tests/operations-board.test.mjs`.
+
+### Known limits
+
+- A failure closed or repeated by another admin doesn't change the card, so an open dialog learns it on confirm or when the window gets focus again.
+- The driver list doesn't poll. A driver who became busy is refused on confirm.
+- There is no browser DOM in the tests: mouse, touch and keyboard sensing, toasts, focus and the fade-out guard need a manual check.
+
+### Manual checks
+
+- [ ] Two browsers: drag a pending order, accept or reject it in the other, then drop.
+- [ ] Open the assign dialog, assign in the other browser, wait for the next refresh.
+- [ ] Reassign dialog open, close the failure in the other browser, confirm.
+- [ ] Choose a driver, give them another order in the other browser, confirm.
+- [ ] Sign out or remove the admin role in another tab, then confirm.
+- [ ] Double-click confirm, also while the dialog is closing: one request in the Network tab.
+- [ ] Offline before the drop, and between confirm and the answer.
+- [ ] Start a keyboard drag, click a sidebar link, come back: no card left floating.
+- [ ] `npm test`, `npx tsc --noEmit`, `npx eslint src tests`.
