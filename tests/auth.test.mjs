@@ -220,9 +220,11 @@ test("admin endpoints are for admins only", async () => {
     assert.equal((await setRole((await signUp({ role: "driver" })).bearer)).status, 403);
 
     const admin = await signUp({ role: "admin" });
-    const ban = await authApi("POST", "/admin/ban-user", { headers: admin.bearer, body: { userId: target.id } });
+    // Customers are suspended from the customers page, so the built-in ban is only for the other accounts
+    const driver = await signUp({ role: "driver" });
+    const ban = await authApi("POST", "/admin/ban-user", { headers: admin.bearer, body: { userId: driver.id } });
     assert.equal(ban.status, 200);
-    await expectAllRefused(target.bearer, 401);
+    await expectAllRefused(driver.bearer, 401);
 });
 
 test("usernames can't be looked up in public", async () => {
