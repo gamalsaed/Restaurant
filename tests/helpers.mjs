@@ -43,7 +43,7 @@ export const place = { label: "Home", formattedAddress: "12 Test Street", latitu
 export const details = { buildingNumber: "", floor: "", apartment: "", landmark: "", deliveryNotes: "" };
 let count = 0;
 
-async function send(route, method, url, { headers = {}, body, text, params } = {}) {
+export async function send(route, method, url, { headers = {}, body, text, params } = {}) {
     const request = new NextRequest(`http://localhost:3000/api${url}`, {
         method,
         headers: { ...(body && { "content-type": "application/json" }), ...headers },

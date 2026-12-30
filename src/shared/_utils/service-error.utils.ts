@@ -33,6 +33,13 @@ export type DriverConflictCode =
 // The database was busy and nothing was saved. The same order can be sent again
 export type OrderConflictCode = "ORDER_NOT_SAVED";
 
+// Only from an admin editing or closing a customer's account
+export type CustomerConflictCode =
+  | "CUSTOMER_CHANGED"
+  | "CUSTOMER_NOT_EDITABLE"
+  | "CUSTOMER_INVALID_TRANSITION"
+  | "CUSTOMER_HAS_ACTIVE_ORDERS";
+
 // The request is fine, but what is saved now doesn't allow it
 export class ConflictError extends Error {
   constructor(
@@ -40,6 +47,7 @@ export class ConflictError extends Error {
       | ConflictCode
       | DriverConflictCode
       | OrderConflictCode
+      | CustomerConflictCode
       | CategoryConflictCode
       | ProductConflictCode,
     message: string,
@@ -64,6 +72,7 @@ const checkoutMessages = {
   INVALID_EXTRA: "An extra can't be added to this product",
   INVALID_QUANTITY: "The quantity is not valid",
   INVALID_CHECKOUT_TOTAL: "The total is not valid",
+  ACCOUNT_NOT_ACTIVE: "This account can't place orders",
 };
 
 export type CheckoutErrorCode = keyof typeof checkoutMessages;

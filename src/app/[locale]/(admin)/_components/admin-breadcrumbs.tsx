@@ -24,6 +24,7 @@ export function AdminBreadcrumbs() {
   // The name of a page inside one of the sidebar's pages
   let innerPage: string | undefined;
   if (pathname.startsWith("/admin/orders/")) innerPage = t("Orders.Details.title");
+  else if (pathname.startsWith("/admin/customers/")) innerPage = t("Customers.Details.title");
   else if (pathname === "/admin/menu/new") innerPage = t("Products.Form.newTitle");
   else if (pathname.startsWith("/admin/menu/")) innerPage = t("Products.Form.editPage");
 

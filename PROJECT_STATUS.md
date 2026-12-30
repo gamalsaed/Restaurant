@@ -1442,3 +1442,421 @@ No change to polling. Data keeps loading during a drag, the board draws the copy
 - [ ] Offline before the drop, and between confirm and the answer.
 - [ ] Start a keyboard drag, click a sidebar link, come back: no card left floating.
 - [ ] `npm test`, `npx tsc --noEmit`, `npx eslint src tests`.
+
+---
+
+## 15. Admin Customers Management — TASK 01: Listing API
+
+**Written, not tested.** No tests, type check, lint, build, server or database command ran (the task said not to). Backend only.
+
+### Endpoint
+
+`GET /api/admin/customers`, admins only (`requireAdmin`). `Cache-Control: private, no-store` on every answer. `401`, `403`, `400` with `fields`, `500`.
+
+| Parameter | Rules |
+| --- | --- |
+| `page` | default 1 |
+| `limit` | default 10, at most 100 |
+| `search` | name, email or phone, part of the text, any case, trimmed, at most 100 |
+| `status` | `ACTIVE` or `SUSPENDED`, omitted for all |
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "…", "number": 1, "name": "…", "email": "…", "phoneNumber": null,
+      "accountStatus": "ACTIVE", "ordersCount": 0, "lastOrderAt": null,
+      "createdAt": "2026-12-30T10:00:00.000Z"
+    }
+  ],
+  "pagination": { "page": 1, "limit": 10, "total": 1, "totalPages": 1, "hasNextPage": false, "hasPreviousPage": false },
+  "statistics": { "totalCustomers": 1, "activeCustomers": 1, "suspendedCustomers": 0 }
+}
+```
+
+### Rules
+
+- **Customer:** has the role `user` (also inside `"user,admin"`) and isn't archived.
+- **Suspended:** `banned` with no end date, or one that hasn't passed. Everyone else is active, ended bans included.
+- **Statistics:** all customers, whatever the parameters. `activeCustomers` is the total minus the suspended.
+- **Order:** newest account first, then the higher number.
+- **Queries:** one `RepeatableRead` transaction. `select` only, a relation count for `ordersCount`, one `groupBy` for the page's `lastOrderAt`, and counts in the database.
+
+### Files
+
+- New: `src/app/api/admin/customers/route.ts`, `src/features/admin-customers/` (`_schemas`, `_services`, `_types`).
+- Changed: `src/lib/permissions.ts`. The role and ban conditions of `activeWithRole` are now `withRole`, `withoutActiveBan` and `withActiveBan`, and `isAccountBlocked` takes an optional time. Existing callers get the same results.
+- Reused: `pageFields`, `getPagination` and `Pagination` from `admin-orders`.
+
+### Known limits
+
+- Search doesn't match Arabic spelling variants (`أ` and `ا`), Arabic digits or `+20` phone numbers, and `CUS-001` isn't searchable.
+- No index helps the search or the newest-first order. Fine for a small customer list.
+- An account that is both admin and customer is listed.
+
+### To test
+
+- Guest, customer, driver and banned admin are refused.
+- Drivers, admins and archived accounts are left out; `"user,admin"` is in.
+- Ended, running and endless bans, in rows, filter and statistics.
+- A customer without orders; counts and last date with several.
+- Search with `%` and `_`, search plus status, pages and ties.
+
+## 16. Admin Customers Management — TASK 02: Table UI & API Integration
+
+**Checked by the user**, who reported the listing page working before Task 03. Claude ran no tests, type check, lint, build or browser check.
+
+### Page
+
+`/admin/customers`: statistics cards, search and account status filter, table, pagination and the order records notice. There is no "Add customer" button, customers register themselves. The sidebar entry was already there.
+
+### Behavior
+
+- **URL:** `page` and `status` are in it, and Back and Forward follow them. The search text is **not**, so names, emails and phones stay out of the browser history (same rule as orders). A refresh clears the search.
+- **Search:** waits 400 ms, at most 100 characters. A new search or filter goes back to page 1.
+- **Query:** key `["admin", userId, "customers", "list", filters]`. The request is canceled when the key changes. No polling.
+- **While loading:** another page of the same list keeps the old rows, faded. Another search or filter shows skeleton rows, and the statistics stay.
+- **Errors:** a message with a retry button, and "—" in the cards without data. A `401` or `403` removes this admin's cached data.
+- **Empty:** separate messages for no customers, no matches and a page past the end ("previous" goes to the last page).
+- **Columns:** the id is `CUS-001` made from `number`. Missing phone or last order is "—". Dates use the restaurant's time zone, with the year only for older ones. Long names and emails are cut, the full text is in the title.
+- **View button:** opens the details page (Task 03).
+- **Phones:** the table scrolls sideways inside its own box.
+- **Card captions:** the design's sample captions were replaced with real text (today's date, "can sign in and order"). "Can be reactivated" is kept from the design, but reactivating isn't built yet.
+
+### Files
+
+- New page: `src/app/[locale]/(admin)/admin/customers/` (`page.tsx`, `_components`, `_types`).
+- New in `src/features/admin-customers/`: `_hooks` (query and URL filters), `_services/admin-customers-client.service.ts`, `_utils` (query keys, URL parsers, customer code).
+- Changed: `messages/ar.json` and `messages/en.json` (`Admin.Customers`).
+- Reused: `DataTable` and its pagination, `movePagination`, `hideDataOnAccessError`, `shouldRetry`, `searchDelay`, `pageFields`, `getAdmin`, `getRestaurantSettings`.
+- The API, its service, permissions and the database schema were not changed by this task.
+
+### To check
+
+- Arabic and English, phone, tablet and desktop, no sideways scroll on the whole page.
+- Search, filter, pages, Back and Forward, clear filters.
+- A customer without a phone or orders, long names and emails, ids past 999.
+- Offline, a failed request, and an admin who loses access while the page is open.
+
+## 17. Admin Customers Management — TASK 03: Customer Details
+
+**Reviewed by the user.** Claude ran no tests, type check, lint, build or browser check. Read-only.
+
+### Endpoints
+
+Both are admins only (`requireAdmin`), with `Cache-Control: private, no-store` on every answer. `[customerId]` is `User.id`. `401`, `403`, `400` for a bad id or page, `404`, `500`.
+
+`GET /api/admin/customers/[customerId]`
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "…", "number": 24, "name": "…", "email": "…", "phoneNumber": null,
+    "accountStatus": "ACTIVE", "createdAt": "2026-12-30T10:00:00.000Z",
+    "addresses": [
+      { "id": "…", "label": "…", "formattedAddress": "…", "buildingNumber": null, "floor": null,
+        "apartment": null, "landmark": null, "deliveryNotes": null }
+    ]
+  }
+}
+```
+
+`GET /api/admin/customers/[customerId]/orders?page=1&limit=5` (`limit` 5 by default, at most 100)
+
+```json
+{
+  "success": true,
+  "data": [{ "id": "…", "number": 1042, "status": "PENDING", "createdAt": "2026-12-30T10:00:00.000Z" }],
+  "pagination": { "page": 1, "limit": 5, "total": 1, "totalPages": 1, "hasNextPage": false, "hasPreviousPage": false }
+}
+```
+
+### Rules
+
+- **Eligibility:** the listing's own rule, role `user` (also inside `"user,admin"`) and not archived. Suspended customers open too. Anyone else is a `404`, on both endpoints.
+- **Addresses:** the customer's current `Address` rows through `getCustomerAddresses`, oldest first like their account page. No map position or delivery fee in the answer.
+- **Orders:** by `Order.customerId` only, every status, newest first then the higher number, one `RepeatableRead` transaction.
+
+### Page
+
+`/admin/customers/[customerId]`: header, then personal information, order history and saved addresses in one card, with the account card beside it (below it under `xl`).
+
+- Profile and orders are separate queries, so changing the order page doesn't load the profile again. A failed order request leaves the profile on screen.
+- "Back to list" keeps the list's page and status, which travel in the URL. The search text never does.
+- An order row opens the existing order page. The order history page is local state, not in the URL.
+- **Disabled, for later tasks:** edit details, reset password, temporary password, suspend, reactivate, archive. They can be focused, and say they aren't available yet.
+- The breadcrumb reads Admin › Customers › Customer details, like an order's page. The design shows the name there.
+
+### Files
+
+- New: `src/app/[locale]/(admin)/admin/customers/[customerId]/`, `src/app/api/admin/customers/[customerId]/`, `src/features/admin-customers/_hooks/use-admin-customer.ts`, `customers/_components/account-badge.tsx`.
+- Changed: `admin-customers` schema, types, service, client service, query keys and URL utils; the customers table (the View button is a link now); the breadcrumbs; both message files; a comment in `address.service.ts`.
+- Reused: `requireAdmin`, `handleApiError`, `recordIdSchema`, `getPagination`, `getCustomerAddresses`, `getCustomerCode`, `OrderSection`, `DetailRow`, `useOrderFormat`, `getOrderHref`, `DataTablePagination`, `movePagination`, `hideDataOnAccessError`, `shouldRetry`.
+
+### Known limits
+
+- The order page's own back button goes to the orders list, not to the customer. The browser's Back returns to the customer.
+- A search isn't in the URL. If it is lost, "Back to list" opens the same page number of the list without the search.
+- A status is shown as text, as in the design, not as a badge.
+
+### To test
+
+- Guest, customer, driver and banned admin are refused on both endpoints.
+- A driver's, an admin's, an archived and a missing id give `404`; a bad id gives `400`.
+- Orders of another customer with the same name or phone don't show.
+- No orders, more than 5, a page past the end; no addresses, only some address fields; no phone.
+- Arabic and English, phone, tablet and desktop.
+
+## 18. Admin Customers Management — TASK 04: Edit Customer Information
+
+**Reviewed by the user. Not tested.** No tests, type check, lint, build, dev server, browser or database command ran (the task said not to). This changes a protected operation, so AGENTS.md section 5 still needs its tests.
+
+### Endpoint
+
+`PATCH /api/admin/customers/[customerId]`, `requireAdminMutation`, `Cache-Control: private, no-store`. `GET` is unchanged.
+
+```json
+{ "name": "…", "phoneNumber": "01012345678", "expected": { "name": "…", "phoneNumber": null } }
+```
+
+`name` and `phoneNumber` are only sent when changed, at least one of them. `expected` is what the admin saw, and is required.
+
+`200`: `{ "success": true, "data": { "id": "…", "name": "…", "phoneNumber": "…" } }`
+
+| Status | When |
+| --- | --- |
+| `400` | bad id, bad JSON, unknown field, wrong type, bad value, nothing to change |
+| `401`, `403` | not signed in, not an active admin, untrusted origin |
+| `404` | missing, archived, or not a customer |
+| `409` `CUSTOMER_CHANGED` | name or phone differ from `expected` |
+| `409` `CUSTOMER_NOT_EDITABLE` | the account has another role besides `user` |
+| `415` | not `application/json` |
+
+### Rules
+
+- **Validation:** the sign-up, profile and checkout rules (`customerContactSchema`): name trimmed, at least 3; Egyptian mobile `01[0125]` and 8 digits. Names also refuse control characters. A phone can be added or changed, never removed. The form only checks the field that changed, so an old value doesn't block the other one.
+- **Eligibility and concurrency:** one `updateManyAndReturn` whose `where` has the id, role exactly `user`, not archived, not the admin's own id, and the expected name and phone. So all of it holds at the moment of writing. Suspended customers can be edited.
+- **Why not Better Auth:** `auth.api.adminUpdateUser` can't add these conditions to the write. `auth.ts` is unchanged; its name and phone hook doesn't run here, and the same rules are checked by the schema.
+- **Orders:** only `User.name` and `User.phoneNumber` are written. `Order.customerName`, `Order.customerPhone`, `OrderAddress`, items, totals, events and saved addresses are not touched. New orders take the new values through checkout.
+- **Cache:** the answer is put into the profile query, then the profile and all of this admin's customer lists are refreshed. Order history isn't. No optimistic update, no automatic retry.
+
+### Dialog
+
+- The form keeps the values it opened with. If the customer changes meanwhile, saving is blocked until "Load latest details", which replaces what was typed.
+- It can't be closed while saving. Save is off until something changes.
+- Only "Edit details" is enabled. The other five actions are still disabled.
+
+### Files
+
+- New: `use-update-customer.ts`, `edit-customer-dialog.tsx`, `edit-customer-form.tsx`.
+- Changed: `admin-customers` schema, types, service, client service, query keys and `customer.utils.ts`; the `[customerId]` route; the account card, details component and its types; both message files; `service-error.utils.ts` (two conflict codes).
+
+### Known limits
+
+- The customer's own profile form has no conflict check. One they already had open can replace the admin's change.
+- No history of who changed a profile.
+- Accounts like `"user,admin"` still show an enabled button, since `GET` doesn't send the role. Saving explains why it's refused.
+- Names have no maximum length, the same as sign-up.
+
+### To test
+
+- Guest, customer, driver, banned admin and an untrusted origin are refused.
+- `role`, `email` and other fields give `400`; admin, driver, `"user,admin"` and archived accounts are not changed.
+- Name only on a customer without a phone; removing a phone; two admins editing the same customer.
+- Past orders keep the old name and phone, a new order gets the new ones.
+- The list and its search show the new name; offline save; Arabic and English, phone and desktop.
+
+## 19. Admin Customers Management — TASK 05: Account Lifecycle
+
+**Written, not tested.** No tests, type check, lint, build, dev server, browser or database command ran (the task said not to). This changes protected operations, sign-in and checkout; its tests are in section 20. No schema change, migration or new package.
+
+### States
+
+| Status | Stored as |
+| --- | --- |
+| `ARCHIVED` (wins) | `archivedAt` set |
+| `SUSPENDED` | `banned`, with no `banExpires` or one still ahead |
+| `ACTIVE` | neither |
+
+| Action | From | To | Writes |
+| --- | --- | --- | --- |
+| suspend | active | suspended | `banned: true`, `banReason`, `banExpires: null` |
+| reactivate | suspended | active | all three cleared |
+| archive | active, suspended | archived | `archivedAt: now`, the ban is kept |
+| restore | archived | what the ban says | `archivedAt: null` |
+
+### Endpoints
+
+`POST /api/admin/customers/[customerId]/suspend`, `/reactivate`, `/archive`, `/restore`. `requireAdminMutation`, `Cache-Control: private, no-store`, strict body: `{ "expected": { "version", "status", "isSuspended" } }`, and suspend also takes `reason` (trimmed, 1 to 500).
+
+`200`: `{ "success": true, "data": { "id": "…", "accountStatus": "SUSPENDED", "version": "2026-12-30T10:00:00.000Z" } }`
+
+| Status | When |
+| --- | --- |
+| `400` | bad id or JSON, unknown field, missing or bad reason |
+| `401`, `403` | not signed in, not an active admin, untrusted origin |
+| `404` | missing, or not a customer |
+| `409` `CUSTOMER_NOT_EDITABLE` | another role besides `user`, or the admin's own account |
+| `409` `CUSTOMER_CHANGED` | the account differs from `expected` |
+| `409` `CUSTOMER_INVALID_TRANSITION` | the status no longer allows the action |
+| `409` `CUSTOMER_HAS_ACTIVE_ORDERS` | archive with orders still open |
+| `415` | not `application/json` |
+
+Changed `GET` answers: the list takes `status=ARCHIVED` (without a status, archived ones are left out, and the statistics never count them). One customer and their orders now open when archived too, and the customer has `suspension`, `archivedAt` and `canManage`. The role itself isn't sent. `PATCH` still gives `404` for an archived customer.
+
+### Sessions
+
+- Every action deletes all of the customer's sessions in the same transaction as the change, so cookies and Bearer tokens on every device stop together. Reactivate and restore do it too.
+- Sessions are only in the database (no cookie cache or secondary storage), and every protected request checks ban and archive again.
+- New in `auth.ts`: `session.create.after` reads the account again and removes a session saved while it was being closed. No change to providers, plugins, trusted origins or tokens.
+
+### Active orders
+
+`PENDING`, `IN_PROGRESS`, `OUT_FOR_DELIVERY`, and `FAILED_DELIVERY` without a `CLOSED` attempt block archiving. `DELIVERED`, `REJECTED`, `CANCELLED` and closed failures don't. No order is changed.
+
+### Concurrency
+
+- Each action locks the customer's row (`FOR UPDATE`), then reads and checks it. Two admins, or archive against reactivate, run one after the other and the second gets a `409`. Role changes and profile edits wait too.
+- `placeOrder` now takes a shared lock on the customer and checks the account inside its transaction. Either the order is saved first and archive sees it, or the order is refused (`ACCOUNT_NOT_ACTIVE`, `422`).
+
+### Outdated confirmations
+
+Added after review: a dialog opened on a suspended customer could still archive them after they were reactivated in another tab.
+
+- **Version:** `User.updatedAt` as an ISO date with milliseconds, sent by the details `GET` as `version`. No schema change.
+- **Server:** after the row lock, `expected` is compared with the saved version, the status now, and whether a ban is running now. Any difference gives `409 CUSTOMER_CHANGED` before anything is written or any session is removed. The last two catch a temporary ban that ended without the row changing, also on an archived account.
+- **Dialog:** keeps a copy of the account from the moment it opened, and shows that copy, including its status. A background refresh never replaces it.
+- **Conflict:** when the server refuses, or a refresh already shows a change, the confirm button goes away and the profile and lists are refreshed. "Review latest details" takes the new copy and empties the form, so it has to be confirmed again.
+- **Edit details:** `PATCH` now also answers with `version`, `accountStatus` and `suspension`, so the cache doesn't keep an old version, or a new one next to an old status.
+- Any change to the user row refuses the action, also one that has nothing to do with the status, such as a new name.
+
+### Page and cache
+
+- Archive asks for a checkbox. Restore shows the status it will come back with. No dialog closes while saving.
+- After a lost or failed answer, "Check the account" reloads it before anything can be sent again.
+- Archive and restore drop this admin's cached lists, so nobody shows in the wrong one. Suspend and reactivate refresh them. The profile is updated from the answer, order history isn't loaded again. No automatic retry or polling.
+- Archive goes back to the list with its page and status.
+
+### Files
+
+- New: the four routes; `use-account-action.ts`; `account-action-dialog.tsx`, `account-action-form.tsx`, `customer-account-notice.tsx`.
+- Changed: `admin-customers` schema, types, service, client service and `customer.utils.ts`; the `[customerId]` route; account badge, account card, details, edit dialog and types; `auth.ts`; `place-order.service.ts`; checkout's `place-order.utils.ts`; `service-error.utils.ts`; both message files.
+
+### Known limits
+
+- The version only moves when the row is saved through Prisma, which sets `updatedAt`. A change made by hand in SQL is only noticed if it changes the status or the ban.
+- Better Auth's admin endpoints and its ended-ban clearing were dealt with in section 20.
+- A request that passed the sign-in check just before a suspension or archive can still finish, for example saving an address. Only placing an order is checked again.
+- Only the last suspension reason is kept, and there is no history of who did what.
+- Restoring keeps a temporary ban's end date, so one that ended meanwhile comes back active.
+- Reset password and temporary password were removed in section 20.
+
+### To test
+
+- Guest, customer, driver, banned admin and an untrusted origin are refused on all four endpoints.
+- Admin, driver, `"user,admin"` and own account are not changed; wrong transitions give `409`.
+- Old cookies and Bearer tokens fail after each action, and still after reactivate and restore; a suspended or archived account can't sign in.
+- Archive with each order status, including a failed delivery before and after closing it.
+- A dialog left open while another tab reactivates, suspends or renames the customer, and while a temporary ban ends; a missing or old `expected` gives `400` or `409` and keeps the sessions.
+- Together: two admins; checkout against archive; sign-in against suspend. PGlite runs one connection, so the locks need a real PostgreSQL to be tried.
+- Sign-up with an archived account's email is refused.
+- Filter, statistics, dialogs, a lost answer, last row of a page archived; Arabic and English, keyboard, phone and desktop.
+
+## 20. Admin Customers Management — TASK 06: Final corrections and tests
+
+**The owner ran the tests afterwards: see section 21.** While writing this, no test, type check, lint, build, dev server, browser or database command ran (the task said not to). Only `node --check` (a syntax parse) on the new test files and `git diff --check`. No schema change, migration or new package.
+
+### Fixed
+
+- **Better Auth's admin endpoints** could ban, unban and edit customers around the customer rules.
+- **Ended temporary ban:** the admin plugin clears it at sign-in without checking again as it writes, so it could undo a suspension saved in the same moment.
+- **Password placeholders:** "Reset password" and "Set temporary password" are gone, with their three message keys. Forgot, reset and change password are unchanged.
+- The "account changed" message now says another administrator changed it. The check itself is the one from section 19.
+- The loading placeholder now shows four account buttons, not six.
+
+### Auth changes (`src/lib/auth.ts`)
+
+| Change | Why |
+| --- | --- |
+| `disabledPaths`: `/admin/remove-user`, `/admin/set-user-password`, `/admin/impersonate-user` | Nothing calls them. Customers are never deleted, admins don't manage passwords, and impersonation skips every account rule |
+| `databaseHooks.user.update.before` refuses `/admin/ban-user`, `/admin/unban-user` and `/admin/update-user` when the target's role is `user` | Customers have their own endpoints. Drivers and admins have none, so these still work for them |
+| An ended ban is cleared by our own conditional write before the plugin looks at it (moved in section 21) | The plugin then has nothing to write |
+
+**Left on for your review:** `/admin/set-role` and `/admin/create-user` (the only way to make drivers and admins, the app has no page for it), and the list, get, permission and session endpoints. `set-role` can change a customer's role, and `create-user` can create any account.
+
+Docs used: [options](https://www.better-auth.com/docs/reference/options#disabledpaths), [hooks](https://www.better-auth.com/docs/concepts/hooks), [database hooks](https://www.better-auth.com/docs/concepts/database#database-hooks), [admin plugin](https://www.better-auth.com/docs/plugins/admin). They don't cover the order of plugin hooks against ours, or ended bans; that part was read from the installed 1.7 code.
+
+### Tests (110 new)
+
+| File in `tests/` | Tests | Covers |
+| --- | --- | --- |
+| `admin-customers-list.test.mjs` | 11 | access, filters, search, pages, order, statistics |
+| `admin-customer-details.test.mjs` | 10 | fields, 404 and 400, addresses, order history |
+| `admin-customer-edit.test.mjs` | 11 | validation, who can be edited, stale form, snapshots |
+| `admin-customer-accounts.test.mjs` | 23 | lifecycle, active orders, stale confirmations |
+| `admin-customer-sessions.test.mjs` | 15 | sessions, sign-in, passwords, built-in endpoints, ended ban |
+| `admin-customers-client.test.mjs` | 21 | URLs, cache, cancel, both mutations |
+| `admin-customers-ui.test.mjs` | 11 | pages drawn in Arabic and English |
+| `admin-customers-dialog.test.mjs` | 8 | double clicks, stale and lost answers, messages |
+
+- Shared calls are in `admin-customers.helpers.mjs`.
+- `helpers.mjs`: `send` is now exported.
+- `auth.test.mjs`: "admin endpoints are for admins only" now bans a driver, because banning a customer there is refused on purpose.
+
+### Known limits
+
+- PGlite has one connection. These still need several connections on a real PostgreSQL: two admins at once, checkout against archive, sign-in against suspend, and sign-in's ended-ban clearing against suspend.
+- The ended-ban tests replace internal Better Auth methods. An upgrade can break them, and they say so when it does.
+- A request that passed the sign-in check just before a suspension or archive can still finish, for example saving an address. Only placing an order is checked again.
+- The version is `updatedAt`, which Prisma sets. A change made by hand in SQL is only noticed if it changes the status or the ban.
+- Only the last suspension reason is kept, and there is no history of who did what.
+- Without a browser, the UI tests can't cover focus, keyboard, layout or a real click.
+
+### Manual checks
+
+- [ ] `npm test`, `npx next typegen`, `npx tsc --noEmit`, `npx eslint src tests`, `npm run build`.
+- [ ] The account card has no password buttons, in Arabic and English, on a phone and a desktop.
+- [ ] Open "Archive" on a suspended customer, reactivate them in another tab, confirm: nothing changes, the message shows, and "Review latest details" asks again.
+- [ ] Suspend a customer who is signed in on another browser: they are signed out and can't sign in. Reactivate: a new sign-in works.
+- [ ] Archiving is refused with an open order, and allowed once it is delivered, cancelled or closed. Restore brings back the earlier status.
+- [ ] A customer can still use "forgot password" and change their password, and the email arrives.
+- [ ] A driver can still sign in with a username.
+
+---
+
+## 21. Admin Customers Management — Final correction: ended-ban cleanup timing
+
+**Written, not run.** The owner's last run was before this correction: **756 of 756 tests passed**, and TypeScript and ESLint passed. Since then only `node --check` on the changed test file and `git diff --check`. No schema change, migration or new package.
+
+### Problem
+
+The ban clearing added in section 20 ran in `hooks.before`, before the password was checked. A wrong password (`401`) still cleared an ended ban and moved `updatedAt`, also on archived accounts. The owner reproduced it with an integration check.
+
+### Fix (`src/lib/auth.ts`)
+
+- `hooks.before` is gone. The clearing now runs in `session.create.before`, which Better Auth only reaches after the password is verified.
+- It sits in a small server-only plugin, `account-rules`, placed before `admin()`. Plugin database hooks run in `plugins` order and before ours, so this is the only place ahead of the admin plugin's own unconditional clearing. It has no endpoints, so `auth-clinet.ts` needs nothing.
+- It is still one conditional write (`banned`, `banExpires` in the past, not archived), so a newer suspension is never overwritten.
+- The archived check moved there too. Before, the admin plugin could clear an archived account's ended ban and only then was the sign-in refused.
+- Every new session goes through it, so the change-password case listed in section 20 is covered as well.
+- Sessions, cookies, Bearer tokens, revocation and `dropBlockedSession` are unchanged.
+
+Docs: [plugins](https://www.better-auth.com/docs/concepts/plugins) (`id`, `init` returning options) and [database hooks](https://www.better-auth.com/docs/concepts/database#database-hooks). **Neither says in which order hooks run.** That was read from the installed 1.7.31 code (`context/helpers.mjs`, `db/with-hooks.mjs`). An upgrade could change it; the archived and newer-suspension tests are there to catch that.
+
+### Tests added (`tests/admin-customer-sessions.test.mjs`)
+
+- A wrong password on an ended ban, and on an archived account with one: `401`, every column and the sessions unchanged.
+- The right password on an archived account (ended, permanent, running or no ban): `403`, nothing changed.
+- A running ban: nothing changed, with the right and the wrong password.
+- An ended ban: signs in, is cleared, and the new cookie and Bearer token work.
+- Drivers still sign in by username.
+- A suspension saved right after the password check stays. The older test, where it lands inside the admin plugin's read, is kept.
+
+All of them run with email and username sign-in. Two older tests in that file now check more than before; none checks less.
+
+### To check
+
+- [ ] `npm test`, `npx tsc --noEmit`, `npx eslint src tests`.
+- [ ] A customer whose temporary suspension has ended can sign in.

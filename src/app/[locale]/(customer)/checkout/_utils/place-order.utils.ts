@@ -28,6 +28,7 @@ const refusals: Record<RefusalCode, "/cart" | "/account/profile" | "/add-new-add
   INVALID_EXTRA: "/cart",
   INVALID_QUANTITY: "/cart",
   INVALID_CHECKOUT_TOTAL: "/cart",
+  ACCOUNT_NOT_ACTIVE: null,
 };
 
 export type PlaceOrderProblem =

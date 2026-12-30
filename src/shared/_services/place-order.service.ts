@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
-import { activeWithRole } from "@/lib/permissions";
+import { activeWithRole, isAccountBlocked } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 import type { CheckoutItem } from "../_types/checkout.types";
 import type { PlacedOrder, PlaceOrderRequest } from "../_types/place-order.types";
@@ -54,6 +54,17 @@ async function getOpenRestaurant(tx: Prisma.TransactionClient) {
   return settings;
 }
 
+// The session was checked before this, but an admin may be closing the account right now.
+// The lock makes a suspension or an archive wait for this order, or this order wait for it
+async function lockActiveCustomer(tx: Prisma.TransactionClient, customerId: string) {
+  await tx.$queryRaw`SELECT "id" FROM "user" WHERE "id" = ${customerId} FOR SHARE`;
+  const account = await tx.user.findUnique({
+    where: { id: customerId },
+    select: { banned: true, banExpires: true, archivedAt: true },
+  });
+  if (!account || isAccountBlocked(account)) throw new CheckoutError("ACCOUNT_NOT_ACTIVE");
+}
+
 // Slugs have no column, so every field is written out
 const toOrderItem = (item: CheckoutItem) => ({
   productId: item.productId,
@@ -97,6 +108,7 @@ async function createOrder(
   tx: Prisma.TransactionClient,
   { customerId, submissionKey, input }: PlaceOrderRequest,
 ): Promise<PlacedOrder> {
+  await lockActiveCustomer(tx, customerId);
   const { minimumOrderAmount, notifyNewOrders } = await getOpenRestaurant(tx);
   const checkout = await validateAndPriceCheckout({ customerId, input }, tx);
 

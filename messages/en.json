@@ -321,7 +321,8 @@
         "cartChanged": "Your cart changed in another tab. Check the summary, then confirm again.",
         "unconfirmed": "Your last order may have reached us.",
         "tooManyUnconfirmed": "We still don’t know if your last few orders reached us. Contact the restaurant before you send another one.",
-        "unsupported": "This browser can’t send orders safely. Update it or use another one."
+        "unsupported": "This browser can’t send orders safely. Update it or use another one.",
+        "ACCOUNT_NOT_ACTIVE": "Your account can't place orders right now. Please contact the restaurant."
       }
     },
     "validation": {
@@ -1413,6 +1414,203 @@
         "discardText": "Your unsaved changes will be lost.",
         "discard": "Discard changes",
         "keepEditing": "Keep editing"
+      }
+    },
+    "Customers": {
+      "title": "Customer management",
+      "subtitle": "Manage accounts and access",
+      "noticeTitle": "Order records are kept",
+      "noticeText": "Suspending a customer's account doesn't delete their past orders. The order records are kept.",
+      "Statistics": {
+        "label": "Account statistics",
+        "total": "Total accounts",
+        "totalNote": "As of {date}",
+        "active": "Active accounts",
+        "activeNote": "Can sign in and order",
+        "suspended": "Suspended accounts",
+        "suspendedNote": "Can be reactivated"
+      },
+      "Filters": {
+        "label": "Customer filters",
+        "clear": "Clear filters",
+        "search": "Search",
+        "searchPlaceholder": "Name, phone number or email",
+        "clearSearch": "Clear search",
+        "status": "Account status",
+        "allStatuses": "All statuses"
+      },
+      "Status": {
+        "ACTIVE": "Active",
+        "SUSPENDED": "Suspended",
+        "ARCHIVED": "Archived"
+      },
+      "Table": {
+        "label": "Customers",
+        "number": "Customer ID",
+        "name": "Full name",
+        "email": "Email",
+        "phone": "Phone",
+        "account": "Account",
+        "ordersCount": "Orders",
+        "lastOrder": "Last order",
+        "createdAt": "Registered",
+        "actions": "Actions",
+        "view": "View",
+        "viewCustomer": "View customer {name}",
+        "noCustomers": "No customers yet.",
+        "noMatches": "No customers match the search or filters.",
+        "emptyPage": "There are no customers on this page.",
+        "error": "We couldn't load the customers. Please try again."
+      },
+      "Details": {
+        "title": "Customer details",
+        "profile": "Customer profile",
+        "subtitle": "Customer · <ltr>{code}</ltr>",
+        "backToList": "Back to list",
+        "loading": "Loading the customer…",
+        "Personal": {
+          "title": "Personal information",
+          "name": "Name",
+          "email": "Email",
+          "phone": "Phone",
+          "createdAt": "Created"
+        },
+        "Orders": {
+          "title": "Order history",
+          "loading": "Loading the orders…",
+          "empty": "This customer has no orders yet.",
+          "emptyPage": "There are no orders on this page.",
+          "error": "We couldn't load the order history."
+        },
+        "Addresses": {
+          "title": "Saved addresses",
+          "empty": "No saved addresses.",
+          "landmark": "Landmark: {value}",
+          "notes": "Delivery notes: {value}"
+        },
+        "Account": {
+          "title": "Manage account",
+          "edit": "Edit details",
+          "suspend": "Suspend account",
+          "reactivate": "Reactivate account",
+          "archive": "Archive account",
+          "notForStatus": "Not available for this account status",
+          "notManageable": "This account can't be managed here, only ordinary customer accounts can.",
+          "restore": "Restore account"
+        },
+        "Problems": {
+          "refresh": "We couldn't refresh the customer. What you see may be out of date.",
+          "retry": "Try again",
+          "signIn": "Sign in",
+          "notFound": {
+            "title": "Customer not found",
+            "description": "Check the link or pick the customer from the list."
+          },
+          "signedOut": {
+            "title": "Your session ended",
+            "description": "Sign in again to view the customer."
+          },
+          "forbidden": {
+            "title": "You can't view this customer",
+            "description": "This page is for restaurant managers only."
+          },
+          "failed": {
+            "title": "We couldn't load the customer",
+            "description": "Something went wrong for a moment. Please try again."
+          }
+        },
+        "Edit": {
+          "title": "Edit customer details",
+          "description": "You can change the customer's name and phone number. Past orders aren't affected.",
+          "name": "Full name",
+          "phone": "Phone number",
+          "email": "Email",
+          "emailHint": "The email can't be changed here.",
+          "save": "Save changes",
+          "cancel": "Cancel",
+          "close": "Close",
+          "success": "The customer's details were updated.",
+          "missing": "The customer is no longer available, and the change wasn't saved.",
+          "changed": "The customer's details changed after you opened the form. Load the latest details before saving. This replaces what you typed.",
+          "reload": "Load latest details",
+          "validation": {
+            "nameTooShort": "The name must be at least 3 characters",
+            "invalidName": "The name has characters that can't be saved",
+            "phoneInvalid": "Enter a valid Egyptian mobile number",
+            "phoneRequired": "The phone number can't be removed. Enter a valid one"
+          },
+          "errors": {
+            "invalid": "These details weren't accepted. Check them and try again.",
+            "notEditable": "This account can't be edited here because it has more than the customer role.",
+            "failed": "The change wasn't saved. Please try again.",
+            "unknown": "We couldn't confirm the change was saved. Check your connection and try again."
+          }
+        },
+        "Notice": {
+          "archived": "Archived account",
+          "archivedText": "The customer can't sign in. Their details, addresses and past orders are kept.",
+          "archivedAt": "Archived on {date}",
+          "suspended": "Suspended account",
+          "wasSuspended": "Suspended before it was archived",
+          "reason": "Reason: <bdi>{reason}</bdi>",
+          "noReason": "Not recorded",
+          "until": "Suspended until {date}"
+        },
+        "Actions": {
+          "customer": "Customer:",
+          "code": "Customer ID:",
+          "cancel": "Cancel",
+          "check": "Check the account",
+          "missing": "The customer is no longer available.",
+          "suspend": {
+            "title": "Suspend account",
+            "description": "The customer will be signed out of all devices and can't sign in until the account is reactivated.",
+            "confirm": "Suspend account",
+            "reason": "Suspension reason",
+            "placeholder": "Why is this account being suspended?",
+            "count": "{length} of {max} characters",
+            "validation": {
+              "required": "Enter a reason",
+              "tooLong": "The reason can't be longer than {max} characters",
+              "invalid": "The reason has characters that can't be saved"
+            }
+          },
+          "reactivate": {
+            "title": "Reactivate account",
+            "description": "The customer will be able to sign in and place new orders again.",
+            "confirm": "Reactivate account"
+          },
+          "archive": {
+            "title": "Archive account",
+            "description": "The account moves to the archived accounts and the customer can't sign in. All their orders and past details are kept.",
+            "confirm": "Archive account",
+            "confirmation": "I understand that the customer won't be able to sign in"
+          },
+          "restore": {
+            "title": "Restore account",
+            "description": "The account returns to the customer list, keeping its earlier suspension if it had one.",
+            "confirm": "Restore account",
+            "expected": "Status after restoring: {status}"
+          },
+          "success": {
+            "suspend": "The customer's account was suspended.",
+            "reactivate": "The customer's account was reactivated.",
+            "archive": "The customer's account was archived.",
+            "restore": "The account was restored.",
+            "restoredSuspended": "The account was restored, but it's still suspended."
+          },
+          "errors": {
+            "invalid": "The request wasn't accepted. Check what you entered and try again.",
+            "activeOrders": "The account can't be archived while it has orders in progress.",
+            "notManageable": "This account can't be managed here because it has more than the customer role.",
+            "failed": "Something went wrong. Check the account before trying again.",
+            "unknown": "We couldn't confirm the change was saved. Check the account before trying again.",
+            "stale": "The account was changed by another administrator. Review the details and try again.",
+            "unavailable": "This action is no longer available for the account's current status."
+          },
+          "status": "Account status:",
+          "review": "Review latest details"
+        }
       }
     }
   },
