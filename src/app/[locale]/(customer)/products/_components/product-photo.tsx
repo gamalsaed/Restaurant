@@ -1,6 +1,7 @@
 import { UtensilsCrossed } from "lucide-react";
 import { useLocale } from "next-intl";
 import Image from "next/image";
+import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { cn } from "cn";
 import type { ProductPhotoProps } from "@/app/[locale]/(customer)/products/_types/product.types";
@@ -13,6 +14,7 @@ export function ProductPhoto({
   isOverlay,
 }: ProductPhotoProps) {
   const isEnglish = useLocale() === "en";
+  const [brokenUrl, setBrokenUrl] = useState<string>();
 
   const name = (isEnglish && product.nameEn) || product.nameAr;
   // The design shows the name in the other language under the title
@@ -28,7 +30,7 @@ export function ProductPhoto({
           isOverlay ? "h-25 md:h-80 lg:h-107.5" : "h-44 md:h-80 xl:h-110",
         )}
       >
-        {imageUrl ? (
+        {imageUrl && imageUrl !== brokenUrl ? (
           <Image
             src={imageUrl}
             alt={optionLabel ? `${name} - ${optionLabel}` : name}
@@ -36,6 +38,7 @@ export function ProductPhoto({
             preload={!isOverlay}
             sizes={`${isOverlay ? "(min-width: 1024px) 404px, " : ""}(min-width: 768px) 43vw, 100vw`}
             className="object-cover"
+            onError={() => setBrokenUrl(imageUrl)}
           />
         ) : (
           <div className="flex h-full items-center justify-center bg-muted text-muted-foreground">

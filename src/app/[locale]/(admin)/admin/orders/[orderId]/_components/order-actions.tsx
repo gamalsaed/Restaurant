@@ -16,7 +16,7 @@ import {
 import { Link } from "@/i18n/navigation";
 import { ErrorBox } from "@/shared/components/error-box";
 import type { OrderActionsProps } from "../_types/order-actions.types";
-import { getOrderActions, isFinished } from "../_utils/order-actions.utils";
+import { getOrderActions, getProblemMessage, isFinished } from "../_utils/order-actions.utils";
 import { DriverDialog } from "./driver-dialog";
 import { OrderActionDialog } from "./order-action-dialog";
 import { OrderActionSuccess } from "./order-action-success";
@@ -95,17 +95,14 @@ export function OrderActions({
 
   function getMessage() {
     if (!problem || !request) return wasChanged ? t("problems.changed") : undefined;
-    if (problem === "failed" || problem === "noAnswer") {
-      if (isOutdated) return t("problems.unknown");
-      // It may have been this action that worked, only the activity can tell
-      return t(isStillPossible(request.action) ? "problems.failed" : "problems.changed");
-    }
-    if (problem === "invalid") {
-      return t(isDriverAction(request.action) ? "problems.invalidDriver" : "problems.invalid");
-    }
-    // Choosing another driver doesn't help when the order changed too
-    const isAboutOrder = isConflict || isStillPossible(request.action);
-    return t(isAboutOrder ? `problems.${problem}` : "problems.changed");
+    const name = getProblemMessage({
+      problem,
+      action: request.action,
+      isOutdated,
+      isStillPossible: isStillPossible(request.action),
+      isConflict,
+    });
+    return t(`problems.${name}`);
   }
 
   const message = isPending ? undefined : getMessage();

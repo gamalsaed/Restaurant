@@ -39,6 +39,7 @@ export type AdminProduct = {
   status: ProductStatus;
   isAvailable: boolean;
   isFeatured: boolean;
+  // The place in its category, 1 is the first
   displayOrder: number;
   // False once the product has choices, a combo or a link that depends on its kind
   canChangeKind: boolean;
@@ -48,6 +49,21 @@ export type AdminProduct = {
   updatedAt: string;
 };
 
+// An add-on another product can offer. It keeps its own price
+export type AdminProductExtra = {
+  id: string;
+  nameAr: string;
+  nameEn: string | null;
+  price: string | null;
+  // False when customers can't get it now, like when it's unavailable or archived
+  isReady: boolean;
+};
+
+// Everything the form needs. The list leaves the extras out
+export type AdminProductDetails = AdminProduct & {
+  extras: AdminProductExtra[];
+};
+
 export type ProductConflictCode =
   | "PRODUCT_CHANGED"
   | "PRODUCT_ARCHIVED"
@@ -55,6 +71,11 @@ export type ProductConflictCode =
   | "PRODUCT_IN_COMBO"
   | "PRODUCT_PRICE_MISSING"
   | "PRODUCT_NOT_READY"
+  | "PRODUCT_NEEDS_CHOICE"
+  | "CHOICES_CHANGED"
+  | "CHOICE_NAME_TAKEN"
+  | "CHOICE_IN_COMBO"
+  | "EXTRA_UNAVAILABLE"
   | "CATEGORY_UNAVAILABLE";
 
 export type ProductAction = "verify-price" | "publish" | "archive";
@@ -68,5 +89,18 @@ export type AdminProductsResponse = AdminProductsPage & { success: true };
 
 export type AdminProductResponse = {
   success: true;
-  data: AdminProduct;
+  data: AdminProductDetails;
 };
+
+export type ProductExtrasResponse = {
+  success: true;
+  data: AdminProductExtra[];
+};
+
+export type ProductImageResponse = {
+  success: true;
+  data: { imageUrl: string };
+};
+
+// How many products got the add-on now
+export type LinkAllResponse = { success: true; data: { linked: number } };

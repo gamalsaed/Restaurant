@@ -36,6 +36,7 @@ export function DataTable<TData extends RowData>({
   columns,
   getRowId,
   renderCard,
+  getRowClassName,
   label,
   pagination,
   onPageChange,
@@ -156,7 +157,7 @@ export function DataTable<TData extends RowData>({
           {!isLoading &&
             rows.map((row) => (
               <Fragment key={row.id}>
-                <TableRow className={columnsClassName}>
+                <TableRow className={cn(getRowClassName?.(row.original), columnsClassName)}>
                   {row.getAllCells().map((cell) => (
                     <TableCell key={cell.id} className={cell.column.columnDef.meta?.className}>
                       <table.FlexRender cell={cell} />

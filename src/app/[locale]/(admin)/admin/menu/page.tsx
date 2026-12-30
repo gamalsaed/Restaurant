@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { Folder, Plus } from "lucide-react";
+import { Folder } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getRestaurantSettings } from "@/features/admin-orders/_services/restaurant-settings.service";
 import { Link } from "@/i18n/navigation";
 import { getAdmin } from "../../_services/admin.service";
+import { AddProductLink } from "./_components/add-product-link";
 import { ProductsManagement } from "./_components/products-management";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -26,10 +27,9 @@ export default async function MenuPage() {
           <p className="text-[0.8125rem] leading-5 text-muted-foreground">{t("subtitle")}</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Link href="/admin/menu/new" className={cn(buttonVariants())}>
-            <Plus aria-hidden="true" />
-            {t("add")}
-          </Link>
+          <Suspense fallback={<Skeleton className="h-11 w-36 rounded-lg" />}>
+            <AddProductLink />
+          </Suspense>
           <Link href="/admin/categories" className={cn(buttonVariants({ variant: "outline" }))}>
             <Folder aria-hidden="true" />
             {t("categories")}

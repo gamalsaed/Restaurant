@@ -132,7 +132,7 @@ test("loading, empty, nobody free and failed each look different", () => {
 test("pages are only there when needed, and come from the server", () => {
     assert.deepEqual(buttons(list({})), []);
     const html = list({ pagination: { page: 2, limit: 5, total: 13, totalPages: 3, hasNextPage: true, hasPreviousPage: true } });
-    assert.deepEqual(buttons(html), ["Previous", "Next"]);
+    assert.deepEqual(buttons(html), ["Previous", "Page 1", "Page 2", "Page 3", "Next"]);
     assert.ok(getText(html).includes("Page 2 of 3 · 13 results"));
 });
 

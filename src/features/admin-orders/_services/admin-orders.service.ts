@@ -47,7 +47,7 @@ function searchFilter(search: string) {
   return Prisma.sql`(${Prisma.join(matches, " OR ")})`;
 }
 
-function buildFilters({ search, status, driverId, date }: AdminOrdersQuery) {
+function buildFilters({ search, status, driverId, date, createdWithin }: AdminOrdersQuery) {
   const filters = [Prisma.sql`TRUE`];
 
   if (search) filters.push(searchFilter(search));
@@ -57,6 +57,11 @@ function buildFilters({ search, status, driverId, date }: AdminOrdersQuery) {
   if (date) {
     filters.push(Prisma.sql`o."createdAt" >= ${startOfDay(date, 0)}`);
     filters.push(Prisma.sql`o."createdAt" < ${startOfDay(date, 1)}`);
+  }
+
+  // createdAt is saved in UTC, so "now" has to be UTC too
+  if (createdWithin === "24h") {
+    filters.push(Prisma.sql`o."createdAt" >= (NOW() AT TIME ZONE 'UTC') - INTERVAL '24 hours'`);
   }
 
   return Prisma.join(filters, " AND ");

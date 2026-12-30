@@ -22,10 +22,14 @@ const deliveryOptionsRoute = await load("app/api/admin/delivery-options/route.ts
 const adminCategoriesRoute = await load("app/api/admin/categories/route.ts");
 const adminProductsRoute = await load("app/api/admin/products/route.ts");
 const adminProductRoute = await load("app/api/admin/products/[productId]/route.ts");
+const newPublishedProductRoute = await load("app/api/admin/products/publish/route.ts");
+const productExtrasRoute = await load("app/api/admin/products/extras/route.ts");
+const productImagesRoute = await load("app/api/admin/products/images/route.ts");
 const productActionRoutes = {
     "verify-price": await load("app/api/admin/products/[productId]/verify-price/route.ts"),
     publish: await load("app/api/admin/products/[productId]/publish/route.ts"),
     archive: await load("app/api/admin/products/[productId]/archive/route.ts"),
+    "link-all": await load("app/api/admin/products/[productId]/link-all/route.ts"),
 };
 const customer = "app/[locale]/(customer)";
 export const accountActions = await load(`${customer}/account/addresses/_actions/address.actions.ts`);
@@ -70,6 +74,9 @@ export const adminProduct = (method, productId, options) =>
     send(adminProductRoute, method, `/admin/products/${encodeURIComponent(productId)}`, { ...options, params: { productId } });
 export const productAction = (action, productId, options) =>
     send(productActionRoutes[action], "POST", `/admin/products/${encodeURIComponent(productId)}/${action}`, { ...options, params: { productId } });
+export const publishNewProduct = (options) => send(newPublishedProductRoute, "POST", "/admin/products/publish", options);
+export const productExtras = (options) => send(productExtrasRoute, "GET", "/admin/products/extras", options);
+export const productImages = (options) => send(productImagesRoute, "POST", "/admin/products/images", options);
 export const authApi = (method, path, options) => send(authRoute, method, `/auth${path}`, options);
 export const run = (headers, action) => requestHeaders.run(new Headers(headers), action);
 

@@ -1,19 +1,24 @@
-import type { AdminProductsQuery, ProductData } from "@/shared/_schemas/admin-products.schema";
+import type { AdminProductsQuery } from "@/shared/_schemas/admin-products.schema";
 import type {
   AdminProduct,
+  AdminProductDetails,
   AdminProductResponse,
   AdminProductsResponse,
+  LinkAllResponse,
   ProductAction,
-  ProductConflictCode,
+  ProductExtrasResponse,
+  ProductImageResponse,
 } from "@/shared/_types/admin-products.types";
+import type { ProductProblemCode, ProductSave } from "../_types/products.types";
+import { confirmPrices, getChanges } from "../_utils/products.utils";
 
 // Runs in the browser. The server's part is src/shared/_services/admin-products.service.ts
 
 export class ProductRequestError extends Error {
   constructor(
     status: number,
-    // Only with a 409
-    public readonly code?: ProductConflictCode,
+    // With a 409, or when the picture stopped the save
+    public readonly code?: ProductProblemCode,
   ) {
     super("Request failed", { cause: status });
   }
@@ -30,8 +35,8 @@ async function getJson<T>(path: string, options: RequestInit): Promise<T> {
   return response.json();
 }
 
-const send = (path: string, method: "POST" | "PATCH", body: object) =>
-  getJson<AdminProductResponse>(path, {
+const send = <T = AdminProductResponse>(path: string, method: "POST" | "PATCH", body: object) =>
+  getJson<T>(path, {
     method,
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -48,19 +53,44 @@ export function fetchProducts(query: AdminProductsQuery, signal?: AbortSignal) {
 export const fetchProduct = (id: string, signal?: AbortSignal) =>
   getJson<AdminProductResponse>(`/${encodeURIComponent(id)}`, { signal });
 
-// Adds a new product, or changes the one that was opened
-export function saveProduct({ imageUrl, basePrice, ...data }: ProductData, opened?: AdminProduct) {
-  if (!opened) return send("", "POST", { ...data, imageUrl, basePrice });
+export const fetchExtras = (signal?: AbortSignal) => getJson<ProductExtrasResponse>("/extras", { signal });
 
-  return send(`/${encodeURIComponent(opened.id)}`, "PATCH", {
-    ...data,
-    // An old picture or price may break today's rules, so they're only sent when they changed
-    ...(imageUrl !== opened.imageUrl && { imageUrl }),
-    ...(basePrice !== opened.basePrice && { basePrice }),
-    // With this date the server can tell if someone else changed it since then
-    updatedAt: opened.updatedAt,
-  });
+// Remembers where each picture went, so trying the save again doesn't upload it twice
+const uploaded = new WeakMap<Blob, string>();
+
+async function uploadPhoto(photo: Blob) {
+  const saved = uploaded.get(photo);
+  if (saved) return saved;
+  try {
+    const { data } = await getJson<ProductImageResponse>("/images", { method: "POST", body: photo });
+    uploaded.set(photo, data.imageUrl);
+    return data.imageUrl;
+  } catch (error) {
+    const status = error instanceof ProductRequestError ? Number(error.cause) : 0;
+    if (status === 401 || status === 403) throw error;
+    // The product wasn't sent yet, so the message has to be about the picture
+    throw new ProductRequestError(status, status === 503 ? "IMAGE_UPLOADS_OFF" : "IMAGE_FAILED");
+  }
+}
+
+// One request per click, so everything is saved or nothing. Only publishing confirms prices,
+// and a published product does it for the ones that changed
+export async function saveProduct({ data, photo, isPublishing }: ProductSave, opened?: AdminProductDetails) {
+  const imageUrl = photo ? await uploadPhoto(photo) : data.imageUrl;
+  const product = confirmPrices({ ...data, imageUrl }, opened, isPublishing);
+  if (!opened) return send(isPublishing ? "/publish" : "", "POST", product);
+
+  const path = `/${encodeURIComponent(opened.id)}`;
+  const changes = getChanges(product, opened);
+  // With this date the server can tell if someone else changed it since then
+  const { updatedAt } = opened;
+  const isConfirming = product.confirmedPrice || product.variants.some(({ confirmedPrice }) => confirmedPrice);
+  if (isPublishing || isConfirming) return send(`${path}/publish`, "POST", { updatedAt, product: changes });
+  return send(path, "PATCH", { ...changes, updatedAt });
 }
 
 export const runProductAction = (action: ProductAction, { id, updatedAt }: AdminProduct) =>
   send(`/${encodeURIComponent(id)}/${action}`, "POST", { updatedAt });
+
+export const linkExtraToAll = (extraId: string, exceptId?: string) =>
+  send<LinkAllResponse>(`/${encodeURIComponent(extraId)}/link-all`, "POST", { exceptId });

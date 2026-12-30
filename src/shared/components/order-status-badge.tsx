@@ -13,12 +13,18 @@ const statuses = {
     CANCELLED: { variant: "neutral", Icon: Minus },
 } as const;
 
-export function OrderStatusBadge({ status }: { status: keyof typeof statuses }) {
+export function OrderStatusBadge({
+    status,
+    className,
+}: {
+    status: keyof typeof statuses;
+    className?: string;
+}) {
     const t = useTranslations("OrderStatus");
     const { variant, Icon } = statuses[status];
 
     return (
-        <Badge variant={variant}>
+        <Badge variant={variant} className={className}>
             <Icon aria-hidden />
             {t(status)}
         </Badge>

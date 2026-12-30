@@ -4,9 +4,16 @@ import { getPagination } from "@/features/admin-orders/_utils/pagination.utils";
 import { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
 import { hasOwnPrice, type AdminProductsQuery, type NewProduct, type ProductChanges } from "../_schemas/admin-products.schema";
-import type { AdminProduct, AdminProductsPage, ProductKind } from "../_types/admin-products.types";
+import type {
+  AdminProduct,
+  AdminProductDetails,
+  AdminProductsPage,
+  ProductKind,
+} from "../_types/admin-products.types";
 import { toSlug } from "../_utils/category-slug.utils";
 import { ConflictError, ServiceError } from "../_utils/service-error.utils";
+import { extraSelect, getNewPrice, hasPrice, saveChoices, saveExtras, toExtra } from "./admin-product-options.service";
+import { getPlaces, lockProducts, placeProduct } from "./product-order.service";
 
 type Transaction = Prisma.TransactionClient;
 
@@ -41,6 +48,16 @@ const productSelect = {
 
 type ProductRow = Prisma.ProductGetPayload<{ select: typeof productSelect }>;
 
+const detailsSelect = {
+  ...productSelect,
+  allowedExtras: {
+    orderBy: [{ displayOrder: "asc" }, { extraId: "asc" }],
+    select: { extra: { select: extraSelect } },
+  },
+} satisfies Prisma.ProductSelect;
+
+type DetailsRow = Prisma.ProductGetPayload<{ select: typeof detailsSelect }>;
+
 const kindFields = {
   SANDWICH: { pricingType: "VARIANT", variantType: "BREAD", isAddon: false },
   PLATE: { pricingType: "VARIANT", variantType: "SIZE", isAddon: false },
@@ -60,7 +77,7 @@ function getKind({ pricingType, variantType, isAddon }: ProductRow): ProductKind
 const canChangeKind = ({ status, _count }: ProductRow) =>
   status === "DRAFT" && Object.values(_count).every((count) => count === 0);
 
-function toAdminProduct(row: ProductRow): AdminProduct {
+function toAdminProduct(row: ProductRow, places: Map<string, number>): AdminProduct {
   const { _count, basePrice, variants, updatedAt, ...product } = row;
   return {
     ...product,
@@ -69,7 +86,17 @@ function toAdminProduct(row: ProductRow): AdminProduct {
     variants: variants.map((variant) => ({ ...variant, price: variant.price?.toFixed(2) ?? null })),
     canChangeKind: canChangeKind(row),
     extraForCount: _count.extraFor,
+    displayOrder: places.get(row.id) ?? row.displayOrder,
     updatedAt: updatedAt.toISOString(),
+  };
+}
+
+// The admin sees the product's real place, 1 is the first in its category
+async function toDetails(db: Transaction, { allowedExtras, ...row }: DetailsRow): Promise<AdminProductDetails> {
+  const places = await getPlaces(db, [row]);
+  return {
+    ...toAdminProduct(row, places),
+    extras: allowedExtras.map(({ extra }) => toExtra(extra)),
   };
 }
 
@@ -102,13 +129,14 @@ export async function getAdminProducts(query: AdminProductsQuery): Promise<Admin
     ],
     { isolationLevel: "RepeatableRead" },
   );
-  return { data: rows.map(toAdminProduct), pagination: getPagination(page, limit, total) };
+  const places = await getPlaces(prisma, rows);
+  return { data: rows.map((row) => toAdminProduct(row, places)), pagination: getPagination(page, limit, total) };
 }
 
-export async function getAdminProduct(id: string): Promise<AdminProduct> {
-  const product = await prisma.product.findUnique({ where: { id }, select: productSelect });
+export async function getAdminProduct(id: string): Promise<AdminProductDetails> {
+  const product = await prisma.product.findUnique({ where: { id }, select: detailsSelect });
   if (!product) throw new ServiceError("not-found", "Product not found");
-  return toAdminProduct(product);
+  return toDetails(prisma, product);
 }
 
 // Locked until the product is saved, so the category can't be turned off in between
@@ -122,8 +150,9 @@ async function checkCategory(tx: Transaction, id: string) {
 
 // Starts every change: other changes wait, and an old copy is refused
 async function openProduct(tx: Transaction, id: string, updatedAt: Date) {
+  await lockProducts(tx);
   await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id" = ${id} FOR UPDATE`;
-  const product = await tx.product.findUnique({ where: { id }, select: productSelect });
+  const product = await tx.product.findUnique({ where: { id }, select: detailsSelect });
   if (!product) throw new ServiceError("not-found", "Product not found");
   if (product.status === "ARCHIVED") throw new ConflictError("PRODUCT_ARCHIVED", "Product is archived");
   if (product.updatedAt.getTime() !== updatedAt.getTime()) {
@@ -132,29 +161,73 @@ async function openProduct(tx: Transaction, id: string, updatedAt: Date) {
   return product;
 }
 
+// Many choices are many small steps, and the database can be far away
+const longTransaction = { timeout: 15_000 };
+
+// Saved on every change, even if only a choice or an extra changed. Always later than the old date,
+// so a copy from before the change is refused
+const getNewDate = (old: Date) => new Date(Math.max(Date.now(), old.getTime() + 1));
+
+// What the customer can pick and pay for: the choices on sale, or the product itself
+function getOffers({ pricingType, basePrice, priceVerified, variants }: ProductRow) {
+  if (pricingType === "VARIANT") return variants.filter(({ isAvailable }) => isAvailable);
+  return [{ price: basePrice, priceVerified }];
+}
+
+const hasAllPrices = (product: ProductRow) => {
+  const offers = getOffers(product);
+  return offers.length > 0 && offers.every(({ price }) => hasPrice(price));
+};
+
+// The only way a product gets published
+async function publish(tx: Transaction, product: DetailsRow) {
+  if (!hasAllPrices(product) || !getOffers(product).every(({ priceVerified }) => priceVerified)) {
+    throw new ConflictError("PRODUCT_NOT_READY", "Everything on sale needs a confirmed price first");
+  }
+  await checkCategory(tx, product.category.id);
+  return tx.product.update({
+    where: { id: product.id },
+    data: { status: "PUBLISHED", updatedAt: getNewDate(product.updatedAt) },
+    select: detailsSelect,
+  });
+}
+
 const isTaken = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 
-// Always a draft with an unconfirmed price
-export async function createProduct({ kind, basePrice, categoryId, ...data }: NewProduct): Promise<AdminProduct> {
+// A draft, unless the admin asked to publish it in the same step. Then it's both or nothing
+export async function createProduct(
+  { kind, basePrice, confirmedPrice, categoryId, variants, extraIds, displayOrder: place, ...data }: NewProduct,
+  { isPublished = false } = {},
+): Promise<AdminProductDetails> {
   // Checkout refuses a slug over 100 characters, so leave room for the random part
   const name = toSlug(data.nameEn ?? "").slice(0, 91).replace(/-$/, "");
+  const { price, priceVerified } = hasOwnPrice(kind)
+    ? getNewPrice({ price: null, priceVerified: false }, { price: basePrice, confirmedPrice })
+    : { price: null, priceVerified: false };
 
   const save = (slug: string) =>
     prisma.$transaction(async (tx) => {
+      await lockProducts(tx);
       await checkCategory(tx, categoryId);
-      return tx.product.create({
+      const { id } = await tx.product.create({
         data: {
           ...data,
           ...kindFields[kind],
           categoryId,
           slug,
           sku: `PRD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-          basePrice: hasOwnPrice(kind) ? basePrice : null,
+          basePrice: price,
+          priceVerified,
         },
-        select: productSelect,
+        select: { id: true },
       });
-    });
+      await saveOptions(tx, { id, kind, linkedIds: [], isPublished }, { variants, extraIds });
+      await placeProduct(tx, id, categoryId, place);
+
+      const product = await tx.product.findUniqueOrThrow({ where: { id }, select: detailsSelect });
+      return toDetails(tx, isPublished ? await publish(tx, product) : product);
+    }, longTransaction);
   const saveWithCode = () => save(`${name || "product"}-${crypto.randomUUID().slice(0, 8)}`);
 
   // The database decides if a slug or a SKU is taken. Checking first would miss two saves at once
@@ -162,83 +235,129 @@ export async function createProduct({ kind, basePrice, categoryId, ...data }: Ne
     if (isTaken(error)) return saveWithCode();
     throw error;
   };
-  return toAdminProduct(await (name ? save(name) : saveWithCode()).catch(tryAgain).catch(tryAgain));
+  return (name ? save(name) : saveWithCode()).catch(tryAgain).catch(tryAgain);
+}
+
+// Choices and extras that aren't sent stay as they are
+async function saveOptions(
+  tx: Transaction,
+  product: { id: string; kind: ProductKind; linkedIds: string[]; isPublished: boolean },
+  { variants, archivedVariantIds, extraIds }: Pick<ProductChanges, "variants" | "archivedVariantIds" | "extraIds">,
+) {
+  const { id, kind, linkedIds, isPublished } = product;
+  if (variants?.length && hasOwnPrice(kind)) {
+    throw new ConflictError("CHOICES_CHANGED", "This type of product has no choices");
+  }
+  if (variants || archivedVariantIds?.length) {
+    await saveChoices(tx, id, variants ?? [], archivedVariantIds ?? [], isPublished);
+  }
+  if (extraIds) await saveExtras(tx, id, extraIds, linkedIds, kind === "ADDON");
 }
 
 // The SKU and the slug never change, so old links and carts keep working
+async function saveChanges(
+  tx: Transaction,
+  saved: DetailsRow,
+  { kind, basePrice, confirmedPrice, categoryId, variants, archivedVariantIds, extraIds, displayOrder, ...data }: ProductChanges,
+) {
+  const { id } = saved;
+  const newKind = kind ?? getKind(saved);
+  const isNewKind = newKind !== getKind(saved);
+
+  if (isNewKind && !canChangeKind(saved)) {
+    throw new ConflictError("PRODUCT_KIND_LOCKED", "The type of this product can't change anymore");
+  }
+  // A product may stay in a category that was turned off, but not move into one
+  const isMoving = categoryId !== undefined && categoryId !== saved.category.id;
+  if (isMoving) await checkCategory(tx, categoryId);
+  // In a new category it keeps its number, unless another one is sent
+  const place = displayOrder ?? (isMoving ? (await getPlaces(tx, [saved])).get(id) : undefined);
+
+  const isPublished = saved.status === "PUBLISHED";
+  const linkedIds = saved.allowedExtras.map(({ extra }) => extra.id);
+  await saveOptions(tx, { id, kind: newKind, linkedIds, isPublished }, { variants, archivedVariantIds, extraIds });
+
+  // The price of another kind means something else, so its confirmation is gone
+  const oldPrice = { price: saved.basePrice, priceVerified: saved.priceVerified && !isNewKind };
+  const ownPrice = hasOwnPrice(newKind) && getNewPrice(oldPrice, { price: basePrice, confirmedPrice });
+
+  const product = await tx.product.update({
+    where: { id },
+    data: {
+      ...data,
+      ...(isNewKind && kindFields[newKind]),
+      ...(isNewKind && { basePrice: null, priceVerified: false }),
+      ...(ownPrice && { basePrice: ownPrice.price, priceVerified: ownPrice.priceVerified }),
+      categoryId,
+      updatedAt: getNewDate(saved.updatedAt),
+    },
+    select: detailsSelect,
+  });
+
+  // Customers would see it with nothing to pick. An old product that is already like this can still be edited
+  const isNewProblem = getOffers(saved).length > 0 || !saved.isAvailable;
+  if (isPublished && product.isAvailable && getOffers(product).length === 0 && isNewProblem) {
+    throw new ConflictError("PRODUCT_NEEDS_CHOICE", "A product on sale needs a choice on sale");
+  }
+  if (place !== undefined) await placeProduct(tx, id, product.category.id, place);
+  return product;
+}
+
 export async function updateProduct(
   id: string,
-  { updatedAt, kind, basePrice, categoryId, ...data }: ProductChanges,
-): Promise<AdminProduct> {
+  { updatedAt, ...changes }: ProductChanges & { updatedAt: Date },
+): Promise<AdminProductDetails> {
   return prisma.$transaction(async (tx) => {
     const saved = await openProduct(tx, id, updatedAt);
-    const newKind = kind ?? getKind(saved);
-    const isNewKind = newKind !== getKind(saved);
-
-    if (isNewKind && !canChangeKind(saved)) {
-      throw new ConflictError("PRODUCT_KIND_LOCKED", "The type of this product can't change anymore");
-    }
-    // A product may stay in a category that was turned off, but not move into one
-    if (categoryId && categoryId !== saved.category.id) await checkCategory(tx, categoryId);
-
-    const price = hasOwnPrice(newKind) ? basePrice : isNewKind ? null : undefined;
-    const isNewPrice =
-      isNewKind || (price !== undefined && (price === null ? saved.basePrice !== null : !saved.basePrice?.equals(price)));
-
-    const product = await tx.product.update({
-      where: { id },
-      data: {
-        ...data,
-        ...(isNewKind && kindFields[newKind]),
-        categoryId,
-        basePrice: price,
-        // Someone has to confirm the new price first
-        ...(isNewPrice && { priceVerified: false }),
-      },
-      select: productSelect,
-    });
-    return toAdminProduct(product);
-  });
+    return toDetails(tx, await saveChanges(tx, saved, changes));
+  }, longTransaction);
 }
 
-// Zero is not a price here. Products with choices are confirmed choice by choice
-const isPriceReady = ({ pricingType, basePrice }: ProductRow) =>
-  pricingType !== "VARIANT" && basePrice !== null && basePrice.gt(0);
-
-export async function verifyProductPrice(id: string, updatedAt: Date): Promise<AdminProduct> {
+export async function verifyProductPrice(id: string, updatedAt: Date): Promise<AdminProductDetails> {
   return prisma.$transaction(async (tx) => {
-    const product = await openProduct(tx, id, updatedAt);
-    if (!isPriceReady(product)) {
+    const saved = await openProduct(tx, id, updatedAt);
+    if (!hasAllPrices(saved)) {
       throw new ConflictError("PRODUCT_PRICE_MISSING", "There is no price to confirm");
     }
-    const data = { priceVerified: true };
-    return toAdminProduct(await tx.product.update({ where: { id }, data, select: productSelect }));
+    const hasChoices = saved.pricingType === "VARIANT";
+    if (hasChoices) {
+      await tx.productVariant.updateMany({
+        where: { productId: id, archivedAt: null, isAvailable: true },
+        data: { priceVerified: true },
+      });
+    }
+    const data = { ...(!hasChoices && { priceVerified: true }), updatedAt: getNewDate(saved.updatedAt) };
+    return toDetails(tx, await tx.product.update({ where: { id }, data, select: detailsSelect }));
   });
 }
 
-export async function publishProduct(id: string, updatedAt: Date): Promise<AdminProduct> {
+// With changes, saving them and publishing are one step. A product that is already published only saves them,
+// so an old price nobody confirmed doesn't block an edit that has nothing to do with it
+export async function publishProduct(
+  id: string,
+  updatedAt: Date,
+  changes?: ProductChanges,
+): Promise<AdminProductDetails> {
   return prisma.$transaction(async (tx) => {
-    const product = await openProduct(tx, id, updatedAt);
-    if (!isPriceReady(product) || !product.priceVerified) {
-      throw new ConflictError("PRODUCT_NOT_READY", "The price has to be confirmed first");
-    }
-    await checkCategory(tx, product.category.id);
-    const data = { status: "PUBLISHED" } as const;
-    return toAdminProduct(await tx.product.update({ where: { id }, data, select: productSelect }));
-  });
+    const saved = await openProduct(tx, id, updatedAt);
+    if (!changes) return toDetails(tx, await publish(tx, saved));
+
+    const product = await saveChanges(tx, saved, changes);
+    return toDetails(tx, product.status === "PUBLISHED" ? product : await publish(tx, product));
+  }, longTransaction);
 }
 
 // Nothing is deleted. Orders keep their own copy, and products that offer it as an extra stop showing it
-export async function archiveProduct(id: string, updatedAt: Date): Promise<AdminProduct> {
+export async function archiveProduct(id: string, updatedAt: Date): Promise<AdminProductDetails> {
   return prisma.$transaction(async (tx) => {
-    await openProduct(tx, id, updatedAt);
+    const saved = await openProduct(tx, id, updatedAt);
     const combo = await tx.comboItem.findFirst({
       where: { productId: id, combo: { status: { not: "ARCHIVED" } } },
       select: { id: true },
     });
     if (combo) throw new ConflictError("PRODUCT_IN_COMBO", "A combo still has this product");
 
-    const data = { status: "ARCHIVED" } as const;
-    return toAdminProduct(await tx.product.update({ where: { id }, data, select: productSelect }));
+    const data = { status: "ARCHIVED", updatedAt: getNewDate(saved.updatedAt) } as const;
+    return toDetails(tx, await tx.product.update({ where: { id }, data, select: detailsSelect }));
   });
 }
