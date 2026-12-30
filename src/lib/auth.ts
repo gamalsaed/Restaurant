@@ -136,7 +136,10 @@ export const auth = betterAuth({
                 before: async (user, ctx) => {
                     checkRoleValue(user.role);
                     if (ctx && [...accountPaths, rolePath].includes(ctx.path)) {
-                        await checkAdminChange(ctx.path, ctx.body.userId, user);
+                        await checkAdminChange(ctx.path, ctx.body.userId, {
+                            role: user.role,
+                            banned: user.banned,
+                        });
                     }
                     return checkUser(user);
                 },

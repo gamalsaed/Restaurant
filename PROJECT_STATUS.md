@@ -2449,3 +2449,14 @@ Migration, on a copy of the data: set `$env:DIRECT_URL` to the copy, then `npx p
 - There is no operation that completes or fails a delivery yet, so those two were not reviewed. Tests set those states directly.
 - A signed-in driver can still change their own name and phone through Better Auth's `/update-user`.
 - Focus, keyboard and layout have no automated test.
+
+### Correction: type error in `lib/auth.ts`
+
+The owner verified commit `7e35fd1` (sections 29 and 30):
+
+- Passed: the full test run (939/939), the PostgreSQL migration and security tests, the PostgreSQL concurrency tests, ESLint, and a merge simulation without conflicts.
+- Failed: the type check and the production build, with TS2559 where the database hook passed `user` to `checkAdminChange`.
+
+The hook now passes `{ role: user.role, banned: user.banned }`, the only two fields the function reads, so the rules are unchanged.
+
+The owner tried this change on an isolated copy and the type check passed there. A production build with it hasn't been reported. Nothing was run while applying it here.
