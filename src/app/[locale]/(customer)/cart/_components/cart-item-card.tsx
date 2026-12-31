@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
+import { useRestaurantAvailability } from "@/features/restaurant-availability/_hooks/use-restaurant-availability";
 import { CartContext } from "@/shared/providers/cart-provider";
 import { QuantityInput } from "@/app/[locale]/(customer)/_components/quantity-input";
 import { openProduct, supportedWeights } from "@/app/[locale]/(customer)/products/_utils/product.utils";
@@ -17,6 +18,7 @@ export function CartItemCard({ item, product, unitPrice, editsOnPage }: CartItem
   const tProduct = useTranslations("ProductPage");
   const isEnglish = useLocale() === "en";
   const { setQuantity, removeItem } = useContext(CartContext);
+  const { isOpen } = useRestaurantAvailability();
 
   const name = (isEnglish && product?.nameEn) || product?.nameAr || t("unavailable.unknownName");
   const variant = product?.variants.find(({ id }) => id === item.variantId);
@@ -104,7 +106,10 @@ export function CartItemCard({ item, product, unitPrice, editsOnPage }: CartItem
             </Link>
             <QuantityInput
               quantity={item.quantity}
-              onQuantityChange={(quantity) => setQuantity(item.id, quantity)}
+              canIncrease={isOpen}
+              onQuantityChange={(quantity) => {
+                if (isOpen || quantity < item.quantity) setQuantity(item.id, quantity);
+              }}
             />
           </>
         )}

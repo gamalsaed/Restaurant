@@ -9,13 +9,20 @@ import { useTranslations } from "next-intl";
 import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { CartItem } from "@/app/[locale]/(customer)/cart/_types/cart.types";
+import { getRefusalNow } from "@/features/restaurant-availability/_services/availability-client.service";
+import type { OrderingRefusal } from "@/features/restaurant-availability/_types/availability.types";
+import { showRefusal } from "@/features/restaurant-availability/_utils/availability.utils";
 import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-clinet";
 import type { PlacedOrder } from "@/shared/_types/place-order.types";
 import { CartContext } from "@/shared/providers/cart-provider";
 import type { CheckoutSchemaType } from "../_schema/checkout.schema";
 import { sendOrder } from "../_services/place-order-client.service";
-import type { PlaceOrderResult, PlaceOrderVariables } from "../_types/checkout.types";
+import type {
+  PlaceOrderResult,
+  PlaceOrderVariables,
+  SubmittedDelivery,
+} from "../_types/checkout.types";
 import {
   buildOrderRequest,
   canOrderSafely,
@@ -23,6 +30,7 @@ import {
   finishFailedAttempt,
   getFingerprint,
   getProblem,
+  hasEarlierAttempt,
   hasSubmission,
   isAddressProblem,
   isRefused,
@@ -33,6 +41,7 @@ import {
   PlaceOrderError,
   reserveSubmission,
 } from "../_utils/place-order.utils";
+import { getQuoteKey } from "./use-delivery-quote";
 
 type PlaceOrderOptions = {
   // Undefined for guests
@@ -43,6 +52,8 @@ type PlaceOrderOptions = {
   removeItems: (items: CartItem[]) => boolean;
   // Runs after the cart is cleared, even if checkout was left
   onPlaced?: (order: PlacedOrder, isCartCleared: boolean) => void;
+  // Says why a new order would be refused right now
+  checkRestaurant?: () => Promise<OrderingRefusal | undefined>;
 };
 
 // One submission from this checkout, and the customer who sent it. Never saved or sent anywhere
@@ -55,7 +66,7 @@ const getConfirmationPath = (orderId: string) =>
 
 export const placeOrderOptions = (
   client: QueryClient,
-  { userId, getLatestItems, removeItems, onPlaced }: PlaceOrderOptions,
+  { userId, getLatestItems, removeItems, onPlaced, checkRestaurant }: PlaceOrderOptions,
 ) => {
   // The saved key goes away together with the items, so they are removed only once,
   // even when two tabs get the answer. The order is safe by now, so nothing here may fail it
@@ -79,12 +90,22 @@ export const placeOrderOptions = (
   return mutationOptions({
     mutationKey: getMutationKey(userId),
     mutationFn: async (variables: PlaceOrderVariables): Promise<PlaceOrderResult> => {
-      const { values, items, isConfirmed } = variables;
+      const { values, items, isConfirmed, blockedBy } = variables;
+      const { expectedDeliveryFee, expectedAddressVersion } = variables;
       if (!userId) throw new PlaceOrderError("signedOut");
       if (!canOrderSafely()) throw new PlaceOrderError("unsupported");
 
       const request = buildOrderRequest(values, items);
       const fingerprint = await getFingerprint(request);
+
+      // Only a new order is stopped here. One that was sent before may already be saved,
+      // and sending it again is how the customer finds out
+      if ((checkRestaurant || blockedBy) && !hasEarlierAttempt(userId, fingerprint)) {
+        const refusal = await checkRestaurant?.();
+        if (refusal) throw new PlaceOrderError(refusal);
+        // Nothing new goes out before the customer has seen the address and its fee
+        if (blockedBy) throw new PlaceOrderError(blockedBy);
+      }
 
       // Saved before sending, so it's still here if the page closes before the answer
       let submission: ReturnType<typeof reserveSubmission> | undefined;
@@ -97,7 +118,15 @@ export const placeOrderOptions = (
             return reserveSubmission(userId, fingerprint, isConfirmed);
           });
           const { submissionKey } = submission;
-          return { order: await sendOrder({ submissionKey, ...request }), submissionKey };
+          // What was seen is not part of the fingerprint, a new price or address version must not
+          // look like a new order
+          const order = await sendOrder({
+            submissionKey,
+            expectedDeliveryFee,
+            expectedAddressVersion,
+            ...request,
+          });
+          return { order, submissionKey };
         });
       } catch (error) {
         if (submission) {
@@ -125,9 +154,17 @@ export const placeOrderOptions = (
       }
     },
     onError: (error) => {
-      // The address or its area changed since the page was opened
-      if (isAddressProblem(getProblem(error))) {
+      const problem = getProblem(error);
+      showRefusal(client, problem);
+      // The address, its area or the price changed since the page was opened
+      if (
+        isAddressProblem(problem) ||
+        problem === "DELIVERY_ADDRESS_CHANGED" ||
+        problem === "DELIVERY_FEE_CHANGED"
+      ) {
         client.invalidateQueries({ queryKey: ["addresses", userId] });
+        // Reset and not only invalidated, so the old fee leaves the screen while the new one loads
+        client.resetQueries({ queryKey: getQuoteKey(userId) });
       }
     },
   });
@@ -224,7 +261,12 @@ export function usePlaceOrder(userId: string | undefined, getLatestItems: () => 
   }, [client, userId]);
 
   const { mutate, reset, error, variables } = useMutation(
-    placeOrderOptions(client, { userId, getLatestItems, removeItems }),
+    placeOrderOptions(client, {
+      userId,
+      getLatestItems,
+      removeItems,
+      checkRestaurant: () => getRefusalNow(client),
+    }),
   );
   const mutationKey = getMutationKey(userId);
   // Counts an order that is still being sent from before the page was left and opened again
@@ -261,7 +303,8 @@ export function usePlaceOrder(userId: string | undefined, getLatestItems: () => 
   }
 
   return {
-    placeOrder: (values: CheckoutSchemaType, items: CartItem[]) => send({ values, items }),
+    placeOrder: (values: CheckoutSchemaType, items: CartItem[], delivery?: SubmittedDelivery) =>
+      send({ values, items, ...delivery }),
     // Sends the same order again after the warning
     confirmOrder: () => {
       if (variables) send({ ...variables, isConfirmed: true });

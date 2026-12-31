@@ -5,6 +5,7 @@ import type {
   OrderAddress,
   OrderItem,
   OrderItemExtra,
+  Prisma,
 } from "@/generated/prisma/client";
 
 // What checkout needs to know about a product
@@ -103,4 +104,11 @@ export type CheckoutRequest = {
   customerId: string;
   // As it came from the client, the service checks it
   input: unknown;
+};
+
+export type CheckoutOptions = {
+  // From the delivery quote. Without it the zone's fee is used
+  deliveryFee?: Prisma.Decimal;
+  // The saved address has to still be at every one of these
+  addressVersions?: string[];
 };

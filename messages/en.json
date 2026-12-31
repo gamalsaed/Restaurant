@@ -1,4 +1,34 @@
 {
+  "RestaurantAvailability": {
+    "banner": {
+      "closed": {
+        "title": "The restaurant is currently closed.",
+        "description": "You can browse the menu and place your order when the restaurant reopens."
+      },
+      "unconfigured": {
+        "title": "Online ordering isn't available yet.",
+        "description": "You can browse the menu in the meantime."
+      },
+      "unavailable": {
+        "title": "We couldn't check if the restaurant is open.",
+        "description": "You can keep browsing. Ordering is paused until we can check."
+      },
+      "hours": "Usual hours: from {opening} to {closing}."
+    },
+    "notice": {
+      "closed": "The restaurant is closed, so you can't add items or order right now. Your cart is saved.",
+      "unconfigured": "We can't take online orders yet. Your cart is saved.",
+      "unavailable": "We couldn't check if the restaurant is open, so ordering is paused. Your cart is saved."
+    },
+    "button": {
+      "closed": "Restaurant closed",
+      "unconfigured": "Ordering unavailable",
+      "unavailable": "Ordering unavailable",
+      "loading": "Checking availability…"
+    },
+    "recovery": "We didn't get an answer about an earlier order. You can send it again to check it.",
+    "retry": "Try again"
+  },
   "Metadata": {
     "title": "El Beida Abu Shahd | Egyptian street food",
     "description": "Order online from El Beida Abu Shahd: Alexandrian liver, hawawshi and Egyptian favorites."
@@ -242,7 +272,8 @@
       "deliveryNotes": "Notes for the driver",
       "deliveryNotesPlaceholder": "Call when you arrive",
       "landmark": "Landmark",
-      "landmarkPlaceholder": "Near Hegaz Square"
+      "landmarkPlaceholder": "Near Hegaz Square",
+      "reviewed": "I reviewed the new address"
     },
     "payment": {
       "title": "Payment method",
@@ -256,7 +287,11 @@
       "delivery": "Delivery fee",
       "deliveryPending": "Depends on your area",
       "total": "Total",
-      "totalBeforeDelivery": "Total before delivery"
+      "totalBeforeDelivery": "Total before delivery",
+      "subtotal": "Subtotal",
+      "deliveryLoading": "Calculating the delivery fee…",
+      "deliveryNoAddress": "Choose an address",
+      "attribution": "© <ors>openrouteservice.org</ors> by HeiGIT | Map data © <osm>OpenStreetMap</osm> contributors"
     },
     "loadError": "We couldn’t load your order details. Please try again.",
     "unavailable": "Some items in your cart aren't available right now and aren't in the total. Remove them from the cart before you confirm.",
@@ -322,7 +357,17 @@
         "unconfirmed": "Your last order may have reached us.",
         "tooManyUnconfirmed": "We still don’t know if your last few orders reached us. Contact the restaurant before you send another one.",
         "unsupported": "This browser can’t send orders safely. Update it or use another one.",
-        "ACCOUNT_NOT_ACTIVE": "Your account can't place orders right now. Please contact the restaurant."
+        "ACCOUNT_NOT_ACTIVE": "Your account can't place orders right now. Please contact the restaurant.",
+        "NO_ROUTE": "We couldn’t find a road to this address. Check its place on the map, or choose another one.",
+        "ADDRESS_LOCATION_INVALID": "The location of this address isn’t valid. Pick its place on the map again, or choose another one.",
+        "ROUTING_RATE_LIMITED": "Too many delivery fee requests. Wait a few minutes, then try again.",
+        "ROUTING_TIMEOUT": "Working out the delivery fee took too long. Try again.",
+        "ROUTING_UNAVAILABLE": "We can’t work out the delivery fee right now. Try again in a moment.",
+        "DELIVERY_PRICING_UNAVAILABLE": "Delivery pricing isn’t available right now. Please contact the restaurant.",
+        "DELIVERY_FEE_CHANGED": "The delivery fee has changed. Please review the updated total before confirming your order.",
+        "DELIVERY_ADDRESS_CHANGED": "Your delivery address has changed. Please review the updated address and delivery fee before confirming your order.",
+        "quoteFailed": "We couldn’t get the delivery fee. Check your connection and try again.",
+        "noQuote": "We don’t have the delivery fee for this order yet. Wait for it, or send your earlier order again without changing anything."
       }
     },
     "validation": {
@@ -475,7 +520,7 @@
     "delivery": {
       "idle": "Pick your place to see if we deliver there.",
       "loading": "Checking delivery…",
-      "available": "We deliver to {zone} • Delivery fee EGP {fee, number}",
+      "available": "We deliver to {zone}. Delivery fees will be calculated at checkout.",
       "outside": "This place is outside our delivery area.",
       "ambiguous": "We couldn’t tell which delivery area this place is in. Pick a nearby place or contact us.",
       "unconfigured": "Delivery areas aren’t set up yet, so we can’t confirm your place right now.",
@@ -1810,6 +1855,145 @@
         "back": "Back to reports",
         "failed": "We couldn't create the file. Please try again.",
         "noAccess": "Your session ended or you can't export reports. Sign in and try again."
+      }
+    },
+    "Settings": {
+      "title": "Restaurant settings",
+      "subtitle": "Manage restaurant information, operations and delivery settings.",
+      "loading": "Loading settings…",
+      "save": "Save changes",
+      "success": "Settings saved.",
+      "refreshFailed": "We couldn't load the latest settings. What you typed is still here.",
+      "setup": {
+        "title": "Set up your restaurant",
+        "text": "Nothing is saved yet. Enter the Arabic name and save to set up the restaurant. Customers can order after that, unless you turn ordering off."
+      },
+      "info": {
+        "title": "Restaurant information",
+        "nameAr": "Restaurant name in Arabic",
+        "nameEn": "Restaurant name in English (optional)",
+        "email": "Contact email (optional)",
+        "phone": "Phone number (optional)",
+        "addressAr": "Address in Arabic (optional)",
+        "addressHint": "The written address that customers can see.",
+        "addressEn": "Address in English (optional)",
+        "currency": "Currency",
+        "timezone": "Timezone",
+        "fixedHint": "The currency and timezone can't be changed here."
+      },
+      "notifications": {
+        "title": "Notifications",
+        "newOrders": "New order notifications",
+        "newOrdersHint": "Admins get a notification when a customer places an order."
+      },
+      "operations": {
+        "title": "Delivery and operations"
+      },
+      "status": {
+        "label": "Accept new orders",
+        "open": "Open for orders",
+        "closed": "Closed for orders",
+        "hint": "Closing stops new orders. Orders already placed continue.",
+        "unsaved": "Not saved yet. Save changes to apply this."
+      },
+      "hours": {
+        "opening": "Opening time",
+        "closing": "Closing time",
+        "hint": "Hours are for information only. Open or close ordering yourself with the switch above. A closing time earlier than the opening time means the next day."
+      },
+      "money": {
+        "minimumOrder": "Minimum order amount",
+        "pricePerKm": "Price per kilometer",
+        "minimumFee": "Minimum delivery fee",
+        "minimumFeeHint": "With distance pricing, the delivery charge never goes below this. It isn't an extra charge.",
+        "distancePricing": "Distance pricing is on. The delivery fee is worked out from the actual road distance, rounded to the nearest whole Egyptian pound, and never goes below the minimum delivery fee.",
+        "zonePricing": "Delivery areas still set the fee. Distance pricing starts once the restaurant location, the price per kilometer and the minimum delivery fee are all saved."
+      },
+      "areas": {
+        "title": "Coverage areas",
+        "none": "No active delivery areas."
+      },
+      "payment": {
+        "title": "Payment method",
+        "methods": {
+          "CASH_ON_DELIVERY": "Cash on delivery"
+        }
+      },
+      "validation": {
+        "required": "This field is required.",
+        "name": "Use up to 100 characters on one line.",
+        "email": "Enter a valid email address.",
+        "phone": "Enter a phone number of 5 to 15 digits. It can start with +.",
+        "address": "Use up to 500 characters on one line.",
+        "time": "Enter a valid time.",
+        "amount": "Enter 0 or more, with up to 2 decimals.",
+        "timesPair": "Enter both times, or leave both empty.",
+        "timesEqual": "The opening and closing times can't be the same."
+      },
+      "conflict": {
+        "text": "The settings were changed somewhere else, so yours can't be saved over them. What you typed is still here.",
+        "reload": "Load the latest settings",
+        "confirmTitle": "Discard your changes?",
+        "confirmText": "Loading the latest settings replaces everything you haven't saved.",
+        "confirm": "Discard and load",
+        "cancel": "Keep my changes"
+      },
+      "errors": {
+        "invalid": "Some of the details weren't accepted. Check them, then try again.",
+        "failed": "We couldn't save the settings. Please try again.",
+        "unknown": "We couldn't confirm that it was saved. Check your connection and the saved values before you try again."
+      },
+      "Location": {
+        "title": "Restaurant location",
+        "description": "Select the restaurant location on the map to calculate delivery distances.",
+        "useCurrent": "Use my current location",
+        "currentHint": "Only use this when you are at the restaurant.",
+        "map": "Map of the restaurant location",
+        "marker": "Restaurant location pin",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "empty": "No location selected yet. Search for an address, use your current location, or click the map.",
+        "address": "Selected address",
+        "coordinates": "Coordinates",
+        "addressLoading": "Looking up the address… If you save now, the location is saved without it.",
+        "noAddress": "No address for this location. The coordinates are still saved.",
+        "addressError": "We couldn't load the address. You can try again, or save the location without it.",
+        "retry": "Try again",
+        "unsaved": "Not saved yet. Save changes to apply this.",
+        "clear": "Clear location",
+        "clearTitle": "Clear the restaurant location?",
+        "clearText": "Delivery pricing by distance will need a location. Nothing changes until you save. The written addresses stay.",
+        "clearConfirm": "Clear location",
+        "clearCancel": "Keep it",
+        "invalid": "This location couldn't be used. Choose it again.",
+        "missingKey": "The map and address search aren't available right now. You can still save the other settings.",
+        "mapFailed": "We couldn't open the map. You can still save the other settings.",
+        "errors": {
+          "unsupported": "Your browser can't share your location. Pick the place on the map.",
+          "denied": "Location access is blocked. Allow it in your browser settings, or pick the place on the map.",
+          "unavailable": "We couldn't find your location. Pick the place on the map.",
+          "timeout": "Finding your location took too long. Try again or use the map."
+        }
+      },
+      "Problems": {
+        "retry": "Try again",
+        "signIn": "Sign in",
+        "notFound": {
+          "title": "Settings not found",
+          "description": "Reload the page and try again."
+        },
+        "signedOut": {
+          "title": "Your session ended",
+          "description": "Sign in again to view the settings."
+        },
+        "forbidden": {
+          "title": "You can't view the settings",
+          "description": "This page is only for restaurant admins."
+        },
+        "failed": {
+          "title": "We couldn't load the settings",
+          "description": "Check your connection, then try again."
+        }
       }
     },
     "Customers": {

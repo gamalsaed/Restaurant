@@ -73,7 +73,7 @@ export function OrderTracking({
 
           <TrackingTimeline order={order} timeZone={timeZone} />
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-start gap-2.5">
             {isActive ? (
               <Link href={detailsHref} className={buttonVariants()}>
                 {t("details")}

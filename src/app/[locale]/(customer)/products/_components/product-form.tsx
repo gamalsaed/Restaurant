@@ -10,6 +10,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
+import { OrderingNotice } from "@/features/restaurant-availability/_components/ordering-notice";
+import { useRestaurantAvailability } from "@/features/restaurant-availability/_hooks/use-restaurant-availability";
 import { Link } from "@/i18n/navigation";
 import { CartContext } from "@/shared/providers/cart-provider";
 import { cn } from "cn";
@@ -33,6 +35,8 @@ export function ProductForm({
   onSaved,
 }: ProductFormProps) {
   const t = useTranslations("ProductPage");
+  const tAvailability = useTranslations("RestaurantAvailability");
+  const { status } = useRestaurantAvailability();
   const isEnglish = useLocale() === "en";
   const id = useId();
   const product = checkDiscount(menuProduct, useContext(DiscountContext));
@@ -63,6 +67,8 @@ export function ProductForm({
       : getUnitPrice({ ...product, discountPercent: null }, variantId, weightGrams, extras);
 
   function saveToCart() {
+    // Also when the restaurant closed while this was open
+    if (status !== "open") return;
     addItem(
       {
         productSlug: product.slug,
@@ -189,13 +195,16 @@ export function ProductForm({
               <AlertDescription>{t("chooseAnother")}</AlertDescription>
             </Alert>
           )}
+          <OrderingNotice />
           <Button
             className="w-full"
-            disabled={isUnavailable}
+            disabled={isUnavailable || status !== "open"}
             aria-describedby={isUnavailable ? `${id}-unavailable` : undefined}
             onClick={saveToCart}
           >
-            {t(editedItem ? "saveChanges" : "addToCart")}
+            {status === "open"
+              ? t(editedItem ? "saveChanges" : "addToCart")
+              : tAvailability(`button.${status}`)}
             <ShoppingBag aria-hidden="true" className="size-4.5" />
           </Button>
         </div>

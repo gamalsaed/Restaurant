@@ -12,15 +12,17 @@ function isTimeZone(timeZone: string) {
   }
 }
 
+export const toTimeZone = (saved: string | undefined) =>
+  saved && isTimeZone(saved) ? saved : "Africa/Cairo";
+
 // The timezone has the same fallback as the orders' date filter, so "today" is the same day in both
 export async function getRestaurantSettings() {
   const settings = await prisma.restaurantSettings.findUnique({
     where: { id: "restaurant" },
     select: { timezone: true, currency: true },
   });
-  const timeZone = settings?.timezone;
   return {
-    timeZone: timeZone && isTimeZone(timeZone) ? timeZone : "Africa/Cairo",
+    timeZone: toTimeZone(settings?.timezone),
     currency: settings?.currency ?? "EGP",
   };
 }

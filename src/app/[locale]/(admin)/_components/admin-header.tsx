@@ -4,6 +4,7 @@ import { NotificationsPopover } from "@/features/notifications/_components/notif
 import { requireUser } from "@/lib/api-auth";
 import { ApiError } from "@/lib/api-error";
 import { AdminBreadcrumbs } from "./admin-breadcrumbs";
+import { AdminLanguageSwitch } from "./admin-language-switch";
 import { AdminUserInfo } from "./admin-user-info";
 import { MobileSidebar } from "./mobile-sidebar";
 import { SignOutButton } from "./sign-out-button";
@@ -19,6 +20,10 @@ export function AdminHeader() {
         <AdminBreadcrumbs />
       </Suspense>
       <div className="ms-auto flex shrink-0 items-center gap-2">
+        {/* It reads the URL too. Kept apart from the account, so it doesn't wait for the session */}
+        <Suspense fallback={<Skeleton className="size-9 md:w-22" />}>
+          <AdminLanguageSwitch />
+        </Suspense>
         <Suspense fallback={<Skeleton className="h-9 w-18 md:w-44" />}>
           <AdminAccount />
         </Suspense>

@@ -134,4 +134,6 @@ export type ProductFormProps = {
 export type QuantityInputProps = {
     quantity: number;
     onQuantityChange: (quantity: number) => void;
+    // False keeps "less" working but not "more"
+    canIncrease?: boolean;
 };

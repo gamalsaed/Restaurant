@@ -9,6 +9,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { OrderingNotice } from "@/features/restaurant-availability/_components/ordering-notice";
+import { useRestaurantAvailability } from "@/features/restaurant-availability/_hooks/use-restaurant-availability";
 import type { ReorderReview } from "../_types/reorder.types";
 
 // What won't be the same as last time, asked before anything goes into the cart
@@ -25,6 +27,7 @@ export function ReorderDialog({
   const tSummary = useTranslations("CheckoutPage.summary");
   const tOrders = useTranslations("AccountPage.orders");
   const isEnglish = useLocale() === "en";
+  const { isOpen } = useRestaurantAvailability();
 
   const getName = ({ nameAr, nameEn }: { nameAr: string; nameEn: string | null }) =>
     (isEnglish && nameEn) || nameAr;
@@ -90,9 +93,13 @@ export function ReorderDialog({
           )}
         </div>
 
+        <OrderingNotice />
+
         <AlertDialogFooter>
           <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>{t("confirm")}</AlertDialogAction>
+          <AlertDialogAction onClick={onConfirm} disabled={!isOpen}>
+            {t("confirm")}
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

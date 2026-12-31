@@ -12,6 +12,7 @@ import {
 import { MissingItemsAlert } from "@/app/[locale]/(customer)/checkout/_components/missing-items-alert";
 import { DiscountContext } from "@/app/[locale]/(customer)/_components/discount-provider";
 import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
+import { OrderingNotice } from "@/features/restaurant-availability/_components/ordering-notice";
 import { Link } from "@/i18n/navigation";
 import { CartContext } from "@/shared/providers/cart-provider";
 import type { CartSheetProps } from "../_types/cart.types";
@@ -47,6 +48,8 @@ export function CartSheet({ products, open, onOpenChange, staysOnPage }: CartShe
               onRemove={() => removeItems(missingItems)}
             />
           )}
+
+          <OrderingNotice />
 
           {lines.map((line) => (
             <CartItemCard key={line.item.id} {...line} />
