@@ -299,6 +299,7 @@ Conventions are in `AGENTS.md`: kebab-case files, `_components/_types/_schemas/_
 - `user` (customer), `driver`, `admin`, defined in `src/lib/permissions.ts`. An account has exactly one, and the database checks it (section 29).
 - `src/lib/api-auth.ts`: `requireUser`, `requireCustomer`, `requireAdmin`, `requireCustomerMutation`, `requireAdminMutation`. Each re-reads the user on every request and rejects banned or archived accounts.
 - `getAdmin` does the same job for admin pages. It sends guests to `/sign-in`, expired sessions to `/session-expired` and others to `/not-allowed`, and returns only the id.
+- `src/proxy.ts` sends a signed-in admin from every customer and sign-in page to `/admin`, and `useSignIn` opens `/admin` for them. This is only navigation: customer APIs refuse admins on their own (`requireCustomer`). Admins sign out from the button in the admin header.
 
 **What is guarded today:** `/admin`, `/admin/orders`, `/admin/orders/[orderId]` and every admin API. The admin layout is not guarded (see section 5).
 

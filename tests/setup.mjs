@@ -27,7 +27,7 @@ const stubs = {
     "next/headers": "export const headers = async () => globalThis.testHeaders.getStore();",
     "next/cache":
         "export const refresh = () => {}; export const cacheLife = () => {}; export const io = async () => {}; export const cacheTag = () => {}; export const revalidateTag = (...args) => globalThis.revalidatedTags?.push(args);",
-    "next/server": "export const after = () => {}; export const connection = async () => {};",
+    "next/server": "export { NextResponse } from 'next/server.js'; export const after = () => {}; export const connection = async () => {};",
     "next-intl/server":
         "export const getLocale = async () => 'en'; export const getTranslations = async (options) => globalThis.testTranslations?.(options) ?? ((key) => key);",
     "@/i18n/navigation":

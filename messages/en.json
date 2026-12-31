@@ -775,7 +775,9 @@
     },
     "Header": {
       "breadcrumb": "Breadcrumb",
-      "root": "Admin panel"
+      "root": "Admin panel",
+      "signOut": "Sign out",
+      "signOutError": "We couldn't sign you out. Try again."
     },
     "Sidebar": {
       "brand": "El Beida Abu Shahd",
