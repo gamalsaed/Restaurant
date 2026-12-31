@@ -17,6 +17,7 @@ export function ProductStatusBadges({ product }: { product: AdminProduct }) {
   return (
     <span className="flex flex-wrap gap-1.5">
       <Badge variant={variant}>{t(label)}</Badge>
+      {product.comboStop && product.status === "PUBLISHED" && <Badge variant="warning">{t("comboStopped")}</Badge>}
       {!product.isAvailable && <Badge variant="outline">{t("unavailable")}</Badge>}
     </span>
   );

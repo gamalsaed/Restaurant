@@ -8,6 +8,7 @@ import {
   type ProductInput,
 } from "@/shared/_schemas/admin-products.schema";
 import type { AdminProduct, AdminProductDetails } from "@/shared/_types/admin-products.types";
+import { getComboUnits, minComboUnits } from "@/shared/_utils/combo.utils";
 import type { ProductProblemCode, RequiredField } from "../_types/products.types";
 
 const { shape } = adminProductsQuerySchema;
@@ -21,6 +22,7 @@ const parseWith = <T extends string | number>(schema: z.ZodType<T | undefined>) 
 
 export const productsUrlParsers = {
   page: parseWith(shape.page).withDefault(1),
+  type: parseWith(shape.type),
   categoryId: parseWith(shape.categoryId),
   availability: parseWith(shape.availability),
 };
@@ -40,6 +42,7 @@ export function toProductsQuery(url: ProductsUrlState, search?: string): AdminPr
   const query = {
     search,
     page: String(url.page),
+    type: url.type ?? undefined,
     categoryId: url.categoryId ?? undefined,
     availability: url.availability ?? undefined,
   };
@@ -67,15 +70,21 @@ export function getPriceSummary(product: AdminProduct) {
 
 // ---------- The form ----------
 
-export const getFormValues = (product?: AdminProductDetails): ProductInput => ({
+export const isNewDiscountValid = (percent: number) => Number.isInteger(percent) && percent >= 1 && percent <= 99;
+
+// comboCategoryId: for a new combo, its category is known already
+export const getFormValues = (product?: AdminProductDetails, comboCategoryId?: string): ProductInput => ({
   nameAr: product?.nameAr ?? "",
   nameEn: product?.nameEn ?? "",
   descriptionAr: product?.descriptionAr ?? "",
   descriptionEn: product?.descriptionEn ?? "",
   imageUrl: product?.imageUrl ?? "",
-  categoryId: product?.category.id ?? "",
-  kind: product?.kind ?? "SANDWICH",
+  categoryId: product?.category.id ?? comboCategoryId ?? "",
+  kind: product?.kind ?? (comboCategoryId ? "COMBO" : "SANDWICH"),
   basePrice: product?.basePrice ?? "",
+  discountPercent: product?.discountPercent ?? null,
+  clearDiscountDates: false,
+  comboItems: product?.comboItems.map(({ productId, variantId, quantity }) => ({ productId, variantId, quantity })) ?? [],
   isAvailable: product?.isAvailable ?? true,
   isFeatured: product?.isFeatured ?? false,
   displayOrder: product?.displayOrder ?? 1,
@@ -99,12 +108,12 @@ export const isBlankChoice = ({ id, nameAr, nameEn, price }: ChoiceInput) =>
   !id && !nameAr.trim() && !nameEn?.trim() && !price?.trim();
 
 // Spaces, a new empty row and the type alone are not worth saving
-export function hasInput(values: ProductInput, product?: AdminProductDetails) {
+export function hasInput(values: ProductInput, product?: AdminProductDetails, initial = getFormValues(product)) {
   const read = ({ kind, variants, ...rest }: ProductInput) =>
     JSON.stringify([product && kind, rest, variants.filter((choice) => !isBlankChoice(choice))], (_, value) =>
       typeof value === "string" ? value.trim() : value,
     );
-  return read(values) !== read(getFormValues(product));
+  return read(values) !== read(initial);
 }
 
 const getSavedChoice = (id?: string, product?: AdminProduct) =>
@@ -134,6 +143,10 @@ export function getRequired(
     if (!isCategoryActive) add("categoryId");
   }
 
+  if (values.kind === "COMBO") {
+    const isTooSmall = (items: { quantity: number }[]) => !(getComboUnits(items) >= minComboUnits);
+    if (isTooSmall(values.comboItems) && (!isPublished || !isTooSmall(product.comboItems))) add("comboItems");
+  }
   if (hasOwnPrice(values.kind)) {
     if (!values.basePrice?.trim() && (!isPublished || product.basePrice)) add("basePrice");
     return required;
@@ -177,9 +190,21 @@ export function confirmPrices(data: ProductData, product?: AdminProduct, isPubli
 
 // Only what changed. An old picture or price may break today's rules, so it isn't sent again
 export function getChanges(
-  { imageUrl, basePrice, variants, extraIds, displayOrder, ...data }: ReturnType<typeof confirmPrices>,
+  {
+    imageUrl,
+    basePrice,
+    variants,
+    extraIds,
+    displayOrder,
+    discountPercent,
+    clearDiscountDates,
+    comboItems,
+    ...data
+  }: ReturnType<typeof confirmPrices>,
   product: AdminProductDetails,
 ) {
+  const readItems = (items: { productId: string; variantId: string | null; quantity: number }[]) =>
+    items.map(({ productId, variantId, quantity }) => [productId, variantId, quantity]).join("|");
   const choices = variants.map(({ price, ...choice }) => ({
     ...choice,
     ...(!(choice.id && isSamePrice(price, getSavedChoice(choice.id, product)?.price)) && { price }),
@@ -207,6 +232,11 @@ export function getChanges(
     // It may have moved since the form was opened, so only a number the admin chose is sent
     ...((displayOrder !== product.displayOrder || data.categoryId !== product.category.id) && { displayOrder }),
     ...(!isSamePrice(basePrice, product.basePrice) && { basePrice }),
+    ...((discountPercent !== product.discountPercent || clearDiscountDates) && {
+      discountPercent,
+      ...(clearDiscountDates && { clearDiscountDates }),
+    }),
+    ...(readItems(comboItems) !== readItems(product.comboItems) && { comboItems }),
     ...(hasNewChoices && { variants: choices, archivedVariantIds }),
     ...(extraIds.join() !== product.extras.map(({ id }) => id).join() && { extraIds }),
   };

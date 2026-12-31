@@ -19,6 +19,7 @@ import { DiscountContext } from "@/app/[locale]/(customer)/_components/discount-
 import { OldPrice } from "@/app/[locale]/(customer)/_components/old-price";
 import { QuantityInput } from "@/app/[locale]/(customer)/_components/quantity-input";
 import { getUnitPrice } from "@/app/[locale]/(customer)/cart/_utils/cart.utils";
+import { ComboContents } from "@/app/[locale]/(customer)/products/_components/combo-contents";
 import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import type { ProductFormProps } from "@/app/[locale]/(customer)/products/_types/product.types";
 
@@ -85,6 +86,7 @@ export function ProductForm({
 
   return (
     <div className="mt-5 flex flex-col gap-5">
+      <ComboContents product={product} />
       {options.length > 0 && (
         <div>
           <h2 id={`${id}-options`} className="leading-6 font-bold">

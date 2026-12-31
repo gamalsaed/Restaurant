@@ -50,6 +50,7 @@ model User {
   resolvedDeliveries DeliveryAttempt[] @relation("DeliveryResolvedBy")
   orderEvents        OrderEvent[]      @relation("OrderEventActor")
   notifications      Notification[]    @relation("NotificationRecipient")
+  comboEvents        ComboEvent[]
 
   @@index([phoneNumber])
   @@map("user")
@@ -182,6 +183,10 @@ model Product {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
+  // Only for a combo a missing item took off the menu. Null: nothing stopped it.
+  // isAvailable stays as the admin left it
+  comboStop ComboStop?
+
   // Whole percent off the base or variant price, not off extras. Null: no discount.
   // Without dates the discount is always on.
   discountPercent  Int?
@@ -193,6 +198,7 @@ model Product {
   extraFor      ProductExtra[]   @relation("ExtraProduct")
   comboItems    ComboItem[]      @relation("ComboContents")
   inCombos      ComboItem[]      @relation("ComboProduct")
+  comboEvents   ComboEvent[]
   orderItems    OrderItem[]
   orderExtras   OrderItemExtra[]
 
@@ -474,6 +480,22 @@ model OrderEvent {
   @@index([orderId, createdAt])
 }
 
+// BLOCKED: an item is missing. READY: all of them are back and an admin has to decide.
+// KEPT_OFF: an admin decided to leave it off
+enum ComboStop {
+  BLOCKED
+  READY
+  KEPT_OFF
+}
+
+enum ComboAction {
+  STOPPED
+  PARTLY_RECOVERED
+  READY
+  REACTIVATED
+  KEPT_OFF
+}
+
 enum NotificationType {
   NEW_ORDER
   ORDER_ACCEPTED
@@ -486,20 +508,46 @@ enum NotificationType {
   DRIVER_ASSIGNED
   ASSIGNMENT_UPDATED
   ASSIGNMENT_CANCELLED
+  COMBO_STOPPED
+  COMBO_PARTLY_RECOVERED
+  COMBO_READY
+}
+
+// Every time a combo stopped, got its items back, or an admin decided about it
+model ComboEvent {
+  // Counts up, so the highest one is the last thing that happened
+  id         Int         @id @default(autoincrement())
+  comboId    String
+  combo      Product     @relation(fields: [comboId], references: [id], onDelete: Cascade)
+  // The admin who decided. Null when the combo stopped or recovered by itself
+  actorId    String?
+  actor      User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     ComboAction
+  // The items that were missing then, with their names and why
+  components Json        @default("[]")
+  createdAt  DateTime    @default(now())
+
+  notifications Notification[]
+
+  @@index([comboId, id])
 }
 
 // Text is built in the UI from type + event, in the reader's language.
 model Notification {
-  id          String           @id @default(cuid())
-  recipientId String
-  recipient   User             @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
-  eventId     String
-  event       OrderEvent       @relation(fields: [eventId], references: [id], onDelete: Restrict)
-  type        NotificationType
-  readAt      DateTime?
-  createdAt   DateTime         @default(now())
+  id           String           @id @default(cuid())
+  recipientId  String
+  recipient    User             @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  // About an order or a combo. The database checks that exactly one of them is set
+  eventId      String?
+  event        OrderEvent?      @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  comboEventId Int?
+  comboEvent   ComboEvent?      @relation(fields: [comboEventId], references: [id], onDelete: Cascade)
+  type         NotificationType
+  readAt       DateTime?
+  createdAt    DateTime         @default(now())
 
   @@unique([recipientId, eventId, type])
+  @@unique([recipientId, comboEventId])
   @@index([recipientId, readAt, createdAt])
 }
 

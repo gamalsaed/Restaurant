@@ -5,6 +5,7 @@ import prisma from "@/lib/prisma";
 import type { CategoriesOrder, CategoryChanges, CategoryData } from "../_schemas/admin-categories.schema";
 import type { AdminCategory } from "../_types/admin-categories.types";
 import { toSlug } from "../_utils/category-slug.utils";
+import { combosSlug } from "../_utils/combo.utils";
 import { ConflictError, ServiceError } from "../_utils/service-error.utils";
 
 const categorySelect = {
@@ -42,6 +43,12 @@ export async function getAdminCategories(
     select: categorySelect,
   });
   return categories.map(toAdminCategory);
+}
+
+// The category combos go in. Null when the menu doesn't have it
+export async function getCombosCategory(): Promise<AdminCategory | null> {
+  const category = await prisma.category.findUnique({ where: { slug: combosSlug }, select: categorySelect });
+  return category && toAdminCategory(category);
 }
 
 const hasCode = (error: unknown, code: string) =>

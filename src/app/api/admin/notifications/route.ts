@@ -19,7 +19,8 @@ export function GET(request: NextRequest) {
     await connection();
     const admin = await requireAdmin();
     const cursor = notificationCursorSchema.parse(request.nextUrl.searchParams.get("cursor"));
-    return Response.json(await getAdminNotifications(admin.id, cursor));
+    const withCombos = request.nextUrl.searchParams.get("include") === "combos";
+    return Response.json(await getAdminNotifications(admin.id, cursor, withCombos));
   });
 }
 

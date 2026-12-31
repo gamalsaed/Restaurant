@@ -105,7 +105,7 @@ for (const name of names) {
         assert.deepEqual(result.data, { success: true, data: expected });
 
         const sent = newRows(now[6], old[6]);
-        assert.deepEqual(sent, type ? [{ id: sent[0]?.id, recipientId: customer.id, eventId: event.id, type, readAt: null, createdAt: sent[0]?.createdAt }] : []);
+        assert.deepEqual(sent, type ? [{ id: sent[0]?.id, recipientId: customer.id, eventId: event.id, comboEventId: null, type, readAt: null, createdAt: sent[0]?.createdAt }] : []);
 
         // Everything else is exactly as before, prices, payment and old events included
         const wanted = structuredClone(old);

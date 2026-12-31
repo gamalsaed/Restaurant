@@ -9,7 +9,7 @@ import type {
   ProductExtrasResponse,
   ProductImageResponse,
 } from "@/shared/_types/admin-products.types";
-import type { ProductProblemCode, ProductSave } from "../_types/products.types";
+import type { DiscountChange, ProductProblemCode, ProductSave } from "../_types/products.types";
 import { confirmPrices, getChanges } from "../_utils/products.utils";
 
 // Runs in the browser. The server's part is src/shared/_services/admin-products.service.ts
@@ -75,13 +75,18 @@ async function uploadPhoto(photo: Blob) {
 
 // One request per click, so everything is saved or nothing. Only publishing confirms prices,
 // and a published product does it for the ones that changed
-export async function saveProduct({ data, photo, isPublishing }: ProductSave, opened?: AdminProductDetails) {
+export async function saveProduct({ data, photo, isPublishing, comboTotal }: ProductSave, opened?: AdminProductDetails) {
   const imageUrl = photo ? await uploadPhoto(photo) : data.imageUrl;
   const product = confirmPrices({ ...data, imageUrl }, opened, isPublishing);
-  if (!opened) return send(isPublishing ? "/publish" : "", "POST", product);
+  // The server compares it with the prices it has now
+  const total = product.kind === "COMBO" && comboTotal !== undefined ? { comboTotal } : {};
+  if (!opened) return send(isPublishing ? "/publish" : "", "POST", { ...product, ...total });
 
   const path = `/${encodeURIComponent(opened.id)}`;
-  const changes = getChanges(product, opened);
+  const edited = getChanges(product, opened);
+  // A new name has nothing to do with the prices of the items
+  const isPricing = isPublishing || "comboItems" in edited || "basePrice" in edited;
+  const changes = { ...edited, ...(isPricing && total) };
   // With this date the server can tell if someone else changed it since then
   const { updatedAt } = opened;
   const isConfirming = product.confirmedPrice || product.variants.some(({ confirmedPrice }) => confirmedPrice);
@@ -89,8 +94,18 @@ export async function saveProduct({ data, photo, isPublishing }: ProductSave, op
   return send(path, "PATCH", { ...changes, updatedAt });
 }
 
-export const runProductAction = (action: ProductAction, { id, updatedAt }: AdminProduct) =>
-  send(`/${encodeURIComponent(id)}/${action}`, "POST", { updatedAt });
+export const saveDiscount = (change: DiscountChange, { id, updatedAt }: AdminProduct) =>
+  send(`/${encodeURIComponent(id)}`, "PATCH", { ...change, updatedAt });
+
+const comboDecisions: Partial<Record<ProductAction, string>> = { reactivate: "REACTIVATE", "keep-off": "KEEP_OFF" };
+
+export function runProductAction(action: ProductAction, { id, updatedAt, comboEvent }: AdminProductDetails) {
+  const path = `/${encodeURIComponent(id)}`;
+  const decision = comboDecisions[action];
+  // About the last thing the admin saw happen to the combo, not about the form's copy
+  if (decision) return send(`${path}/combo-stop`, "POST", { eventId: comboEvent?.id, decision });
+  return send(`${path}/${action}`, "POST", { updatedAt });
+}
 
 export const linkExtraToAll = (extraId: string, exceptId?: string) =>
   send<LinkAllResponse>(`/${encodeURIComponent(extraId)}/link-all`, "POST", { exceptId });

@@ -167,7 +167,7 @@ describe("a database with a menu", () => {
         assert.deepEqual(await find("hawawshi"), {
             slug: "hawawshi", nameAr: "حواوشي", nameEn: "Hawawshi", descriptionAr: null, descriptionEn: null, imageUrl: null,
             pricingType: "VARIANT", variantType: "OTHER", priceVerified: true, basePrice: null, isFeatured: true,
-            discountPercent: null, discountStartsAt: null, discountEndsAt: null, category: { slug: "hawawshi" },
+            discountPercent: null, discountStartsAt: null, discountEndsAt: null, category: { slug: "hawawshi" }, comboItems: [],
             variants: [choice(menu.hawawshi.regular, "عادي", "Regular"), choice(menu.hawawshi.spicy, "حار", "Spicy")],
             extras: [
                 extra("extra-tahini", "طحينة", "Tahini", 5), extra("extra-pickles", "مخلل", "Pickles", 5),

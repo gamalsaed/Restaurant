@@ -40,7 +40,7 @@ const coordinateGetter: KeyboardCoordinateGetter = (event, { context, currentCoo
 };
 
 // The order customers see the chosen add-ons in. It moves like the cards of the operations board
-export function ProductExtrasOrder({ items, onChange }: ExtrasOrderProps) {
+export function ProductExtrasOrder({ title, items, onChange }: ExtrasOrderProps) {
   const t = useTranslations("Admin.Products.Extras");
   const id = useId();
   const [drag, setDrag] = useState<{ id: UniqueIdentifier; isStill: boolean }>();
@@ -67,7 +67,7 @@ export function ProductExtrasOrder({ items, onChange }: ExtrasOrderProps) {
 
   return (
     <div className="flex flex-col gap-2">
-      <h4 className="text-sm font-bold">{t("order")}</h4>
+      <h4 className="text-sm font-bold">{title ?? t("order")}</h4>
       <p className="text-xs text-muted-foreground">{t("orderHint")}</p>
       <DndContext
         // The same ids in every render

@@ -29,11 +29,15 @@ import { ErrorField } from "@/shared/components/error-field";
 import { OptionLabel } from "@/shared/components/option-label";
 import { CreateCategoryDialog } from "../../categories/_components/create-category-dialog";
 import { useCategories } from "../../categories/_hooks/use-categories";
+import { useComboComponents } from "../_hooks/use-combo-components";
 import { useProductFormat } from "../_hooks/use-product-format";
 import type { ProductFormProps } from "../_types/products.types";
 import { getFormValues, isBlankChoice } from "../_utils/products.utils";
+import { ComboItems } from "./combo-items";
+import { ComboStopPanel } from "./combo-stop-panel";
 import { ConfirmDialog } from "./confirm-dialog";
 import { ProductActions } from "./product-actions";
+import { ProductDiscount } from "./product-discount";
 import { ProductExtras } from "./product-extras";
 import { ProductImage } from "./product-image";
 import { ProductOptions } from "./product-options";
@@ -43,6 +47,8 @@ export function ProductForm({
   product,
   userId,
   currency,
+  combosCategory,
+  isCombo,
   listHref,
   onSave,
   saving,
@@ -67,13 +73,18 @@ export function ProductForm({
       invalidImage: t("invalidImage"),
       invalidPrice: t("invalidPrice"),
       invalidOrder: t("invalidOrder"),
+      invalidDiscount: t("invalidDiscount"),
+      invalidQuantity: t("invalidQuantity"),
       choiceNameRequired: t("choiceNameRequired"),
       choiceNameRepeated: t("choiceNameRepeated"),
     },
     product?.imageUrl,
     product?.basePrice,
     product?.variants,
+    product?.discountPercent,
   );
+  const newComboCategory = isCombo && !product ? combosCategory?.id : undefined;
+  const initial = getFormValues(product, newComboCategory);
   const {
     register,
     control,
@@ -84,7 +95,7 @@ export function ProductForm({
     formState: { errors, isDirty },
   } = useForm<ProductInput, unknown, ProductData>({
     resolver: zodResolver(schema),
-    defaultValues: getFormValues(product),
+    defaultValues: initial,
   });
 
   const [photo, setPhoto] = useState<Blob>();
@@ -97,11 +108,12 @@ export function ProductForm({
     setShown(product);
     setPhoto(undefined);
   }
-  useEffect(() => reset(getFormValues(product)), [product, reset]);
+  useEffect(() => reset(getFormValues(product, newComboCategory)), [product, newComboCategory, reset]);
 
-  const [kind, imageUrl] = useWatch({ control, name: ["kind", "imageUrl"] });
+  const [kind, imageUrl, comboItems] = useWatch({ control, name: ["kind", "imageUrl", "comboItems"] });
+  const components = useComboComponents(userId, comboItems);
   const canChangeKind = product?.canChangeKind ?? true;
-  const kinds = productKinds.filter((value) => value !== "OTHER" || product?.kind === "OTHER");
+  const kinds = productKinds.filter((value) => value !== "COMBO" && (value !== "OTHER" || product?.kind === "OTHER"));
 
   // The product can stay in a category that was turned off, but nothing new goes there
   const [added, setAdded] = useState<AdminCategory>();
@@ -109,8 +121,10 @@ export function ProductForm({
   // One that was just added from here shows right away, before the list loads again
   const all = !added || listed.some(({ id }) => id === added.id) ? listed : [...listed, added];
   const active = all.filter(({ isActive }) => isActive);
-  const current = product?.category;
-  const options = !current || active.some((category) => category.id === current.id) ? active : [current, ...active];
+  const current = product?.category ?? (isCombo ? combosCategory : undefined);
+  // Only combos go in the combos category, but what was there before can stay
+  const others = active.filter(({ id }) => id !== combosCategory?.id);
+  const options = !current || others.some((category) => category.id === current.id) ? others : [current, ...others];
   const categoryItems = options.map((category) => ({
     value: category.id,
     label: category.isActive ? getName(category) : t("categoryOff", { name: getName(category) }),
@@ -127,7 +141,8 @@ export function ProductForm({
     return { data, invalid: failure?.issues.map(({ path }) => path) ?? [] };
   }
 
-  const save = (isPublishing: boolean) => handleSubmit((data) => onSave({ data, photo, isPublishing }));
+  const save = (isPublishing: boolean) =>
+    handleSubmit((data) => onSave({ data, photo, isPublishing, comboTotal: components.total }));
 
   function changeKind(next: ProductKind) {
     setValue("kind", next, { shouldDirty: true });
@@ -168,6 +183,16 @@ export function ProductForm({
       }}
       className="grid items-start gap-4 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr]"
     >
+      {isCombo && product && (
+        <ComboStopPanel
+          product={product}
+          currency={currency}
+          onAction={onAction}
+          action={action}
+          isSaving={!!saving}
+          isDirty={isDirty || !!photo}
+        />
+      )}
       <Card className="gap-5 p-4 md:p-6">
         <h2 className="text-xl leading-8 font-bold">{t("basics")}</h2>
 
@@ -188,45 +213,65 @@ export function ProductForm({
           ))}
         </div>
 
-        <div className="flex flex-col gap-2">
-          <span id={`${id}-kind`} className="text-sm font-bold">
-            {t("kind")}
-          </span>
+        {!isCombo && (
+          <div className="flex flex-col gap-2">
+            <span id={`${id}-kind`} className="text-sm font-bold">
+              {t("kind")}
+            </span>
+            <Controller
+              control={control}
+              name="kind"
+              render={({ field: { ref, value, name, onBlur } }) => (
+                <RadioGroup
+                  name={name}
+                  onBlur={onBlur}
+                  value={value}
+                  onValueChange={(next) => askToChangeKind(next as ProductKind)}
+                  disabled={!canChangeKind}
+                  aria-labelledby={`${id}-kind`}
+                  aria-describedby={canChangeKind ? undefined : `${id}-kind-hint`}
+                  className="flex flex-wrap"
+                >
+                  {kinds.map((option) => (
+                    <OptionLabel key={option}>
+                      <RadioGroupItem value={option} inputRef={option === value ? ref : undefined} />
+                      {tKinds(option)}
+                    </OptionLabel>
+                  ))}
+                </RadioGroup>
+              )}
+            />
+            {!canChangeKind && (
+              <p id={`${id}-kind-hint`} className="text-xs text-muted-foreground">
+                {t("kindLocked")}
+              </p>
+            )}
+          </div>
+        )}
+
+        {isCombo && (
           <Controller
             control={control}
-            name="kind"
-            render={({ field: { ref, value, name, onBlur } }) => (
-              <RadioGroup
-                name={name}
-                onBlur={onBlur}
+            name="comboItems"
+            render={({ field: { value, onChange } }) => (
+              <ComboItems
                 value={value}
-                onValueChange={(next) => askToChangeKind(next as ProductKind)}
-                disabled={!canChangeKind}
-                aria-labelledby={`${id}-kind`}
-                aria-describedby={canChangeKind ? undefined : `${id}-kind-hint`}
-                className="flex flex-wrap"
-              >
-                {kinds.map((option) => (
-                  <OptionLabel key={option}>
-                    <RadioGroupItem value={option} inputRef={option === value ? ref : undefined} />
-                    {tKinds(option)}
-                  </OptionLabel>
-                ))}
-              </RadioGroup>
+                onChange={onChange}
+                components={components}
+                control={control}
+                product={product}
+                userId={userId}
+                currency={currency}
+              />
             )}
           />
-          {!canChangeKind && (
-            <p id={`${id}-kind-hint`} className="text-xs text-muted-foreground">
-              {t("kindLocked")}
-            </p>
-          )}
-        </div>
+        )}
 
         <div className="flex flex-col gap-3 border-t pt-5">
           {hasOwnPrice(kind) ? (
             <div className="flex max-w-xs flex-col gap-1.5">
               <Label htmlFor={`${id}-basePrice`}>
-                {t(kind === "WEIGHT" ? "kiloPrice" : "unitPrice", { currency })}
+                {t(kind === "WEIGHT" ? "kiloPrice" : isCombo ? "comboPrice" : "unitPrice", { currency })}
               </Label>
               <Input
                 {...textProps("basePrice")}
@@ -244,6 +289,8 @@ export function ProductForm({
             <ProductOptions control={control} product={product} currency={currency} />
           )}
         </div>
+
+        <ProductDiscount control={control} product={product} currency={currency} />
 
         {kind !== "ADDON" && (
           <Controller
@@ -286,6 +333,8 @@ export function ProductForm({
             render={({ field: { ref, value, onChange, ...field } }) => (
               <Select
                 {...field}
+                // A combo has only one place to be
+                disabled={isCombo}
                 items={categoryItems}
                 // Null shows the placeholder
                 value={value || null}
@@ -322,19 +371,21 @@ export function ProductForm({
               </Button>
             </div>
           )}
-          {categories.data && active.length === 0 && (
+          {categories.data && options.length === 0 && (
             <p role="status" className="text-xs text-muted-foreground">
               {t("noCategories")}
             </p>
           )}
           {/* In a window, so nothing typed here is lost */}
-          <CreateCategoryDialog
-            variant="outline"
-            onSaved={(category) => {
-              setAdded(category);
-              setValue("categoryId", category.id, { shouldDirty: true, shouldValidate: true });
-            }}
-          />
+          {!isCombo && (
+            <CreateCategoryDialog
+              variant="outline"
+              onSaved={(category) => {
+                setAdded(category);
+                setValue("categoryId", category.id, { shouldDirty: true, shouldValidate: true });
+              }}
+            />
+          )}
         </div>
 
         {(
@@ -410,10 +461,12 @@ export function ProductForm({
         product={product}
         currency={currency}
         listHref={listHref}
+        initial={initial}
         hasPhoto={!!photo}
         isCategoryActive={isCategoryActive}
         saving={saving}
-        isBusy={!!saving || !!action}
+        // The save says what the admin saw, so it waits for the prices of the items
+        isBusy={!!saving || !!action || components.total === undefined}
         onSave={(isPublishing) => void save(isPublishing)()}
         error={error}
         onReload={onReload}

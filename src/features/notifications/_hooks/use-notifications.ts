@@ -14,6 +14,8 @@ const feedUrls: Record<NotificationAudience, string> = {
   customer: "/api/notifications",
   admin: "/api/admin/notifications",
 };
+// An older app doesn't ask for combos, so it never gets what it can't show
+const feedParams: Record<NotificationAudience, Record<string, string>> = { customer: {}, admin: { include: "combos" } };
 
 // userId is in the key so two accounts on one browser never share data.
 // The audience is there because one account can be a customer and an admin
@@ -26,9 +28,9 @@ const getQueryKey = (audience: NotificationAudience, userId: string) => [
 const isAccessError = (error: Error | null) => error?.cause === 401 || error?.cause === 403;
 
 // Server Actions run one at a time, so a read through one could hold up a save
-async function fetchNotifications(url: string, cursor: string | null, signal: AbortSignal) {
-  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
-  const response = await fetch(`${url}${query}`, { signal });
+async function fetchNotifications(audience: NotificationAudience, cursor: string | null, signal: AbortSignal) {
+  const query = new URLSearchParams({ ...feedParams[audience], ...(cursor && { cursor }) }).toString();
+  const response = await fetch(`${feedUrls[audience]}${query && `?${query}`}`, { signal });
   if (!response.ok) throw new Error("Failed to load notifications", { cause: response.status });
   return (await response.json()) as NotificationsPage;
 }
@@ -40,12 +42,10 @@ export function notificationsOptions(
   userId: string,
   pollInterval?: number,
 ) {
-  const url = feedUrls[audience];
-
   return infiniteQueryOptions({
     queryKey: getQueryKey(audience, userId),
     enabled: !!userId,
-    queryFn: ({ pageParam, signal }) => fetchNotifications(url, pageParam, signal),
+    queryFn: ({ pageParam, signal }) => fetchNotifications(audience, pageParam, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     refetchOnMount: "always",

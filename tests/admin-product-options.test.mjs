@@ -182,15 +182,16 @@ test("an archived choice keeps its row and its orders, and adding its name again
     assert.deepEqual(await item(), saved);
 });
 
-test("a choice inside a live combo can't be archived or turned off", async () => {
+test("a choice inside a live combo can't be archived, turning it off stops the combo", async () => {
     const product = await live();
     const combo = await addProduct(category, { slug: "combo", nameAr: "كومبو", basePrice: 90 });
     const [first, second] = rows(product);
     await prisma.comboItem.create({ data: { comboId: combo.id, productId: product.id, variantId: second.id } });
     await refused(edit(product, { variants: [first], archivedVariantIds: [second.id] }), "CHOICE_IN_COMBO");
-    await refused(edit(product, { variants: [first, { ...second, isAvailable: false }] }), "CHOICE_IN_COMBO");
+    const saved = await done(edit(product, { variants: [first, { ...second, isAvailable: false }] }));
+    assert.equal((await prisma.product.findUnique({ where: { id: combo.id } })).comboStop, "BLOCKED");
     await prisma.product.update({ where: { id: combo.id }, data: { status: "ARCHIVED" } });
-    await done(edit(product, { variants: [first], archivedVariantIds: [second.id] }));
+    await done(edit(saved, { variants: [first], archivedVariantIds: [second.id] }));
 });
 
 test("the last choice of a product on sale stays, until the product itself is off", async () => {

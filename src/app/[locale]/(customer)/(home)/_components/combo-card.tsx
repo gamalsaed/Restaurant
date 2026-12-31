@@ -8,6 +8,7 @@ import { DiscountContext } from "@/app/[locale]/(customer)/_components/discount-
 import { ProductPrice } from "@/app/[locale]/(customer)/_components/product-price";
 import type { ProductCardProps } from "@/app/[locale]/(customer)/products/_types/product.types";
 import { checkDiscount, openProduct } from "@/app/[locale]/(customer)/products/_utils/product.utils";
+import { ComboContents } from "@/app/[locale]/(customer)/products/_components/combo-contents";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -49,6 +50,7 @@ export function ComboCard(props: ProductCardProps) {
                 <p className="text-sm text-muted-foreground">
                     {(isEnglish && product.descriptionEn) || product.descriptionAr}
                 </p>
+                <ComboContents product={product} />
                 <div className="flex flex-wrap items-center gap-2 text-lg font-bold text-secondary-foreground">
                     <ProductPrice product={product} />
                 </div>

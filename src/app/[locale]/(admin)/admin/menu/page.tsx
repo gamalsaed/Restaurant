@@ -27,7 +27,7 @@ export default async function MenuPage() {
           <p className="text-[0.8125rem] leading-5 text-muted-foreground">{t("subtitle")}</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Suspense fallback={<Skeleton className="h-11 w-36 rounded-lg" />}>
+          <Suspense fallback={<Skeleton className="h-11 w-full rounded-lg sm:w-110" />}>
             <AddProductLink />
           </Suspense>
           <Link href="/admin/categories" className={cn(buttonVariants({ variant: "outline" }))}>

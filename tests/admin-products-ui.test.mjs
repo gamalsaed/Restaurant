@@ -51,13 +51,14 @@ const render = (element, locale = "ar", searchParams = "") =>
         h(NextIntlClientProvider, { locale, messages: messages(locale), timeZone: "UTC", onError: (error) => { throw error; } },
             h(QueryClientProvider, { client }, h(NuqsTestingAdapter, { searchParams }, element))),
     );
-const props = { userId: "admin-1", currency: "EGP" };
+const props = { userId: "admin-1", currency: "EGP", combosCategory: null };
 const category = { id: "c1", nameAr: "السندوتشات", nameEn: "Sandwiches", isActive: true };
 const product = {
     id: "p1", sku: "PRD-0A1B2C3D", slug: "liver", nameAr: "كبدة", nameEn: "Liver", descriptionAr: null, descriptionEn: null,
     imageUrl: null, category, kind: "FIXED", pricingType: "FIXED", variantType: null, isAddon: false, basePrice: "45.50",
     priceVerified: false, variants: [], status: "DRAFT", isAvailable: true, isFeatured: false, displayOrder: 3,
     canChangeKind: true, extraForCount: 0, updatedAt: "2026-12-29T10:00:00.000Z", extras: [],
+    discountPercent: null, discountStartsAt: null, discountEndsAt: null, comboStop: null, comboItems: [], comboEvent: null,
 };
 const extra = (id, data) => ({ id, nameAr: id, nameEn: null, price: "5.00", isReady: true, ...data });
 const variant = (id, price, priceVerified = true) => ({ id, nameAr: id, nameEn: null, price, priceVerified, isAvailable: true });
@@ -104,7 +105,7 @@ test("only an active admin gets past the heading of the list and the new product
             await goesTo((await signUp(data)).cookie, "/not-allowed");
         }
         const { id, cookie } = await signUp({ role: "admin" });
-        assert.deepEqual((await run(cookie, () => type({}))).props, { userId: id, currency: "EGP" });
+        assert.deepEqual((await run(cookie, () => type({}))).props, { userId: id, currency: "EGP", ...(Page === NewProductPage && { combosCategory: null }) });
     }
 });
 
@@ -162,6 +163,27 @@ test("prices: unknown is not zero, a range for choices, and kilos say so", () =>
     assert.ok(!show({ ...product, priceVerified: true }).includes("Needs checking"));
 });
 
+test("a discount has a column of its own, and says if it is on", () => {
+    const past = "2020-01-01T10:00:00.000Z";
+    const future = "2999-01-01T10:00:00.000Z";
+    for (const [dates, en, ar] of [
+        [{}, "20% off now", "خصم 20% ساري"],
+        [{ discountStartsAt: future }, "20% off, not started", "خصم 20% لم يبدأ بعد"],
+        [{ discountEndsAt: past }, "20% off, ended", "خصم 20% انتهى"],
+    ]) {
+        const discounted = { ...product, discountPercent: 20, ...dates };
+        const html = showList([discounted], { locale: "en" });
+        // In the row and in the phone's card, with the original price
+        assert.equal(html.split(en).length - 1, 2, en);
+        assert.ok(html.includes("45.50 EGP") && !/2999|2020/.test(html));
+        assert.ok(showList([discounted], { locale: "ar" }).includes(ar), ar);
+    }
+    const plain = showList([product], { locale: "en" });
+    // The column is there without a discount too, so the rows stay in line
+    assert.match(plain, /<th[^>]*>Discount</);
+    assert.ok(!plain.includes("% off"));
+});
+
 test("loading, empty, no matches, an empty page and a failure each have their own look", async () => {
     assert.match(render(h(ProductsManagement, props)), /aria-busy="true"/);
     assert.ok(showList([], { locale: "en" }).includes("No products yet"));
@@ -181,6 +203,26 @@ test("a broken link still opens a list, and the filters survive the way there an
     assert.equal(getProductsHref(url), "/admin/menu?page=2&categoryId=c1&availability=available");
     assert.equal(getProductHref("a/b", url), "/admin/menu/a%2Fb?page=2&categoryId=c1&availability=available");
     assert.equal(getProductsHref({ page: 1, categoryId: null, availability: null }), "/admin/menu");
+});
+
+test("the type tabs show which one is open, and the type stays in the links", () => {
+    for (const [locale, texts] of [["ar", ["الكل", "المنتجات", "الإضافات", "الكومبو", "الخصومات"]], ["en", ["All", "Products", "Extras", "Combos", "Discounts"]]]) {
+        for (const [index, type] of [undefined, "products", "extras", "combos", "discounts"].entries()) {
+            const html = showList([product], { locale, ...(type && { searchParams: `?type=${type}`, url: { type } }) });
+            const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*>.*?<\/button>/g)].map(([tab]) => tab);
+            assert.equal(tabs.length, 5);
+            tabs.forEach((tab, place) => {
+                assert.ok(tab.includes(texts[place]), texts[place]);
+                assert.equal(tab.includes('aria-selected="true"'), place === index);
+            });
+            // The list itself is there
+            assert.ok(html.includes("PRD-0A1B2C3D"));
+            assert.ok(html.includes(type ? `/admin/menu/p1?type=${type}` : "/admin/menu/p1\""));
+        }
+    }
+    assert.ok(showList([], { locale: "en", searchParams: "?type=combos", url: { type: "combos" } }).includes("No products match"));
+    // A type we don't have counts as all of them
+    assert.ok(showList([product], { searchParams: "?type=drinks" }).includes("PRD-0A1B2C3D"));
 });
 
 test("the list is asked from our API with its filters, and accounts don't share it", async () => {
@@ -204,7 +246,7 @@ test("the new product's form has a label for every field, in both languages", ()
         for (const text of texts) assert.ok(html.includes(text), text);
         assert.equal(html.match(/<h1/g).length, 1);
         const ids = [...html.matchAll(/<label[^>]* for="([^"]+)"/g)].map(([, id]) => id);
-        assert.equal(new Set(ids).size, 9);
+        assert.equal(new Set(ids).size, 10);
         for (const id of ids) assert.ok(html.includes(` id="${id}"`), id);
         assert.ok(!html.includes(messages(locale).Admin.Products.kinds.OTHER));
         // Nothing is typed yet, and there is nothing to archive
@@ -369,7 +411,7 @@ test("every mistake has its own message, and an old picture address may stay", (
     const text = { nameArRequired: "required", categoryRequired: "category", tooLong: (max) => `max ${max}`, invalidText: "text", invalidImage: "image", invalidPrice: "price", invalidOrder: "order", choiceNameRequired: "choice name", choiceNameRepeated: "repeated" };
     const old = "https://old.example/a.jpg";
     const schema = buildProductSchema(text, old);
-    const valid = { nameAr: "كبدة", nameEn: "", descriptionAr: "", descriptionEn: "", imageUrl: old, categoryId: "c1", kind: "FIXED", basePrice: "", isAvailable: false, isFeatured: false, displayOrder: 1, variants: [], extraIds: [] };
+    const valid = { nameAr: "كبدة", nameEn: "", descriptionAr: "", descriptionEn: "", imageUrl: old, categoryId: "c1", kind: "FIXED", basePrice: "", isAvailable: false, isFeatured: false, displayOrder: 1, variants: [], extraIds: [], discountPercent: null, comboItems: [] };
     assert.equal(schema.parse(valid).imageUrl, old);
     for (const [change, message] of [
         [{ nameAr: " " }, "required"], [{ categoryId: "" }, "category"], [{ nameEn: "a".repeat(101) }, "max 100"], [{ nameAr: "a\tb" }, "text"],
@@ -394,7 +436,7 @@ test("every mistake has its own message, and an old picture address may stay", (
 const execute = (options, input) => client.getMutationCache().build(client, options).execute(input);
 
 test("saving sends the right request once, and the lists are asked for again", async () => {
-    const data = { nameAr: "كبدة", kind: "FIXED", imageUrl: null, basePrice: "10", variants: [], extraIds: [] };
+    const data = { nameAr: "كبدة", kind: "FIXED", imageUrl: null, basePrice: "10", variants: [], extraIds: [], discountPercent: null, comboItems: [] };
     const save = { data, isPublishing: false };
     const { updatedAt } = product;
     const old = { ...product, id: "a&b", imageUrl: "https://old.example/a.jpg" };

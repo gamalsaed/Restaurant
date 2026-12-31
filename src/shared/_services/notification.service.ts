@@ -1,8 +1,11 @@
 import "server-only";
 
-import type { Prisma } from "@/generated/prisma/client";
+import { z } from "zod";
+import { type ComboAction, Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
-import type { CustomerNotificationType, NotificationsPage } from "../_types/notification.types";
+import type { MissingComponent } from "../_types/admin-products.types";
+import type { ComboNotification, CustomerNotificationType, NotificationsPage } from "../_types/notification.types";
+import { isSameComponent } from "../_utils/combo.utils";
 import { ServiceError } from "../_utils/service-error.utils";
 
 const pageSize = 10;
@@ -53,31 +56,86 @@ export async function getCustomerNotifications(
 
   const page = rows.slice(0, pageSize);
   return {
-    notifications: page.map(({ id, type, readAt, event }) => ({
-      id,
-      // The query only returns these types
-      type: type as CustomerNotificationType,
-      orderNumber: event.order.number,
-      isRead: readAt !== null,
-    })),
+    notifications: page.flatMap(({ id, type, readAt, event }) =>
+      // The query only returns these types, and they are all about an order
+      event ? [{ id, type: type as CustomerNotificationType, orderNumber: event.order.number, isRead: readAt !== null }] : [],
+    ),
     unreadCount,
     nextCursor: rows.length > pageSize ? page[page.length - 1].id : null,
   };
 }
 
 // An admin who ordered back when accounts could have two roles keeps those for the customer feed
-const forAdmin = (adminId: string) =>
+const newOrders = (adminId: string) =>
   ({
-    recipientId: adminId,
     type: "NEW_ORDER",
     event: { action: "CREATED", order: { customerId: { not: adminId } } },
   }) satisfies Prisma.NotificationWhereInput;
 
+const forAdmin = (adminId: string, withCombos: boolean) =>
+  ({
+    recipientId: adminId,
+    OR: [newOrders(adminId), ...(withCombos ? [{ comboEventId: { not: null } }] : [])],
+  }) satisfies Prisma.NotificationWhereInput;
+
+const savedComponentsSchema = z.array(
+  z.object({
+    productId: z.string(),
+    variantId: z.string().nullable(),
+    nameAr: z.string(),
+    nameEn: z.string().nullable(),
+    variantNameAr: z.string().nullable(),
+    variantNameEn: z.string().nullable(),
+  }),
+);
+
+// The event just before each of these, for the same combo, wherever its own notification is.
+// A combo gets one with every change while it is stopped, so that is what was missing until then
+async function getEventsBefore(eventIds: number[]) {
+  if (eventIds.length === 0) return new Map<number, unknown>();
+  const rows = await prisma.$queryRaw<{ id: number; action: ComboAction; components: unknown }[]>`
+    SELECT e."id", previous."action"::text AS "action", previous."components"
+    FROM "ComboEvent" e
+    CROSS JOIN LATERAL (
+      SELECT "action", "components" FROM "ComboEvent"
+      WHERE "comboId" = e."comboId" AND "id" < e."id"
+      ORDER BY "id" DESC LIMIT 1
+    ) previous
+    WHERE e."id" IN (${Prisma.join(eventIds)})`;
+  return new Map(
+    rows
+      .filter(({ action }) => action === "STOPPED" || action === "PARTLY_RECOVERED")
+      .map(({ id, components }) => [id, components]),
+  );
+}
+
+type SavedEvent = {
+  components: unknown;
+  createdAt: Date;
+  combo: { updatedAt: Date; comboItems: { productId: string; variantId: string | null }[] };
+};
+
+function getRecovery(event: SavedEvent, before: unknown): ComboNotification["recovery"] {
+  const old = savedComponentsSchema.safeParse(before);
+  const now = savedComponentsSchema.safeParse(event.components);
+  if (!old.success || !now.success) return undefined;
+  const items = old.data.filter((item) => !now.data.some((missing) => isSameComponent(missing, item)));
+  if (items.length === 0) return undefined;
+  // An item also stops being missing when it is taken out of the combo. It came back for sure only when
+  // it is still in the combo, and the combo itself wasn't edited after the event
+  const { updatedAt, comboItems } = event.combo;
+  const isBack =
+    updatedAt <= event.createdAt && items.every((item) => comboItems.some((current) => isSameComponent(current, item)));
+  return { items, isBack };
+}
+
 export async function getAdminNotifications(
   adminId: string,
   cursor: string | null,
+  // An app from before combo alerts can't show them, so it doesn't get them or count them
+  withCombos = false,
 ): Promise<NotificationsPage> {
-  const where = forAdmin(adminId);
+  const where = forAdmin(adminId, withCombos);
   if (cursor && !(await prisma.notification.count({ where: { ...where, id: cursor } }))) {
     throw new ServiceError("not-found", "Notification not found");
   }
@@ -89,20 +147,60 @@ export async function getAdminNotifications(
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
       select: {
         id: true,
+        type: true,
         readAt: true,
         event: { select: { orderId: true, order: { select: { number: true } } } },
+        comboEvent: {
+          select: {
+            id: true,
+            components: true,
+            createdAt: true,
+            combo: {
+              select: {
+                id: true,
+                nameAr: true,
+                nameEn: true,
+                status: true,
+                comboStop: true,
+                updatedAt: true,
+                comboItems: { select: { productId: true, variantId: true } },
+                comboEvents: { orderBy: { id: "desc" }, take: 1, select: { id: true } },
+              },
+            },
+          },
+        },
       },
     }),
     prisma.notification.count({ where: { ...where, readAt: null } }),
   ]);
+  const page = rows.slice(0, pageSize);
+  const eventsBefore = await getEventsBefore(
+    page.flatMap(({ type, comboEvent }) => (comboEvent && type !== "COMBO_STOPPED" ? [comboEvent.id] : [])),
+  );
   return {
-    notifications: rows.slice(0, pageSize).map(({ id, readAt, event }) => ({
-      id,
-      type: "NEW_ORDER" as const,
-      orderId: event.orderId,
-      orderNumber: event.order.number,
-      isRead: readAt !== null,
-    })),
+    notifications: page.flatMap(({ id, type, readAt, event, comboEvent }): NotificationsPage["notifications"] => {
+      const isRead = readAt !== null;
+      if (event) {
+        return [{ id, type: "NEW_ORDER" as const, orderId: event.orderId, orderNumber: event.order.number, isRead }];
+      }
+      if (!comboEvent) return [];
+      const { status, comboStop, comboEvents, id: comboId, nameAr, nameEn } = comboEvent.combo;
+      const isStopped = status === "PUBLISHED" && (comboStop === "BLOCKED" || comboStop === "READY");
+      const recovery = getRecovery(comboEvent, eventsBefore.get(comboEvent.id));
+      return [
+        {
+          id,
+          type: type as ComboNotification["type"],
+          comboId,
+          nameAr,
+          nameEn,
+          components: comboEvent.components as MissingComponent[],
+          ...(recovery && { recovery }),
+          isCurrent: isStopped && comboEvents[0]?.id === comboEvent.id,
+          isRead,
+        },
+      ];
+    }),
     unreadCount,
     nextCursor: rows.length > pageSize ? rows[pageSize - 1].id : null,
   };
@@ -113,7 +211,7 @@ export function markNotificationRead(customerId: string, id: string) {
 }
 
 export function markAdminNotificationRead(adminId: string, id: string) {
-  return markRead({ ...forAdmin(adminId), id });
+  return markRead({ ...forAdmin(adminId, true), id });
 }
 
 async function markRead(where: Prisma.NotificationWhereInput) {

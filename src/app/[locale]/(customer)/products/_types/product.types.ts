@@ -24,6 +24,17 @@ export type ProductExtra = Pick<PrismaProduct, "slug" | "nameAr" | "nameEn"> & {
     price: number;
 };
 
+// One product inside a combo. The price is for one, before the discount of its own
+export type ComboItem = Pick<
+    PrismaProduct,
+    "nameAr" | "nameEn" | "discountPercent" | "discountStartsAt" | "discountEndsAt"
+> & {
+    variantNameAr: string | null;
+    variantNameEn: string | null;
+    quantity: number;
+    price: number | null;
+};
+
 export type Product = Pick<
     PrismaProduct,
     | "slug"
@@ -45,6 +56,8 @@ export type Product = Pick<
     category: Pick<Category, "slug">;
     variants: ProductVariant[];
     extras: ProductExtra[];
+    // Only a combo has something in it
+    comboItems?: ComboItem[];
 };
 
 export type Menu = {
@@ -60,6 +73,11 @@ export type DiscountedProduct = Product & {
 
 export type ProductCardProps = {
     product: Product;
+};
+
+export type ComboContentsProps = {
+    product: DiscountedProduct;
+    className?: string;
 };
 
 export type ProductPriceProps = {

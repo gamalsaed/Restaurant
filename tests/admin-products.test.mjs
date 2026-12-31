@@ -128,12 +128,13 @@ test("a new product is a draft with everything that was typed", async () => {
         kind: "FIXED", pricingType: "FIXED", variantType: null, isAddon: false,
         basePrice: "45.00", priceVerified: false, variants: [], status: "DRAFT",
         isAvailable: true, isFeatured: true, displayOrder: 1, canChangeKind: true, extraForCount: 0, extras: [],
+        comboStop: null, comboItems: [], comboEvent: null, discountPercent: null, discountStartsAt: null, discountEndsAt: null,
     });
     assert.deepEqual(await open(product.id), product);
-    // The list stays small, only the product's own page needs the extras
+    // The list stays small, only the product's own page needs the extras and the combo items
     const [listed] = (await list()).data;
-    assert.ok(!("extras" in listed));
-    assert.deepEqual({ ...listed, extras: [] }, product);
+    for (const key of ["extras", "comboItems", "comboEvent"]) assert.ok(!(key in listed));
+    assert.deepEqual({ ...listed, extras: [], comboItems: [], comboEvent: null }, product);
     assert.deepEqual(globalThis.revalidatedTags, [["categories", { expire: 0 }]]);
 });
 
@@ -146,14 +147,15 @@ test("a draft needs only a name, a category and a kind, and its price is unknown
 });
 
 test("nobody can send a SKU, a slug, a status or a confirmed price", async () => {
-    const extra = { sku: "MINE", slug: "mine", status: "PUBLISHED", priceVerified: true, isAddon: true, id: "mine", discountPercent: 90 };
+    const extra = { sku: "MINE", slug: "mine", status: "PUBLISHED", priceVerified: true, isAddon: true, id: "mine", discountEndsAt: "2020-01-01", comboStop: "READY" };
     const product = await make({ basePrice: "10", ...extra });
     const saved = await must(edit(product, { nameAr: "جديد", ...extra }));
     for (const row of [product, saved]) {
         assert.ok(row.id !== "mine" && row.sku !== "MINE" && row.slug !== "mine");
         assert.deepEqual([row.status, row.priceVerified, row.isAddon], ["DRAFT", false, false]);
     }
-    assert.equal((await prisma.product.findFirst()).discountPercent, null);
+    const { discountEndsAt, comboStop } = await prisma.product.findFirst();
+    assert.deepEqual([discountEndsAt, comboStop], [null, null]);
 });
 
 test("slugs are safe for checkout, with an Arabic name only, a repeated or a very long one", async () => {
@@ -273,6 +275,43 @@ test("filters work together, and the total counts only what matches", async () =
     assert.equal((await list("?page=9")).pagination.total, 13);
 });
 
+test("the type filter splits the list, and a discount is on top of the type", async () => {
+    const combos = await addCategory("combos", "كومبو", "Combos", { displayOrder: 4 });
+    const rice = await addProduct(sandwiches, { slug: "rice", nameAr: "رز", basePrice: 60, discountPercent: 10 });
+    await addProduct(sandwiches, { slug: "liver", nameAr: "كبدة", variants: { a: { nameAr: "بلدي", price: 40 } } });
+    await addProduct(sides, { slug: "kilo", nameAr: "كيلو كفتة", pricingType: "WEIGHT", basePrice: 300 });
+    // An add-on is one wherever it is, and its category alone doesn't make a product one
+    await addProduct(sandwiches, { slug: "tahini", nameAr: "طحينة", basePrice: 5, isAddon: true });
+    await addProduct(sides, { slug: "fries", nameAr: "بطاطس", basePrice: 20, isAddon: true, discountPercent: 5, discountEndsAt: new Date("2020-01-01") });
+    // One without items yet, and an old one outside the combos category
+    await addProduct(combos, { slug: "empty", nameAr: "كومبو فاضي", basePrice: 90 });
+    const old = await addProduct(sandwiches, { slug: "old", nameAr: "كومبو قديم", basePrice: 90 });
+    await prisma.comboItem.create({ data: { comboId: old.id, productId: rice.id, quantity: 2 } });
+    await addProduct(sandwiches, { slug: "gone", nameAr: "مؤرشف", basePrice: 5, status: "ARCHIVED", discountPercent: 5 });
+
+    const show = async (query) => (await names(query)).sort();
+    const expected = {
+        products: ["رز", "كبدة", "كيلو كفتة"],
+        extras: ["بطاطس", "طحينة"],
+        combos: ["كومبو فاضي", "كومبو قديم"],
+        discounts: ["بطاطس", "رز"],
+    };
+    for (const [type, rows] of Object.entries(expected)) assert.deepEqual(await show(`?type=${type}`), rows.sort(), type);
+    // The kind each row says is the kind it was filtered by
+    for (const { kind } of (await list("?type=combos")).data) assert.equal(kind, "COMBO");
+    for (const { kind } of (await list("?type=extras")).data) assert.equal(kind, "ADDON");
+    // Every product is in exactly one of the first three
+    const split = [...expected.products, ...expected.extras, ...expected.combos];
+    assert.deepEqual(await show(""), split.sort());
+
+    // With the other filters and the pages
+    const query = `?type=combos&search=${encodeURIComponent("كومبو")}`;
+    assert.deepEqual(await show(`${query}&categoryId=${combos.id}`), ["كومبو فاضي"]);
+    assert.deepEqual(await show(`?type=products&search=${encodeURIComponent("كومبو")}`), []);
+    const { data, pagination } = await list(`${query}&availability=available&limit=1&page=2`);
+    assert.deepEqual([data.length, pagination.total, pagination.totalPages], [1, 2, 2]);
+});
+
 test("the order is the customer's order, and ties don't move between pages", async () => {
     await make({ nameAr: "side", categoryId: sides.id });
     await make({ nameAr: "second" });
@@ -330,7 +369,7 @@ test("the number is the product's real place, and the others make room", async (
 });
 
 test("a bad query names the field", async () => {
-    for (const [query, field] of [["?page=0", "page"], ["?limit=101", "limit"], ["?availability=all", "availability"], [`?search=${"a".repeat(101)}`, "search"], ["?categoryId=", "categoryId"]]) {
+    for (const [query, field] of [["?page=0", "page"], ["?limit=101", "limit"], ["?availability=all", "availability"], ["?type=drinks", "type"], [`?search=${"a".repeat(101)}`, "search"], ["?categoryId=", "categoryId"]]) {
         const { status, data } = await adminProducts("GET", query, { headers: admin.bearer });
         assert.equal(status, 400, query);
         assert.deepEqual(Object.keys(data.fields), [field]);

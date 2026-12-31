@@ -36,6 +36,8 @@ export function checkDiscount(product: Product, now: number): DiscountedProduct 
 // Every time a discount starts or ends, the closest first
 export function getDiscountChanges(products: Product[]) {
     return products
+        // The saving of a combo changes with the discounts of its items
+        .flatMap((product) => [product, ...(product.comboItems ?? [])])
         .filter(({ discountPercent }) => discountPercent !== null)
         .flatMap(({ discountStartsAt, discountEndsAt }) => [discountStartsAt, discountEndsAt])
         .flatMap((date) => (date ? [date.getTime()] : []))
@@ -68,6 +70,21 @@ export function getCardPrice(product: DiscountedProduct) {
                 : applyDiscount(price, product.upcomingDiscountPercent),
         label,
     };
+}
+
+// What the items of the combo cost alone at this time, and how much less the combo is.
+// Null when there is nothing true to say: a price is unknown, or the combo isn't cheaper
+export function getComboSaving({ basePrice, discountPercent, comboItems = [] }: DiscountedProduct, now: number) {
+    if (comboItems.length === 0 || basePrice === null) return null;
+
+    let total = 0;
+    for (const { price, quantity, discountPercent, discountStartsAt, discountEndsAt } of comboItems) {
+        if (price === null) return null;
+        const status = getDiscountStatus(discountStartsAt, discountEndsAt, now);
+        total += applyDiscount(price, status === "ACTIVE" ? discountPercent : null) * quantity;
+    }
+    const saving = total - applyDiscount(basePrice, discountPercent);
+    return saving > 0 ? { total, saving } : null;
 }
 
 // Opens the product over the current page. It's in the link, so the back button closes it

@@ -30,6 +30,7 @@ const productActionRoutes = {
     "verify-price": await load("app/api/admin/products/[productId]/verify-price/route.ts"),
     publish: await load("app/api/admin/products/[productId]/publish/route.ts"),
     archive: await load("app/api/admin/products/[productId]/archive/route.ts"),
+    "combo-stop": await load("app/api/admin/products/[productId]/combo-stop/route.ts"),
     "link-all": await load("app/api/admin/products/[productId]/link-all/route.ts"),
 };
 const adminReportsRoute = await load("app/api/admin/reports/route.ts");
