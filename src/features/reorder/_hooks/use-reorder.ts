@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useContext, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { useRestaurantAvailability } from "@/features/restaurant-availability/_hooks/use-restaurant-availability";
 import { useRouter } from "@/i18n/navigation";
 import { CartContext } from "@/shared/providers/cart-provider";
 import { reorder } from "../_actions/reorder.actions";
@@ -11,6 +12,8 @@ import { findFittingItems } from "../_utils/reorder-cart.utils";
 export function useReorder(orderId: string) {
   const t = useTranslations("OrderTrackingPage.reorder");
   const router = useRouter();
+  const tNotice = useTranslations("RestaurantAvailability.notice");
+  const { status } = useRestaurantAvailability();
   const { addItem, reloadCart, isLoaded } = useContext(CartContext);
   const [review, setReview] = useState<ReorderReview | null>(null);
   const [isOpeningCart, startTransition] = useTransition();
@@ -20,6 +23,12 @@ export function useReorder(orderId: string) {
   const openReview = useRef<ReorderReview | null>(null);
   // Goes up every time the page is left
   const visit = useRef(0);
+
+  // The answer can arrive after the restaurant closed, and its callback remembers the old status
+  const latestStatus = useRef(status);
+  useLayoutEffect(() => {
+    latestStatus.current = status;
+  }, [status]);
 
   function showReview(next: ReorderReview | null) {
     openReview.current = next;
@@ -55,6 +64,9 @@ export function useReorder(orderId: string) {
   function handleResult(result: ReorderResult) {
     if (result.error !== null) return void toast.error(t(result.error));
     if (result.items.length === 0) return void toast.error(t("unavailable"));
+    // Nothing goes into the cart. While it is loading again there is nothing to say
+    const now = latestStatus.current;
+    if (now !== "open") return void (now !== "loading" && toast.error(tNotice(now)));
 
     const added = findFittingItems(reloadCart(), result.items);
     if (added.length === 0) return void toast.error(t("cartFull"));
@@ -65,7 +77,7 @@ export function useReorder(orderId: string) {
   }
 
   function start() {
-    if (isBusy.current || openReview.current) return;
+    if (isBusy.current || openReview.current || status !== "open") return;
     isBusy.current = true;
     const startedOn = visit.current;
 
@@ -79,7 +91,7 @@ export function useReorder(orderId: string) {
 
   function confirm() {
     const current = openReview.current;
-    if (!current) return;
+    if (!current || status !== "open") return;
 
     // Another tab could have changed the cart while the customer was reading
     const added = findFittingItems(reloadCart(), current.result.items);

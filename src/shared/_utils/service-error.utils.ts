@@ -32,7 +32,21 @@ export type DriverConflictCode =
   | "DRIVER_ALREADY_ASSIGNED";
 
 // The database was busy and nothing was saved. The same order can be sent again
-export type OrderConflictCode = "ORDER_NOT_SAVED";
+export type OrderConflictCode =
+  | "ORDER_NOT_SAVED"
+  // The delivery fee is not the one the customer saw
+  | "DELIVERY_FEE_CHANGED"
+  // The saved address was edited since the customer looked at it
+  | "DELIVERY_ADDRESS_CHANGED";
+
+// What a customer is told about a failed delivery quote, whatever exactly went wrong
+export type DeliveryQuoteProblem =
+  | "NO_ROUTE"
+  | "ADDRESS_LOCATION_INVALID"
+  | "ROUTING_RATE_LIMITED"
+  | "ROUTING_TIMEOUT"
+  | "ROUTING_UNAVAILABLE"
+  | "DELIVERY_PRICING_UNAVAILABLE";
 
 // Only from an admin editing or closing a customer's account
 export type CustomerConflictCode =
@@ -55,6 +69,9 @@ export type DriverManageConflictCode =
   | "DRIVER_HAS_ACTIVE_DELIVERY"
   | "DRIVER_NOT_ACTIVE";
 
+// Only from an admin saving the restaurant settings
+export type SettingsConflictCode = "SETTINGS_CHANGED";
+
 // The request is fine, but what is saved now doesn't allow it
 export class ConflictError extends Error {
   constructor(
@@ -67,7 +84,8 @@ export class ConflictError extends Error {
       | DriverEditConflictCode
       | DriverManageConflictCode
       | CategoryConflictCode
-      | ProductConflictCode,
+      | ProductConflictCode
+      | SettingsConflictCode,
     message: string,
   ) {
     super(message);
@@ -107,5 +125,39 @@ export class CheckoutError extends Error {
   ) {
     super(checkoutMessages[code]);
     this.name = "CheckoutError";
+  }
+}
+
+// From working out a delivery fee. The codes are stable, so the UI can translate them
+const deliveryPricingMessages = {
+  // The setup needs fixing
+  ROUTING_NOT_CONFIGURED: "Delivery pricing is not set up",
+  ROUTING_ACCESS_DENIED: "Delivery pricing is not set up",
+  ROUTING_REQUEST_REJECTED: "Delivery pricing is not set up",
+  INVALID_RESTAURANT_LOCATION: "Delivery pricing is not set up",
+  INVALID_PRICING_CONFIGURATION: "Delivery pricing is not set up",
+  // Temporary, can work later
+  ROUTING_TIMEOUT: "The delivery fee can't be calculated right now",
+  ROUTING_RATE_LIMITED: "The delivery fee can't be calculated right now",
+  ROUTING_UNAVAILABLE: "The delivery fee can't be calculated right now",
+  ROUTING_INVALID_RESPONSE: "The delivery fee can't be calculated right now",
+  // About this address
+  NO_ROUTE: "No road route to this address",
+  INVALID_CUSTOMER_LOCATION: "The address location is not valid",
+  // Numbers that can't be charged
+  INVALID_DISTANCE: "The delivery fee can't be calculated",
+  INVALID_DELIVERY_FEE: "The delivery fee can't be calculated",
+};
+
+export type DeliveryPricingErrorCode = keyof typeof deliveryPricingMessages;
+
+export class DeliveryPricingError extends Error {
+  constructor(
+    public readonly code: DeliveryPricingErrorCode,
+    // Seconds, only when a limit of our own says when to try again
+    public readonly retryAfter?: number,
+  ) {
+    super(deliveryPricingMessages[code]);
+    this.name = "DeliveryPricingError";
   }
 }

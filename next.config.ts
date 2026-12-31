@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  // Its ESM build also writes module.exports. Left out of the bundle, Node loads the CommonJS one
+  serverExternalPackages: ["openrouteservice-js"],
   images: {
     // Only our own bucket of product pictures, and nothing while it isn't set up
     remotePatterns: imageStorageUrl ? [new URL(`${imageStorageUrl}**`)] : [],

@@ -14,15 +14,28 @@ async function getError(response: Response) {
 
   // A proxy can answer with a page instead of JSON
   const { data } = placeOrderErrorSchema.safeParse(await response.json().catch(() => null));
-  if (response.status === 409 && data?.code === "ORDER_NOT_SAVED") return new PlaceOrderError(data.code);
-  if ((response.status === 404 || response.status === 422) && data && isRefusal(data.code)) {
+  const code = data?.code;
+  if (
+    response.status === 409 &&
+    (code === "ORDER_NOT_SAVED" ||
+      code === "DELIVERY_FEE_CHANGED" ||
+      code === "DELIVERY_ADDRESS_CHANGED")
+  ) {
+    return new PlaceOrderError(code);
+  }
+  // Our own codes only, so a page from a proxy never counts as a refusal
+  if ([404, 422, 429, 500, 503].includes(response.status) && data && isRefusal(data.code)) {
     return new PlaceOrderError(data.code, data);
   }
   return new PlaceOrderError("failed");
 }
 
 export async function sendOrder(
-  body: CheckoutInput & { submissionKey: string },
+  body: CheckoutInput & {
+    submissionKey: string;
+    expectedDeliveryFee?: string;
+    expectedAddressVersion?: string;
+  },
 ): Promise<PlacedOrder> {
   const response = await fetch("/api/orders", {
     method: "POST",

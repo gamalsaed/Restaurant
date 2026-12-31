@@ -3,7 +3,7 @@ import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
 import type { AddressChanges, AddressData } from "../_schemas/address.schema";
-import type { Address, SaveAddressOptions } from "../_types/address.types";
+import type { Address, SaveAddressOptions, VersionedAddress } from "../_types/address.types";
 import type { Coordinates } from "../_types/delivery-zone.types";
 import { ServiceError } from "../_utils/service-error.utils";
 import { requireDeliveryZone, resolveDeliveryZone } from "./delivery-zone.service";
@@ -36,6 +36,16 @@ function toAddress({ zone, ...address }: AddressRow): Address {
     deliveryFee: zone?.isActive ? zone.deliveryFee.toNumber() : null,
   };
 }
+
+// Only checkout needs the version, the other callers keep the plain address
+const versionedSelect = { ...addressSelect, updatedAt: true } satisfies Prisma.AddressSelect;
+
+type VersionedRow = Prisma.AddressGetPayload<{ select: typeof versionedSelect }>;
+
+const toVersionedAddress = ({ updatedAt, ...address }: VersionedRow): VersionedAddress => ({
+  ...toAddress(address),
+  version: updatedAt.toISOString(),
+});
 
 // The zone sets the delivery fee, so it always comes from the location and never from the client
 async function getZoneId(location: Coordinates, { requireDelivery = true }: SaveAddressOptions) {
@@ -75,6 +85,37 @@ export async function getCustomerAddress(
     select: addressSelect,
   });
   return address && toAddress(address);
+}
+
+export async function getCheckoutAddresses(customerId: string): Promise<VersionedAddress[]> {
+  const addresses = await prisma.address.findMany({
+    where: { customerId },
+    orderBy: { createdAt: "desc" },
+    select: versionedSelect,
+  });
+  return addresses.map(toVersionedAddress);
+}
+
+// The location and the version come from one row, so they always belong together
+export async function getVersionedAddress(
+  customerId: string,
+  id: string,
+  db: Prisma.TransactionClient = prisma,
+): Promise<VersionedAddress | null> {
+  const address = await db.address.findUnique({
+    where: { id, customerId },
+    select: versionedSelect,
+  });
+  return address && toVersionedAddress(address);
+}
+
+// Until the transaction ends the address can't be edited or deleted
+export async function lockCustomerAddress(
+  tx: Prisma.TransactionClient,
+  customerId: string,
+  id: string,
+) {
+  await tx.$queryRaw`SELECT "id" FROM "Address" WHERE "id" = ${id} AND "customerId" = ${customerId} FOR SHARE`;
 }
 
 export async function createCustomerAddress(

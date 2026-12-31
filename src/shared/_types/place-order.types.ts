@@ -1,7 +1,13 @@
 import type { Order } from "@/generated/prisma/client";
 import type { CheckoutRequest } from "./checkout.types";
 
-export type PlaceOrderRequest = CheckoutRequest & { submissionKey: string };
+export type PlaceOrderRequest = CheckoutRequest & {
+  submissionKey: string;
+  // Never used as the fee, only compared with it
+  expectedDeliveryFee?: string;
+  // The version of the saved address the customer looked at
+  expectedAddressVersion?: string;
+};
 
 export type PlacedOrder = Pick<
   Order,

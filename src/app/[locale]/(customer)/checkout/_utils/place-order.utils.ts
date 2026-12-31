@@ -2,11 +2,21 @@ import type { CartItem } from "@/app/[locale]/(customer)/cart/_types/cart.types"
 import type { CheckoutInput } from "@/shared/_schemas/checkout.schema";
 import type { DeliveryProblem } from "@/shared/_types/delivery-zone.types";
 import type { PlacedOrder } from "@/shared/_types/place-order.types";
-import type { CheckoutErrorCode, OrderConflictCode } from "@/shared/_utils/service-error.utils";
+import type {
+  CheckoutErrorCode,
+  DeliveryQuoteProblem,
+  OrderConflictCode,
+} from "@/shared/_utils/service-error.utils";
 import type { CheckoutSchemaType } from "../_schema/checkout.schema";
 import { submissionsSchema, type Submission } from "../_schema/place-order.schema";
 
-type RefusalCode = CheckoutErrorCode | DeliveryProblem | "not-found";
+type RefusalCode =
+  | CheckoutErrorCode
+  | DeliveryProblem
+  | DeliveryQuoteProblem
+  | "DELIVERY_FEE_CHANGED"
+  | "DELIVERY_ADDRESS_CHANGED"
+  | "not-found";
 
 // Where the customer can fix it. Null when it's on this page, or can only wait
 const refusals: Record<RefusalCode, "/cart" | "/account/profile" | "/add-new-address" | null> = {
@@ -29,6 +39,14 @@ const refusals: Record<RefusalCode, "/cart" | "/account/profile" | "/add-new-add
   INVALID_QUANTITY: "/cart",
   INVALID_CHECKOUT_TOTAL: "/cart",
   ACCOUNT_NOT_ACTIVE: null,
+  NO_ROUTE: "/add-new-address",
+  ADDRESS_LOCATION_INVALID: "/add-new-address",
+  ROUTING_RATE_LIMITED: null,
+  ROUTING_TIMEOUT: null,
+  ROUTING_UNAVAILABLE: null,
+  DELIVERY_PRICING_UNAVAILABLE: null,
+  DELIVERY_FEE_CHANGED: null,
+  DELIVERY_ADDRESS_CHANGED: null,
 };
 
 export type PlaceOrderProblem =
@@ -39,7 +57,10 @@ export type PlaceOrderProblem =
   | "invalid"
   | "failed"
   | "noAnswer"
+  // Only from asking for the delivery fee
+  | "quoteFailed"
   // The ones below never reach the server
+  | "noQuote"
   | "cartChanged"
   | "unconfirmed"
   | "tooManyUnconfirmed"
@@ -65,6 +86,17 @@ export function getRecoveryPage(problem: PlaceOrderProblem) {
   if (problem === "signedOut") return "/sign-in";
   return isRefusal(problem) ? refusals[problem] : null;
 }
+
+// Asking for the delivery fee again can help with these
+export const isRetryableQuote = (problem: PlaceOrderProblem) =>
+  [
+    "quoteFailed",
+    "ROUTING_TIMEOUT",
+    "ROUTING_UNAVAILABLE",
+    "ROUTING_RATE_LIMITED",
+    // Only stays on screen when the newer address couldn't be loaded
+    "DELIVERY_ADDRESS_CHANGED",
+  ].includes(problem);
 
 // Anything unexpected counts as "failed", which never says that the order wasn't saved
 export const getProblem = (error: Error): PlaceOrderProblem =>
@@ -138,6 +170,12 @@ function saveSubmissions(userId: string, submissions: Submission[]) {
   if (submissions.length === 0) localStorage.removeItem(getStorageKey(userId));
   else localStorage.setItem(getStorageKey(userId), JSON.stringify(submissions));
 }
+
+// Sent before and not answered yet, so it could already be an order
+export const hasEarlierAttempt = (userId: string, fingerprint: string) =>
+  readSubmissions(userId).some((item) => item.fingerprint === fingerprint && isRecent(item));
+
+export const hasUnconfirmedOrder = (userId: string) => readSubmissions(userId).some(isRecent);
 
 // The three below read and then write, so call them inside lockCheckout
 

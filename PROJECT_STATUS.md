@@ -6,7 +6,7 @@ Handoff for a new Claude Code session. Written 2026-12-29, updated after the rev
 
 **Update:** Customer Following Up TASKS 04–07 are committed too (`898c57b`). The TASK 07 completion fix (last part of section 9) is committed too (`00cf4ff`). Its final corrections (driver phone, restaurant timezone) are not committed or tested. Sections 7 and 8 describe an older state.
 
-**Current work:** Admin Delivery Drivers Management on `feat/admin-drivers`, from section 22.
+**Current work:** Restaurant Settings Management on `feat/restaurant-settings`, from section 32.
 
 ---
 
@@ -2563,3 +2563,849 @@ Two problems from the independent review. **Uncommitted**, waits for another rev
 - shadcn's file didn't pass `ref` to the day's button, so the arrow keys did nothing. Fixed in our copy: keep `ref={ref}` when updating it.
 - Reports close the days after today. The orders filter has no limits, as before.
 - A date can't be typed any more, and older months are reached one by one with the arrows.
+
+## 32. Restaurant Settings Management — TASK 01: Database schema and foundation
+
+On `feat/restaurant-settings`. **Written, not run, not committed.** No test, type check, lint, build, server, Prisma or database command ran (the task said not to).
+
+Roadmap: 01 schema (this), 02 APIs and validation, 03 header language switcher, 04 settings page, 05 location map, 06 opening and closing, 07 distance pricing, 08 checkout pricing, 09 testing and review.
+
+### What already existed
+
+- `RestaurantSettings` is one row with `id = "restaurant"`. Every reader asks for that id.
+- `getRestaurantSettings` (`src/features/admin-orders/_services/restaurant-settings.service.ts`) returns only `{ timeZone, currency }`, with `Africa/Cairo` and `EGP` as fallbacks. The admin, reports, confirmation and tracking pages use it. The orders list also reads `timezone` in raw SQL.
+- `placeOrder` **already refuses** an order when there is no row, when `isOpen` is off, or when the food is under `minimumOrderAmount`. It reads `notifyNewOrders` too.
+- The delivery fee comes only from the zone that holds the address (`DeliveryZone.deliveryFee`). Orders save `subtotal`, `deliveryFee` and `total`, so later price changes don't touch them.
+- The only payment method is `CASH_ON_DELIVERY`.
+- No seed or migration creates the settings row, and no screen edits it.
+- The public contact page and footer show sample data from `contact.service.ts`, not the settings.
+
+### Implemented
+
+**Reused, not duplicated:** `nameAr`, `nameEn`, `contactEmail`, `phoneNumber`, `currency`, `timezone`, `isOpen`, `minimumOrderAmount`, `updatedAt`. The restaurant's email and phone have nothing to do with any account.
+
+**Added:**
+
+| Field | Type | Empty | Meaning |
+| --- | --- | --- | --- |
+| `formattedAddress` | text | yes | The address of the map point |
+| `latitude`, `longitude` | `Decimal(9,6)` | yes, both together | Same as `Address` |
+| `openingTime`, `closingTime` | text `HH:mm` | yes, both together | Wall clock in `timezone`, information only. Closing before opening = next day |
+| `pricePerKm` | `Decimal(12,2)` | yes | Not used yet |
+| `minimumDeliveryFee` | `Decimal(12,2)` | yes | Not used yet. A floor, never added on top |
+
+Times are text so that no date or timezone gets attached to them on the way through Prisma.
+
+**Changed:** the default of `isOpen` is now `true`. A saved row keeps its value.
+
+**Database rules** (only in the migration, `schema.prisma` can't express them): the id must be `restaurant`; coordinates are in range and paired; times are valid `HH:mm` and paired; `minimumOrderAmount`, `pricePerKm` and `minimumDeliveryFee` are not negative.
+
+**Settings service:** not changed. It selects only its two columns, so nothing new reaches any page or API. No `src/features/admin-settings/` yet, nothing would use it.
+
+### Migration
+
+`prisma/migrations/20261231120000_restaurant_settings`: one `ALTER TABLE`, so it applies fully or not at all. No table is created, dropped or rewritten by hand and no row is changed. It stops only if a saved row has another id or a negative minimum.
+
+A fresh database gets the columns but still no settings row, as before. Ordering stays refused until one exists.
+
+### Test (not run)
+
+`tests/restaurant-settings-migration.test.mjs`: saved data stays the same, a bad saved value changes nothing, and every new rule refuses its bad values. `tests/setup.mjs` applies the new migration to the isolated database by itself.
+
+### Commands, in order (PowerShell, `TEST_DATABASE_URL` not set)
+
+1. `npx prisma generate` (the client is not in Git, and Prisma 7's `migrate dev` no longer generates it)
+2. `npm test`
+3. `npx next typegen`
+4. `npx tsc --noEmit`
+5. `npx eslint src tests`
+6. `npm run build`
+
+Then on a **copy** of the database first, and after it on the real one. `DIRECT_URL` decides which one is used, check it before each run.
+
+7. This must return no rows:
+
+   ```sql
+   SELECT "id", "minimumOrderAmount" FROM "RestaurantSettings" WHERE "id" <> 'restaurant' OR "minimumOrderAmount" < 0;
+   ```
+
+8. `npx prisma migrate status`. If `20261231000000_single_role` is also pending, do section 29's steps first.
+9. `npx prisma migrate deploy`, **then** deploy the code.
+10. `SELECT "isOpen" FROM "RestaurantSettings";` — a saved `false` stays `false`, and ordering is refused while it is.
+
+If the migration stopped: fix the row, run `npx prisma migrate resolve --rolled-back "20261231120000_restaurant_settings"`, then deploy again. Use `migrate deploy`, not `migrate dev`, on real data. On a development database, check that `migrate dev` offers no new migration; the docs don't say how it treats `CHECK`.
+
+### To confirm with the owner
+
+- `formattedAddress` overlaps the older `addressAr` and `addressEn`. Suggested: the new one belongs to the map point, the older two are the written address for customers. Or drop one before Task 04.
+- Should `currency` be editable? Orders don't save it, so a change would relabel old amounts and reports. Changing `timezone` also moves report days.
+- What equal opening and closing times mean (24 hours, or not allowed). The database accepts them for now.
+- Which phone numbers are allowed. Customers need an Egyptian mobile, a restaurant may have a landline or short number.
+- No new notification settings or payment methods were added. `notifyDeliveryOutcome` is stored but nothing reads it, and neither are `defaultLanguage`, `socialLinks` and `estimatedMinutes*`.
+
+### Planned, not built
+
+**Task 02:** admin-only read and update (`requireAdmin`, `requireAdminMutation`), a Zod schema with the same rules as the database, a service under `src/features/admin-settings/_services` that creates the row if it is missing (`nameAr` is required, and a new row is open unless told otherwise), money as text like `"30.00"`, a check that the timezone is real, and `updatedAt` to refuse a stale save.
+
+**Distance pricing (Tasks 07 and 08):** `deliveryFee = max(minimumDeliveryFee, distanceInKm * pricePerKm)`, calculated on the server with Decimal. It stays off until the location and both prices are set. Still open: road or straight-line distance, rounding, whether zones keep deciding coverage, and how the zone fee is retired.
+
+Docs used: <https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/customizing-migrations>, <https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/unsupported-database-features>, <https://www.prisma.io/docs/orm/v7/more/troubleshooting/check-constraints>, <https://www.prisma.io/docs/cli/v7/migrate/dev>, <https://www.prisma.io/docs/cli/v7/migrate/deploy>, <https://www.postgresql.org/docs/current/sql-altertable.html>.
+
+## 33. Restaurant Settings Management — TASK 02: APIs and validation
+
+On `feat/restaurant-settings`. The owner reviewed and approved TASK 01. **TASK 02 is written, not run, not committed.** No test, type check, lint, build, server or database command ran, and no test file was added or changed (the task said not to). No schema or migration change. **The new routes need the TASK 01 migration applied.**
+
+### Decisions from the task (they close section 32's questions)
+
+`currency` and `timezone` are read-only. `formattedAddress` belongs to the map point, `addressAr` and `addressEn` stay independent. Equal opening and closing times are refused by the API (the database still accepts them). Restaurant phones may be mobile, landline or short.
+
+### Endpoints
+
+| Endpoint | Access | Cache-Control |
+| --- | --- | --- |
+| `GET /api/admin/settings` | `requireAdmin` | `private, no-store` |
+| `PATCH /api/admin/settings` | `requireAdminMutation`, checked before the body is read | `private, no-store` |
+| `GET /api/restaurant/settings` | public, guests too | `no-store` |
+
+### Admin contract
+
+`GET` returns `{ success: true, data }`. With no settings yet, `data` is `{ isConfigured: false, version: null }` and nothing is created. Otherwise:
+
+```ts
+{ isConfigured: true, nameAr, nameEn, phoneNumber, contactEmail, addressAr, addressEn,
+  currency, timezone, isOpen, openingTime, closingTime, minimumOrderAmount /* "0.00" */,
+  latitude /* number or null */, longitude, formattedAddress, pricePerKm /* "5.00" or null */,
+  minimumDeliveryFee, notifyNewOrders, notifyDeliveryOutcome, version /* updatedAt, ISO */ }
+```
+
+`PATCH` takes a flat JSON body: `expectedVersion` (required, `null` only for the first save) and at least one field. It answers with the same shape as `GET`.
+
+| Status | Body |
+| --- | --- |
+| 200 | `{ success: true, data }` |
+| 400 | `{ error: "Invalid data", fields? }` (unknown keys are refused without a field name) |
+| 401, 403 | `{ error }` |
+| 409 | `{ error, code: "SETTINGS_CHANGED" }` |
+| 415 | not JSON |
+
+### Validation (`_schemas/admin-settings.schema.ts`)
+
+A missing field stays as it is, `null` clears it, and `0` and `false` are saved. Text is trimmed, no control characters or line breaks.
+
+| Field | Rule | `null` |
+| --- | --- | --- |
+| `nameAr` | 1–100 characters | no |
+| `nameEn` | up to 100, `""` becomes `null` | yes |
+| `addressAr`, `addressEn`, `formattedAddress` | up to 500, `""` becomes `null` | yes |
+| `contactEmail` | email up to 254, lowercased, `""` becomes `null` | yes |
+| `phoneNumber` | 5–15 digits, optional `+`; spaces, dashes and brackets are removed | yes |
+| `openingTime`, `closingTime` | `HH:mm` | yes |
+| `minimumOrderAmount` | text, up to 10 digits and 2 decimals, not negative | no |
+| `pricePerKm`, `minimumDeliveryFee` | same | yes |
+| `latitude`, `longitude` | numbers in range, up to 6 decimals | yes |
+| `isOpen`, `notifyNewOrders`, `notifyDeliveryOutcome` | boolean | no |
+
+Money must be sent as text, a JSON number is refused. Arabic digits are accepted in money, phone and times.
+
+Between fields:
+
+- `latitude` and `longitude` are sent together, both numbers or both `null`.
+- Clearing them also clears `formattedAddress`. An address without coordinates is refused.
+- Both times are set or both empty, and different. Closing before opening means the next day. One time can be changed alone.
+- These are checked on the saved values with the new ones over them, and only for the group being changed.
+
+### First save and concurrency
+
+- With no row, `expectedVersion: null` and `nameAr` create it with id `restaurant`. The database fills the rest: `Africa/Cairo`, `EGP`, no minimum, **and open**. Send `isOpen: false` to set up without taking orders.
+- Two first saves: the primary key lets one through, the other gets 409.
+- An update checks `expectedVersion`, then writes with `updatedAt` in the same `WHERE` (as categories do), so a save that slips in between also gets 409.
+
+### Public answer
+
+```ts
+{ success: true, data: { isConfigured: true, nameAr, nameEn, isOpen, openingTime, closingTime,
+  minimumOrderAmount, currency, timezone } }
+// no settings yet
+{ success: true, data: { isConfigured: false, isOpen: false } }
+```
+
+Each field is selected by hand. Contact details, location, prices, notification settings and the version stay private. It reads the database on every request.
+
+### Files
+
+- New: `src/features/admin-settings/` (`_schemas`, `_services`, `_types`), `src/app/api/admin/settings/route.ts`, `src/app/api/restaurant/settings/route.ts`, `src/shared/_services/public-restaurant-settings.service.ts`, `src/shared/_types/restaurant-settings.types.ts`.
+- Changed: `service-error.utils.ts` (`SETTINGS_CHANGED`), `restaurant-settings.service.ts` (`toTimeZone` exported for the public answer, same behaviour), `admin-products.schema.ts` (`toLatinDigits` exported).
+
+Unchanged: checkout, `placeOrder`, delivery zones and fees, orders, reports, `getRestaurantSettings` consumers and existing API answers.
+
+### Known limits
+
+- **No automated tests for the new routes yet**, against the rule in `AGENTS.md`. Sign-in, roles, account status, validation and concurrency still need them (TASK 09 at the latest).
+- The public endpoint has no rate limit; no public route here has one. It is one small query.
+- Moving the map point without sending `formattedAddress` keeps the old address. TASK 05 should send all three.
+- Settings changes aren't logged, and the version is the only history.
+- `phoneNumber` and the other contact fields are saved but no customer page reads them yet.
+
+### Manual checks
+
+Use a test database: a save can open or close real ordering. A `PATCH` from the browser needs the site's `Origin`, so run it in the console of a signed-in admin page:
+
+```js
+const read = async () => (await fetch("/api/admin/settings")).json();
+const save = async (changes, version) => {
+  const expectedVersion = version === undefined ? (await read()).data.version : version;
+  const response = await fetch("/api/admin/settings", {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ expectedVersion, ...changes }),
+  });
+  console.log(response.status, await response.json());
+};
+await save({ nameAr: "البيضا", isOpen: false });
+```
+
+1. With no row: both `GET`s say not configured, and the row count stays 0. A save without `nameAr` is 400.
+2. Guest, customer, driver and suspended admin on both admin methods: 401 or 403. Guest on the public one: 200 with only the fields above.
+3. `save({ minimumOrderAmount: "0" })` and `save({ isOpen: false })` keep those values and change nothing else.
+4. 400 for: `{}`, `{ currency: "USD" }`, `{ minimumOrderAmount: "1.005" }`, `{ pricePerKm: -1 }`, `{ latitude: 31.2 }`, `{ openingTime: "10:00" }` with no closing time, equal times.
+5. `save({ openingTime: "18:00", closingTime: "02:00" })` is 200.
+6. Set both coordinates and `formattedAddress`, then both coordinates `null`: the address is gone, `addressAr` stays.
+7. Save twice with the same old version: the second is 409 `SETTINGS_CHANGED`.
+8. Close the restaurant: the public answer changes on the next request and checkout refuses with `RESTAURANT_CLOSED`.
+
+### Commands
+
+`npx prisma generate` (if not done since TASK 01), `npx next typegen`, `npx tsc --noEmit`, `npx eslint src tests`, `npm test`, `npm run build`.
+
+Docs used (installed Next.js 16.5.3): `node_modules/next/dist/docs/app/getting-started/route-handlers.md`, `.../app/api-reference/functions/connection.md`.
+
+## 34. Restaurant Settings Management — TASK 03: Admin header language switcher
+
+On `feat/restaurant-settings`. **Written, not run, not committed.** No test, type check, lint, build, server or browser ran, and no test file was added or changed (the task said not to).
+
+### Correction to TASK 02
+
+In `admin-settings.service.ts`, `const merged = <T>(` is now `<T,>(`. The test loader reads `.ts` files with JSX on, so it took `<T>` for a tag. The owner checked the change in memory. No logic changed.
+
+### Language switcher
+
+- New: `src/app/[locale]/(admin)/_components/admin-language-switch.tsx`. Changed: `admin-header.tsx`, still a Server Component.
+- It is in the admin layout's header, so every admin page has it. It comes before notifications, the name and sign-out.
+- Reused: `useSwitchLocale` (not changed), the `Navbar.otherLanguage` text, `Button` and next-intl routing. No new messages, providers or packages.
+- It shows the language you switch to (`English` in Arabic, `العربية` in English), with `lang` set to that language.
+
+**Switching:** `router.replace` of the current path and query with the other locale, so order details, driver details, filters and pages stay, the session stays, and Back doesn't flip the language. next-intl remembers the choice in its `NEXT_LOCALE` cookie, a session cookie by default. Nothing is saved in the database, and `RestaurantSettings.defaultLanguage` is not read or written.
+
+**Sizes:** from `md` up, icon and text at the height of the notifications button (36 px). Below `md`, a 36 px icon button with a 44 px tap area; the text stays for screen readers.
+
+It has its own `Suspense`: `usePathname` suspends on pages with an unknown id, and the build fails without it.
+
+No spinner or disabled state: a second click while the page loads asks for the same URL again.
+
+### Known limits (expected from the code, not seen in a browser)
+
+- Only what is in the URL is kept. The search box of orders, customers and drivers, unsaved forms (a half-edited product) and open dialogs may be reset.
+- Keyboard focus will likely go back to the top of the page after the switch.
+- At 320 px the breadcrumb has about 50 px left, so long page names are cut off.
+
+### Manual checks
+
+1. `/ar/admin`: the button says `English`. Press it: `/en/admin`, left to right, sidebar on the left. Press `العربية` to go back.
+2. `/ar/admin/orders?page=3&status=PENDING`: the same query, filter and page after the switch.
+3. An order, a driver and a customer (`/ar/admin/orders/<id>`, `delivery/<id>`, `customers/<id>`): the same record.
+4. `/ar/admin/customers?page=2`, the menu list and reports with a chosen day.
+5. Stay signed in. After switching, open `/admin` without a language: it uses the last one.
+6. 320, 390, 768 and 1440 px in both languages: no sideways scroll, and the menu, notifications and sign-out still work.
+7. Keyboard: Tab to the button, see the focus ring, press Enter and Space.
+8. Screen reader: the button is read as the other language's name, and the globe isn't read.
+9. `npm run build` passes, with no missing `Suspense` error.
+
+Docs used: <https://next-intl.dev/docs/routing/navigation>, <https://next-intl.dev/docs/routing/configuration>, `node_modules/next/dist/docs/app/api-reference/functions/use-pathname.md`.
+
+## 35. Restaurant Settings Management — TASK 04: Settings page
+
+`/admin/settings` is built on the APIs of section 33. **Written and read through only.** No tests, type check, lint, build, dev server or browser run, and no test files added.
+
+### Structure
+
+```
+src/app/[locale]/(admin)/admin/settings/
+├── page.tsx                     server: admin check, currency/timezone defaults, zones and payment method to read
+├── _components/
+│   ├── settings-view.tsx        loading, load errors, then the form
+│   ├── settings-form.tsx        form state, saving, conflicts
+│   ├── settings-header.tsx      title, description, Save
+│   ├── settings-skeleton.tsx
+│   ├── restaurant-info-card.tsx restaurant details and new order notifications
+│   ├── operations-card.tsx      hours, money, coverage areas, payment method
+│   ├── ordering-status.tsx      open/closed switch
+│   ├── text-field.tsx
+│   └── money-field.tsx
+└── _types/settings-page.types.ts
+
+src/features/admin-settings/
+├── _services/admin-settings-client.service.ts   GET and PATCH
+├── _hooks/use-admin-settings.ts, use-update-settings.ts
+├── _utils/admin-settings-form.utils.ts          form values and what changed
+├── _utils/admin-settings-query.utils.ts         query keys
+├── _schemas/admin-settings.schema.ts            form schema added, API schemas unchanged
+└── _types/admin-settings.types.ts               form types added
+```
+
+Also: `src/components/ui/switch.tsx` (the shadcn Base UI switch, with right-to-left classes added by us), `Admin.Settings` in `messages/en.json` and `ar.json`, and `Admin.Settings.Problems` added to `AccountProblemProps`. Sidebar and breadcrumbs already knew `/admin/settings`. No new packages, endpoints or schema changes.
+
+### API integration
+
+- Query key `["admin", userId, "settings"]`. A 401 or 403 removes everything this admin loaded.
+- PATCH sends only the changed fields plus `expectedVersion`, the version the form was filled from (`null` for the first save).
+- After a save the answer replaces the cache and the form. No public settings query exists yet, so none is refreshed.
+
+### Validation
+
+- The form checks each sent field with the API's own Zod rules, and the hours pair on what would be saved.
+- Only changed fields are checked, plus the Arabic name on the first save.
+- An emptied optional box is sent as `null`. Money stays text.
+- A 400 puts translated messages on the fields the server named. Server text is never shown.
+
+### Concurrency
+
+- A newer copy from a background refresh is used only when nothing typed would be lost.
+- Otherwise, or on 409 `SETTINGS_CHANGED`, the typed values stay, Save is disabled, and "Load the latest settings" asks before discarding them.
+- Nothing is retried or overwritten on its own.
+
+### Settings
+
+- **Editable:** Arabic and English name, contact email, phone, addresses, open/closed, opening and closing times, minimum order, price per km, minimum delivery fee, new order notifications.
+- **Read only:** currency, timezone, active delivery areas, payment method.
+- **Left out, saved values kept:** `notifyDeliveryOutcome` (nothing uses it yet), location (TASK 05).
+- **Not on this page:** password, admin account, interface language (it is in the header), zone or payment management.
+- Price per km and minimum delivery fee are saved but not used by checkout yet, and the page says so.
+
+### Known limits
+
+- Typing `30` over a saved `30.00` counts as a change.
+- A half typed time reads as empty.
+- No warning before leaving the page with unsaved changes. Switching language may lose them.
+- Coverage areas and payment method are read when the page loads.
+- No tests for the form utils, the form schema or the hooks.
+- The right-to-left switch needs to be checked by eye.
+
+### Manual checks
+
+1. `npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`.
+2. `/ar/admin/settings` and `/en/admin/settings`: the saved values, breadcrumb and active sidebar link. Compare with the design at 390, 768 and 1440 px.
+3. Save is disabled until something changes, and again after undoing the change.
+4. Change one field and save: the request has only that field and `expectedVersion`, and a reload shows it.
+5. Clear an optional field, then enter `0` and Arabic digits in the money fields.
+6. Errors: empty Arabic name, bad email and phone, 3 decimals, one time only, equal times. Fixing one time box clears the error on the other. `22:00` to `02:00` saves.
+7. Switch ordering off: the badge and unsaved notice change, and checkout still works until you save. Check the switch in both directions, by mouse, label and keyboard.
+8. Two tabs: save in one, then in the other. The typed values stay, and reload asks first.
+9. Empty settings table: the setup note, and a first save with only the name.
+10. Offline: loading shows a retry, saving keeps what was typed.
+11. Sign out, then use a customer and a suspended admin account: no settings shown.
+
+Docs used: <https://ui.shadcn.com/docs/components/base/switch>, <https://ui.shadcn.com/r/styles/base-nova/switch.json>, <https://ui.shadcn.com/docs/rtl>.
+
+## 36. Restaurant Settings Management — TASK 05: Restaurant location map
+
+A full width "Restaurant location" card under the two cards of `/admin/settings`, saved by the same Save button and PATCH. **Written and read through only.** Nothing was run, and no test files were added.
+
+### Files
+
+```
+src/app/[locale]/(admin)/admin/settings/
+├── _components/location-card.tsx    search, current location, selected place, clear
+├── _components/location-map.tsx     map, pin and zoom buttons (loaded in the browser only)
+├── _hooks/use-restaurant-location.ts   the place in the form, address lookup, geolocation
+└── _utils/location-view.utils.ts    where the camera goes
+```
+
+Changed: `settings-form.tsx`, `settings-skeleton.tsx`, `settings-page.types.ts`, the admin-settings form schema, types and utils, `messages/*.json` (`Admin.Settings.Location`). The customer address files were not changed.
+
+**Reused:** `AddressSearch` (with its `AddressPage.search` text), `useReverseGeocoding`, `getCurrentCoordinates`, `roundCoordinates`, `toLngLat`, `formatCoordinates`, `DEFAULT_CENTER`, `getMapStyle`, `mapTilerKey`, the MapLibre worker setup and the menu's `ConfirmDialog`. No new packages, endpoints or schema changes.
+
+### Behavior
+
+- **Picking:** a map click, the end of a pin drag, a search suggestion or "Use my current location". Coordinates are rounded to 6 decimals and longitude is wrapped to -180..180. They are shown with 5 decimals.
+- **No saved location:** the map opens on Alexandria with no pin, and nothing is marked as changed.
+- **Address:** a suggestion brings its own. A click, drag or GPS place clears the old one and looks up the new one. The saved place is never looked up again.
+- **Saving:** when the coordinates differ from the saved ones, `latitude`, `longitude` and `formattedAddress` (or `null`) are sent together. Otherwise none of them is.
+- **Saving while the address is still being looked up** is allowed and saves no address. The card says so.
+- **Clear location:** asks first, then sends three `null`s on the next save. `addressAr` and `addressEn` are not touched.
+- **While saving:** the card can't be used, and a waiting GPS answer is dropped. A new copy of the settings (save or reload) drops it too.
+- **Failures:** a missing key, a map that can't open or a failed lookup never clear the location or block the other settings.
+
+### Known limits
+
+- A point can't be picked on the map by keyboard. Search and current location work by keyboard.
+- A double click zooms and also picks that point.
+- Scrolling with the mouse over the map zooms it instead of scrolling the page, as on the customer map.
+- The looked up address is in the language of the screen it was picked on.
+- Address search only finds places in Egypt (the shared search).
+- A saved location with no address stays without one until a new point is picked.
+- No tests for the location changes, the hook or the map.
+
+### Manual checks
+
+1. `npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`.
+2. Both languages at 390 and 1440 px: card under the others, no sideways scroll, coordinates left to right.
+3. No saved location: Alexandria, no pin, Save disabled.
+4. Click, drag and search: the pin, address and coordinates agree. Pan and zoom change nothing.
+5. Press Enter in the search box with and without a highlighted suggestion: nothing is saved.
+6. Current location: allow, deny, and click the map while it is still waiting (the click must win).
+7. Save and check the request has all three location fields. Save only a phone number: it has none of them.
+8. Clear, cancel, clear again, save, reload the page.
+9. Two tabs: change the location in one and save, then save in the other. Reload moves the pin to the saved place.
+10. Block `api.maptiler.com`, and separately remove the key: errors are shown, the saved place stays, other settings still save.
+11. Leave the page and come back with the browser's Back: the map still works.
+
+Docs used: <https://visgl.github.io/react-map-gl/docs/api-reference/maplibre/map>, <https://visgl.github.io/react-map-gl/docs/api-reference/maplibre/marker>, `node_modules/next/dist/docs/app/guides/lazy-loading.md`.
+
+## 37. Restaurant Settings Management — TASK 06: Customer open/close integration
+
+Customers can't start anything new while the restaurant is closed. Everything they already have stays usable. **Written and read through only.** Nothing was run, and no test files were added.
+
+### Files
+
+```
+src/features/restaurant-availability/
+├── _components/availability-provider.tsx   the only query, shared through context
+├── _components/availability-banner.tsx     under the navbar
+├── _components/ordering-notice.tsx         short reason next to disabled buttons, and retry
+├── _hooks/use-restaurant-availability.ts   query options and the hook
+├── _services/availability-client.service.ts  calls GET /api/restaurant/settings
+├── _types/availability.types.ts
+└── _utils/availability.utils.ts            status, refusal codes, cache update
+```
+
+Changed: the customer layout, `product-form.tsx`, `quantity-input.tsx` (and its type), the cart item card, cart page and cart sheet, `checkout-content.tsx`, `use-place-order.ts`, `place-order.utils.ts`, the reorder hook, button and dialog, the order tracking button row, and `messages/*.json` (`RestaurantAvailability`). No endpoint, service, schema or package changes.
+
+### Query and polling
+
+- One query for the whole customer app, in the layout (still a Server Component). Cards have no timers.
+- Every 30 seconds while the tab is visible, and again on focus and reconnect. Requests are cancelled with their `AbortSignal`.
+- Components don't render again on an unchanged check. The last answer counts while a check is running and after it fails.
+
+### States
+
+| State | When | Ordering | Shown |
+| --- | --- | --- | --- |
+| loading | no answer yet | off | "Checking availability" on the product button |
+| open | | on | nothing |
+| closed | `isOpen` is false | off | banner with the working hours, as information only |
+| unconfigured | no settings saved | off | "ordering unavailable" |
+| unavailable | first check failed, or offline with no answer | off | warning with Retry, never "closed" |
+
+### What is blocked
+
+- **Product:** add to cart and save changes (page, dialog, editing from the cart), also from a form that was already open. Product cards still open the product.
+- **Cart page and sheet:** no increasing, no checkout link. Removing and decreasing work. The cart is not changed.
+- **Checkout:** the submit button, also on a direct visit. The form, address and cart stay, with links to the cart and menu. Right before a new order the restaurant is asked again (5 seconds at most). If that fails, the server decides.
+- **Server refusal:** `RESTAURANT_CLOSED` or `RESTAURANT_NOT_CONFIGURED` updates the banner and buttons at once.
+- **Reorder:** order page, tracking and the confirm dialog. An answer that arrives after closing adds nothing.
+
+Tracking, order history, confirmation, accounts, notifications and the admin screens are not touched.
+
+### Order recovery
+
+An order that was sent but never answered can still be sent again while closed: the server returns the saved order before it looks at the opening state. The button stays on only while the browser holds such an attempt (one hour), and the check above is skipped only for the same order details. Different details get the closed message.
+
+### Known limits
+
+- `npm run build` was not run. The Next.js guide says to keep a query in prerendered pages behind `Suspense`. It was left out because it would wrap every customer page, and the installed TanStack code reads the clock only for a query that has data. The build has to confirm this.
+- A closing can take up to 30 seconds to show. The server refuses the order either way.
+- Offline, the last answer stays, so a button can look on. The server still decides.
+- The prerendered product page shows "Checking availability" until the first answer.
+- Each visible customer tab reads the settings every 30 seconds, and that public endpoint has no rate limit.
+- A component used outside the provider counts as open. Only isolated renders, like the existing UI tests, do that.
+
+### Manual checks
+
+1. `npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`.
+2. Open: add, edit, increase, reorder and place an order as before.
+3. Close from admin, keep a customer tab open: within 30 seconds the banner shows and buttons turn off. Reopen: they come back without a reload.
+4. Both languages at 390 and 1440 px: banner, product page and dialog, cart page and sheet, checkout, reorder dialog.
+5. Leave a product dialog, the reorder dialog and a filled checkout form open, close the restaurant, then use each one.
+6. Close and submit at once, before the next check: the closed message shows, and the cart and form stay.
+7. An item made unavailable in admin stays unavailable after reopening.
+8. Lose the connection right after submitting, close the restaurant, submit again: the saved order opens, with no duplicate.
+9. Block `/api/restaurant/settings`: browsing works, ordering is off with Retry, the cart stays.
+10. Empty settings table: the unconfigured message.
+11. Background tab: no requests. Return to it: one request at once.
+12. While closed, tracking and notifications keep updating.
+
+Docs used: <https://tanstack.com/query/v5/docs/framework/react/reference/useQuery>, <https://tanstack.com/query/v5/docs/framework/react/guides/window-focus-refetching>, `node_modules/next/dist/docs/app/guides/client-side-data-fetching/tanstack-query.md`.
+
+## 38. Restaurant Settings Management — TASK 07: Delivery distance and pricing engine
+
+Server code that works out a delivery fee from the road distance. **Nothing calls it yet:** checkout still charges the zone fee. Nothing was run, no live routing request was made, and no test files were added.
+
+### Files
+
+```
+src/features/delivery-pricing/
+├── _services/routing.service.ts          OpenRouteService call, timeout, errors, cache
+├── _services/delivery-quote.service.ts   settings, address, zone, then the fee
+├── _utils/delivery-pricing.utils.ts      fee formula and "is distance pricing set up"
+├── _schemas/routing.schema.ts            coordinates and provider responses
+├── _types/delivery-pricing.types.ts
+└── _types/openrouteservice-js.d.ts       the package ships no types
+```
+
+Changed: `service-error.utils.ts` (`DeliveryPricingError`), `next.config.ts` (`serverExternalPackages`), `package.json`, `package-lock.json`. No schema, endpoint, checkout or UI changes.
+
+### SDK and environment
+
+- `openrouteservice-js` 0.4.1, no dependencies of its own. Installed with `--ignore-scripts`, because the project's `postinstall` runs `prisma generate`.
+- `OPENROUTESERVICE_API_KEY`, server only. It is read when a route is asked for, so a missing key breaks nothing else. There is no `.env.example`.
+- Request: `POST https://api.heigit.org/openrouteservice/v2/directions/driving-car/json`, built by the SDK from our `host` plus `v2/directions/driving-car/json`. Checked by reading the SDK code, not by calling it. The old `api.openrouteservice.org` host was removed on 2026-11-24.
+- Only the two coordinates are sent (`[longitude, latitude]`, restaurant first), with geometry and instructions off.
+- SDK limits: its default host is the removed one; no types; no way to pass our own `AbortSignal`, only its `timeout`; its ESM build also writes `module.exports`, so it is left out of the server bundle.
+
+### Which price
+
+| Settings | Result |
+| --- | --- |
+| `pricePerKm` and `minimumDeliveryFee` both empty | `ZONE` |
+| Some of location and the two prices missing | `ZONE` |
+| All four set | `DISTANCE` |
+| All four set, routing fails | `DeliveryPricingError`, never the zone fee |
+
+The zone check comes first in every case. An address outside the zones is refused and never sent to the provider.
+
+### Fee
+
+`max(minimumDeliveryFee, distanceMeters / 1000 × pricePerKm)`, with Prisma `Decimal`. The distance is not rounded to whole kilometers. Only the result is rounded, to 2 places, `ROUND_HALF_UP`, and it must fit `Decimal(12, 2)`. Zero prices are allowed.
+
+Worked by hand with 5.00 per km and a 30.00 minimum: 0, 500, 1000, 2500, 5000 and 6000 m give 30.00; 6500 → 32.50; 7500 → 37.50; 10000 → 50.00; 12500 → 62.50.
+
+### Requests
+
+- 6 seconds, then the SDK aborts the request. Reading the body of a refusal has 2 more. No retries.
+- The same two points share one running request, and the distance is kept for an hour (500 at most, in this server instance's memory). Failures are not kept. Fees are never cached.
+- The same two points give 0 m without a request.
+
+### Error codes
+
+| Kind | Codes |
+| --- | --- |
+| Setup | `ROUTING_NOT_CONFIGURED`, `ROUTING_ACCESS_DENIED` (401, 403), `ROUTING_REQUEST_REJECTED` (other 4xx), `INVALID_RESTAURANT_LOCATION`, `INVALID_PRICING_CONFIGURATION` |
+| Temporary | `ROUTING_TIMEOUT`, `ROUTING_RATE_LIMITED` (429, or 403 "Quota exceeded"), `ROUTING_UNAVAILABLE` (network, 5xx), `ROUTING_INVALID_RESPONSE` |
+| This address | `NO_ROUTE` (codes 2009, 2010, or an empty route list), `INVALID_CUSTOMER_LOCATION` |
+| Numbers | `INVALID_DISTANCE`, `INVALID_DELIVERY_FEE` |
+
+Address and zone problems keep using `ServiceError`. Nothing is logged, and the provider's error never leaves the routing service.
+
+### Attribution (for Task 08)
+
+A screen that shows a distance or a fee based on it needs to credit the provider and OpenStreetMap. HeiGIT staff say the results are CC BY-SA 4.0. The terms page did not load, so the exact wording is **not confirmed**. Usual wording: "© openrouteservice.org by HeiGIT | Map data © OpenStreetMap contributors". Check it at <https://account.heigit.org/info/tos> before release.
+
+### Known limits
+
+- A route answer with no `distance` is refused. If the provider leaves a zero distance out, two different points on the same spot of road would fail. The provider's source doesn't settle this.
+- The 403 and 429 meanings come from forum posts, not from reference docs.
+- The cache is per server instance.
+- A caller can't cancel a request early, it ends by the timeout.
+- Nothing has been run, so types, lint, build and a real answer are unchecked.
+
+### Left for Task 08
+
+1. A quote for checkout: customer only, with a rate limit, because every new trip uses quota.
+2. `placeOrder`: look for the saved order first (recovery must not depend on the provider), call `getDeliveryQuote` before the transaction, then inside it call `readQuoteInputs(request, tx)` and refuse if the zone, zone fee, location or prices changed.
+3. Let checkout pricing take the quote's fee (it takes a zone fee number now).
+4. Map `DeliveryPricingError` in `api-error.ts` (it would be a 500 today) and translate the codes.
+5. Show the fee and the attribution.
+
+### Manual checks
+
+1. `npx tsc --noEmit`, `npm run lint`, `npm run build`, `npm test`.
+2. With the key, send the request above for two real points, and for two points a few meters apart. Check that `routes[0].summary.distance` is there in both.
+
+Docs used: <https://github.com/GIScience/openrouteservice-js>, <https://giscience.github.io/openrouteservice/api-reference/endpoints/directions/requests-and-return-types>, <https://giscience.github.io/openrouteservice/api-reference/error-codes>, <https://ask.openrouteservice.org/t/deprecating-api-openrouteservice-org-in-favour-of-api-heigit-org/7912>, <https://ask.openrouteservice.org/t/http-code-403-error/3879>, `node_modules/next/dist/docs/app/api-reference/config/next-config-js/serverExternalPackages.md`.
+
+## 39. Restaurant Settings Management — TASK 08: Checkout distance pricing
+
+Checkout now shows the server's delivery quote, and new orders are charged with it. **Nothing was run**, no live routing request was made, and no test files were added or changed. Replaces "nothing calls it yet" in section 38.
+
+### Files
+
+Created:
+
+- `src/app/api/checkout/delivery-quote/route.ts`
+- `src/shared/_services/open-restaurant.service.ts` (moved out of `place-order.service.ts`)
+- `src/features/delivery-pricing/_schemas/delivery-quote.schema.ts`
+- checkout `_hooks/use-delivery-quote.ts`, `_services/delivery-quote-client.service.ts`
+
+Changed: `place-order.service.ts`, `checkout.service.ts`, `place-order.schema.ts` and types, `api-error.ts`, `service-error.utils.ts`, the orders route, the delivery-pricing services, utils and types (and the SDK declaration, for the ESLint warning), the checkout form, summary, content, types, utils, order hook and client, and `messages/*.json`. No schema, migration or package changes.
+
+### Quote API
+
+`POST /api/checkout/delivery-quote`, customers only (cookie or Bearer), body `{ "addressId": "..." }` and nothing else, `Cache-Control: private, no-store`.
+
+```json
+{ "success": true, "data": { "addressId": "...", "pricingSource": "DISTANCE", "distanceMeters": 7500, "deliveryFee": "37.50" } }
+```
+
+`distanceMeters` is `null` for `ZONE`. Errors are `{ "error", "code" }`:
+
+| Status | Codes |
+| --- | --- |
+| 404 / 422 | `not-found`, `outside`, `ambiguous`, `unconfigured`, `RESTAURANT_CLOSED`, `RESTAURANT_NOT_CONFIGURED`, `NO_ROUTE`, `ADDRESS_LOCATION_INVALID` |
+| 429 | `ROUTING_RATE_LIMITED`, with `Retry-After` |
+| 503 | `ROUTING_TIMEOUT`, `ROUTING_UNAVAILABLE` |
+| 500 | `DELIVERY_PRICING_UNAVAILABLE` (any setup problem, the real code is only logged) |
+
+### Order creation
+
+1. A saved order with the same `submissionKey` is returned at once. Nothing else is checked.
+2. Outside a transaction: account, opening state, input, contact, address, zone, products and minimum amount. An order that would be refused here uses no routing quota.
+3. Outside a transaction: `getDeliveryQuote`.
+4. In the transaction: look for the key again, lock the settings row (`FOR SHARE`), repeat the checks of step 2 pricing with the quote's fee, then `readQuoteInputs` and compare the address location, zone, restaurant location and prices with the quote. Then save as before.
+
+The fee the customer saw is sent as `expectedDeliveryFee`. It is only compared. A difference, or a changed input, is a 409 `DELIVERY_FEE_CHANGED` and nothing is saved. Leaving it out is accepted for a zone price only, so a distance-priced order can't skip the check.
+
+**Recovery:** the expected fee is not part of the cart fingerprint or the saved submission. With no fee on the screen (closed, loading or failed), the button still works for a browser that holds an unanswered order, but only the same details are sent. Anything else stops with a message. A replayed order keeps its saved amounts. As before, the browser can't rebuild the same request once its address is deleted or edited. The order is then only found in the order history.
+
+**Money:** the fee is a Prisma `Decimal` from the engine, saved in `Order.deliveryFee`. The total is added in piasters. The minimum order amount still counts food only. Old orders are never recalculated. The distance is not saved.
+
+### Checkout screen
+
+- The fee comes from the quote, not from the saved address. Distance pricing also shows subtotal, distance (meters under 1 km) and the credit line. Zone pricing looks as before.
+- While loading or after a failure: no total with delivery, and no new order. Failures show a message, with Retry when it can help. Choosing another address, the cart and the typed details all stay.
+- One query per customer and address (its location and zone fee are in the key), kept 5 minutes, no polling, no automatic retry, cancelled when the address changes. Nothing is asked while closed.
+- A fee change clears the old quote, loads the new one and asks the customer to press confirm again.
+
+### Rate limit
+
+10 new routing requests per customer in 10 minutes, for quotes and orders together. Cached and shared requests don't count, and replays never get that far. **It is per server instance:** on serverless or several instances the real limit is higher, and a restart clears it. Calls to the quote endpoint itself are not limited, only the routing they cause. A shared store would be needed for a hard limit.
+
+### Attribution
+
+Shown under the summary for distance pricing only: "© openrouteservice.org by HeiGIT | Map data © OpenStreetMap contributors", with links. **Owner to confirm:** the terms page (<https://account.heigit.org/info/tos>) only renders in a browser and could not be read, and no official page gave the exact wording.
+
+### Known limits
+
+- Mobile or other API clients must get a quote and send `expectedDeliveryFee`, or distance-priced orders are refused.
+- Zone-priced checkout now also needs a successful quote before a new order can be sent.
+- A changed pricing input gives `DELIVERY_FEE_CHANGED` even when the fee comes out the same, so the customer is told it changed and confirms again.
+- A new order reads its data twice, before and inside the transaction.
+- Instances cache distances separately. If the map data changes, they can differ for up to an hour and ask the customer to confirm again.
+- Every address a customer picks can use one routing request.
+
+### Manual checks
+
+1. `npx tsc --noEmit`, `npm run lint`, `npm run build`, `npm test`.
+2. Live: with a location and both prices set, pick an address. Compare the distance with a map and check the fee by the formula, in Arabic and English, mobile and desktop.
+3. Clear one price: the zone fee shows, with no distance or credit line.
+4. Change the price per km after the fee is shown, then confirm: the message, the new total, and no order until confirming again.
+5. Remove the API key or block the provider: message and Retry, no order, cart and form kept.
+6. Lose the connection while sending, then break the provider or close the restaurant, and confirm again: the same order, no duplicate.
+7. Switch addresses quickly: the fee always matches the selected one.
+8. Ask for more than 10 new locations in 10 minutes: the rate limit message.
+
+### Left for Task 09
+
+Existing tests should not need changes (they price by zone and send no expected fee), but none were run. New coverage needed: the quote endpoint (access, strict body, ownership, headers, 429, closed), distance-priced orders (missing or different fee, changes between quote and transaction, replay with the provider down), the rate limit, `isQuoteCurrent`, the quote hook and recovery without a fee, and the summary (distance format, credit line).
+
+## 40. Restaurant Settings Management — TASK 08 correction: stale checkout address
+
+**Defect:** a saved address edited elsewhere (same id) was ordered with the old page. When the new place had the same fee, for example both under the minimum, `expectedDeliveryFee` matched and the order was created (201).
+
+**Fix:** checkout now says which saved version of the address the customer looked at. No schema change, the version is `Address.updatedAt`. **Nothing was run** and no test files changed.
+
+### API
+
+- `POST /api/checkout/delivery-quote` also returns `addressVersion` (ISO date), read from the same row as the location the fee was worked out for.
+- `POST /api/orders` accepts `expectedAddressVersion`. A different saved version is **409 `DELIVERY_ADDRESS_CHANGED`** and nothing is saved.
+- Leaving it out is still accepted for a zone price. A distance-priced order without it gets the same 409.
+- A deleted address stays 404 `not-found`. The fee check is unchanged.
+
+### How it stays consistent
+
+1. A saved order with the same `submissionKey` is returned first, whatever happened to the address.
+2. Before any routing request, the version is compared (before the zone, so a moved address says "changed", not "outside").
+3. The quote is made outside the transaction and remembers the version it used.
+4. The transaction locks the address row (`FOR SHARE`), so it can't be edited or deleted until the order is saved. It must still have both the expected version and the quote's version. The snapshot is taken from that locked row.
+
+The quote's version is checked even when the client sends none, so an edit during a routing request is refused for everyone.
+
+### Checkout screen
+
+- The form remembers the version the customer picked. A background refresh shows the new address and fee, with the message and an "I reviewed the new address" button. A new order can't be sent until it is pressed. Typed fields stay, the others follow the saved address.
+- After a 409 the addresses and the quote are loaded again. Nothing is sent again by itself.
+- A quote for a newer version than the one on screen is not shown. The addresses are loaded first.
+- A deleted address shows the existing "couldn't find this address" message and no other one is picked automatically. A moved address outside the zones also shows the coverage message.
+- The form no longer restarts when the newest saved address changes. That could switch the selected address without saying so.
+- The cart is never touched.
+
+The version and the fee are not in the cart fingerprint. An unanswered order can still be sent again from the open page after its address changed. Once the form is reviewed or the page reloaded, changed fields make it a different request (as before).
+
+Any edit of the address, the label included, asks for a new review.
+
+### Manual checks
+
+1. Open checkout, then in another tab move the address so the fee stays the same (both under the minimum). Confirm: message, no order, new address. Review, confirm: one order with the new address.
+2. The same with only the written address changed, with a different fee, and with a move outside the zones.
+3. Delete the address in another tab, then confirm: no order, pick another one.
+4. Edit the address while the quote is loading, and just before confirming.
+5. Change nothing: the order works.
+6. Lose the answer of an order, edit the address, send again: the same order, no duplicate.
+7. Add an address from checkout and come back: it is selected. This relied partly on the removed restart.
+
+### For Task 09
+
+Tests for the two new fields and the 409 (no order, items, snapshot, event or notification), a distance order without a version, an edit between quote and transaction, replay after an edit or a delete, and the form's review step.
+
+## 41. Restaurant Settings Management — TASK 09: final tests and review
+
+On `feat/restaurant-settings`. **The tests below are written and have NOT been run.** No test, type check, lint, build, server, browser, Prisma, database, install or live routing command ran in this task, so nothing here is claimed to pass. No production code changed. Nothing was committed or pushed.
+
+The last results reported by the owner (TypeScript and ESLint clean, 94 related tests passing) are from **before** the Task 08 correction and before these tests.
+
+### Open defects (found in review, not fixed)
+
+This task only allowed test changes. No test asserts the wrong behavior as correct.
+
+| # | Where | Expected | Actual |
+| --- | --- | --- | --- |
+| 1 | `src/app/[locale]/(admin)/admin/settings/_components/operations-card.tsx` (line 56), text `Admin.Settings.money.notActive` in `messages/en.json` and `ar.json` | With the location and both prices saved, the page says distance pricing is on | It always says distance pricing isn't active and delivery is charged as before. Customers are in fact charged by distance |
+| 2 | `src/shared/components/address-editor/delivery-status-message.tsx`, text `AddressPage.delivery.available` | With distance pricing on, the address editor shows no fixed fee, or the distance price | It still shows the zone fee, for example EGP 20 where checkout charges EGP 62.50 |
+| 3 | `prisma/schema.prisma`, comment in `RestaurantSettings` | Says the two prices drive the fee | Still says "not used yet: the zones still give the fee" |
+
+**All three are fixed in section 42**, which also changes the fee rounding.
+
+### What the feature does now
+
+- Admin settings page (Arabic and English) with names, contacts, map location, hours, open/closed, minimum order and delivery prices.
+- Language switcher in the admin header.
+- Closing the restaurant blocks new orders on web and API, and the customer screens say so.
+- Delivery fee by road distance in checkout, with a server quote, and protection against a changed price or address.
+
+### Business rules to keep
+
+- One settings row, `id = "restaurant"`. `currency` and `timezone` are read-only.
+- A save made from an old version is refused with 409 `SETTINGS_CHANGED`.
+- `isOpen` alone opens or closes. Opening hours are information. Equal hours are refused by the API.
+- Closed: no new order, cart can still be reduced, a saved order is still returned on retry.
+- Zones decide coverage first. Distance pricing needs the location and both prices, otherwise the zone fee applies.
+- Fee = `max(minimumDeliveryFee, km × pricePerKm)`, 2 places, `ROUND_HALF_UP`. A routing failure never falls back to the zone fee.
+- The minimum order counts food only. Past orders are never recalculated.
+- The customer's fee and address version are only compared, never used: 409 `DELIVERY_FEE_CHANGED` or `DELIVERY_ADDRESS_CHANGED`, nothing saved.
+- A repeated `submissionKey` returns the saved order before anything else is checked.
+
+### Tests written
+
+| File | Cases | Covers |
+| --- | --- | --- |
+| `tests/restaurant-settings-migration.test.mjs` (Task 01, extended) | 3 | Kept data, atomic failure, database rules. Added: edge coordinates, other minimums, clearing the new columns |
+| `tests/restaurant-settings-api.test.mjs` | 21 | Admin access (cookie and Bearer, every refused account), origin and body errors, first save, partial update, validation, stale version, public field allowlist |
+| `tests/restaurant-settings-form.test.mjs` | 21 | Form values and messages, save handling, markup in both languages, map and geolocation logic |
+| `tests/admin-language-switch.test.mjs` | 2 | Labels, keeps path and query, no request |
+| `tests/restaurant-availability.test.mjs` | 14 | Polling and refetch, closed banner, cart, add to cart, reorder |
+| `tests/delivery-pricing.test.mjs` | 18 | Fee formula and rounding, which pricing applies, routing request, errors, timeout, cache (provider mocked) |
+| `tests/delivery-quote.test.mjs` | 9 | Quote API access, ownership, errors, zone and distance modes, rate limit |
+| `tests/checkout-delivery.test.mjs` | 14 | Order totals and snapshots, changed price or address, edits during ordering, replay, routing failures |
+| `tests/checkout-delivery-ui.test.mjs` | 21 | Quote client and hook, order recovery, summary, errors, submit button |
+
+No existing test was removed or weakened, and no other existing test file changed. No dependency was added for testing. The routing key in tests is fake, and no test calls the network.
+
+### Not covered by these tests
+
+- Row locks and two truly simultaneous transactions. The default test database is one PGlite connection (`TEST_DATABASE_URL` points one file at a real empty local Postgres; the new tests have no parallel-connection case).
+- Anything needing a real browser (there is no DOM library).
+- A real routing answer.
+
+### Manual browser checks (Arabic and English, mobile and desktop)
+
+1. Settings form: typing, unsaved state, save, the conflict dialog and "Load the latest", typed values kept after an error, a background refresh not hiding a conflict.
+2. Map: click, drag the pin, pick a search result, "use my location" allowed and denied, clear and its confirmation.
+3. Language switch on a page with a query string.
+4. Close the restaurant with a product dialog, the cart sheet and the reorder dialog already open. Reopen and see them work again.
+5. Checkout: switch addresses quickly; edit the chosen address in another tab; press "I reviewed the new address" and see typed fields kept.
+6. The manual lists in sections 39 and 40.
+
+### Live routing check (owner, with the real key)
+
+Pick two real points and compare the distance with a map, then check the fee by hand. Also try two points a few meters apart (section 38). Confirm the attribution wording at <https://account.heigit.org/info/tos>.
+
+### Configuration and limits
+
+- `OPENROUTESERVICE_API_KEY`: server only, never `NEXT_PUBLIC_`. Without it, distance-priced checkout fails and zone pricing still works.
+- `NEXT_PUBLIC_MAPTILER_API_KEY`: used by the maps, visible in the browser, so restrict it by domain in MapTiler.
+- Routing: 6 second timeout. Distance cache (1 hour, 500 entries) and rate limit (10 new routes per customer in 10 minutes) live in each server instance's memory. Several instances raise the real limit, a restart clears both.
+- The public `GET /api/restaurant/settings` and calls to the quote endpoint have no rate limit of their own.
+- Mobile clients must get a quote and send `expectedDeliveryFee` (and `expectedAddressVersion` for distance pricing), or distance-priced orders are refused.
+
+### Verification commands, in order (PowerShell, `TEST_DATABASE_URL` not set)
+
+1. `npx prisma generate`
+2. `npm test`
+3. `npx next typegen`
+4. `npx tsc --noEmit`
+5. `npx eslint src tests`
+6. `npm run build`
+
+### Deployment
+
+1. All six commands pass, and defects 1 and 2 are fixed.
+2. Set both environment variables.
+3. On a copy of the database first, then the real one (`DIRECT_URL` picks which): the check query in section 32 returns no rows, `npx prisma migrate status`, section 29 first if `20261231000000_single_role` is pending, `npx prisma migrate deploy`, **then** deploy the code. Section 32 says what to do if it stops.
+4. In the admin page, save the location and prices only when distance pricing should start. Check `isOpen`.
+
+## 42. Restaurant Settings Management — Final corrections and whole-pound delivery fees
+
+On `feat/restaurant-settings`. **Written and reviewed by reading only. Nothing was run**: no test, type check, lint, build, server, Prisma, database, install or routing request. Nothing was committed or pushed. No schema, migration, package or API contract change.
+
+### Resolved (the defects in section 41)
+
+1. The settings page now says which pricing is in effect, from the newest saved settings, not from what is typed. Distance pricing needs the location and both prices; zero counts.
+2. The address screens name the delivery area and say the fee is worked out at checkout. No zone fee, and no quote or routing request there.
+3. The `schema.prisma` comment describes the current pricing.
+
+### Customer checkout
+
+- The summary shows subtotal, delivery fee and total, for zone and distance pricing alike. Discounts are already inside the item prices, as before.
+- No distance anywhere on customer screens. The distance label function and its translations are gone. The map credit still shows for distance pricing.
+- The quote API still returns `distanceMeters`, so it is visible in the browser's network tools.
+
+### New fee rule (replaces the fee rules in sections 38 and 41)
+
+`fee = max(ceil(minimumDeliveryFee), round_half_up(distanceMeters / 1000 × pricePerKm, 0))`
+
+- Whole Egyptian pounds, with `Prisma.Decimal`, in `calculateDeliveryFee` only. The distance is not rounded first.
+- A minimum of 30.50 means at least 31.
+- With 5 per km and a 30 minimum: 1, 3.5 and 6 km cost 30, 6.4 km 32, 6.5 km 33, 8.9 km 45, 12.5 km 63.
+- The API still sends text such as `"33.00"`.
+- A fee that rounds above `9999999999.99` is refused (`INVALID_DELIVERY_FEE`).
+- Zone fees, product prices, subtotals and totals are not rounded. Saved orders are not recalculated.
+- A price change that leaves the rounded fee the same no longer asks the customer to confirm again, unless it happens while their order is being processed.
+
+**On release:** a customer holding an older fee with piasters gets `DELIVERY_FEE_CHANGED` once and confirms again.
+
+### Tests (not run)
+
+| File | Change |
+| --- | --- |
+| `tests/delivery-pricing.test.mjs` | New expected fees; rounding around .50, unrounded distance, minimum with piasters, overflow after rounding |
+| `tests/delivery-quote.test.mjs` | New expected fees; a zone fee keeps its piasters |
+| `tests/checkout-delivery.test.mjs` | New expected fees; the fee read by confirmation, tracking, history and admin; price change against the rounded fee; replay of an order saved with piasters; moved address with the same rounded fee |
+| `tests/checkout-delivery-ui.test.mjs` | Summary and form without distance, address delivery messages. The distance label test was removed with the function |
+| `tests/restaurant-settings-form.test.mjs` | Pricing notice in both languages, each missing value, zeros, typed against saved values, teardown |
+
+**The settings form test that failed once in the full run:** the cause is **not confirmed**, it could not be reproduced by reading. One real weak spot was fixed: each test removed the fake `window` while React could still have queued work that reads it. It now stays until the file ends. No assertion, timeout or production code was changed for it. `restaurant-availability.test.mjs` and `checkout-delivery-ui.test.mjs` set up `window` the same way and were left as they are. If any file fails again, keep the full output of that run.
+
+### Remaining
+
+- The "clear location" dialog says distance pricing "will need a location". With pricing on, clearing and saving actually returns to zone fees. The text was not changed.
+- The settings notice says "Egyptian pound". The currency is fixed to `EGP`, so this holds unless it is changed in the database.
+- The limits in section 41 stay (per-instance cache and rate limit, attribution wording, no real browser, real routing answer or parallel-order test).
+
+### Manual checks (Arabic and English)
+
+1. Settings: with location and both prices saved, the notice says distance pricing is on. Type in a price without saving: the notice doesn't change. Clear a price and save: it changes.
+2. Address editor: a covered address shows no amount; an outside one still says so.
+3. Checkout: subtotal, a whole-pound fee and the total, no distance, map credit present. Zero price and minimum gives 0.
+4. Place that order: the same fee on confirmation, tracking, order history and the admin order page.
+5. Open an older order with piasters: unchanged.
+
+Verification commands: section 41.

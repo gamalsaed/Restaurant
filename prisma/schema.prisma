@@ -505,8 +505,9 @@ model Notification {
 
 // ---------- Single-restaurant configuration ----------
 
+// The database also checks the values, with constraints added by hand in the restaurant_settings migration.
 model RestaurantSettings {
-  // Application uses the singleton row with id = "restaurant".
+  // Application uses the singleton row with id = "restaurant", the database refuses any other.
   id                    String   @id @default("restaurant")
   nameAr                String
   nameEn                String?
@@ -514,14 +515,27 @@ model RestaurantSettings {
   contactEmail          String?
   addressAr             String?
   addressEn             String?
+  // Where the restaurant is on the map. Latitude and longitude are both set or both empty.
+  formattedAddress      String?
+  latitude              Decimal? @db.Decimal(9, 6)
+  longitude             Decimal? @db.Decimal(9, 6)
   // Example: { "facebook": "https://...", "instagram": "https://..." }
   socialLinks           Json?
   timezone              String   @default("Africa/Cairo")
   currency              String   @default("EGP")
   defaultLanguage       String   @default("ar")
   // Opened and closed by the admin. Check it on the server before creating an order.
-  isOpen                Boolean  @default(false)
+  isOpen                Boolean  @default(true)
+  // "HH:mm" in the restaurant's timezone, both or none. Only information, they don't open or close anything.
+  // A closing time before the opening time means the next day.
+  openingTime           String?
+  closingTime           String?
   minimumOrderAmount    Decimal  @default(0) @db.Decimal(12, 2)
+  // With the location and both of these set, delivery is priced by road distance:
+  // km × pricePerKm rounded half up to a whole pound, never below minimumDeliveryFee rounded up.
+  // The minimum is the lowest price, it is never added on top. Until then the delivery zone gives the fee.
+  pricePerKm            Decimal? @db.Decimal(12, 2)
+  minimumDeliveryFee    Decimal? @db.Decimal(12, 2)
   // Shown to the customer as "20-30 minutes"; hide it when null.
   estimatedMinutesMin   Int?
   estimatedMinutesMax   Int?

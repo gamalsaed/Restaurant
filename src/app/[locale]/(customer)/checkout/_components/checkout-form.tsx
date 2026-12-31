@@ -3,19 +3,24 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Banknote, MapPin } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { useRestaurantAvailability } from "@/features/restaurant-availability/_hooks/use-restaurant-availability";
 import { Link } from "@/i18n/navigation";
 import { ErrorField } from "@/shared/components/error-field";
 import { OptionLabel } from "@/shared/components/option-label";
+import { useDeliveryQuote } from "../_hooks/use-delivery-quote";
 import { createCheckoutSchema } from "../_schema/checkout.schema";
 import type { CheckoutFormProps } from "../_types/checkout.types";
 import { getFormValues } from "../_utils/checkout";
+import { PlaceOrderError } from "../_utils/place-order.utils";
 import { OrderSummary } from "./order-summary";
+import { PlaceOrderErrorAlert } from "./place-order-error";
 
 // Out of 6 columns: three short fields on the first row, two long ones on the second
 const addressFields = [
@@ -27,8 +32,11 @@ const addressFields = [
 ] as const;
 
 export function CheckoutForm({
+  userId,
+  canRecover = false,
   lines,
   addresses,
+  refusedProblem,
   onSubmit,
   onAddressChange,
   isPending,
@@ -37,19 +45,58 @@ export function CheckoutForm({
 }: CheckoutFormProps) {
   const t = useTranslations("CheckoutPage");
   const validation = useTranslations("CheckoutPage.validation");
-  const { register, control, reset, handleSubmit, formState: { errors } } = useForm({
+  const { register, control, reset, handleSubmit, formState } = useForm({
     resolver: zodResolver(createCheckoutSchema(validation)),
     defaultValues: getFormValues(addresses[0]),
   });
+  // dirtyFields has to be read while rendering, or reset can't know what was typed
+  const { errors, dirtyFields } = formState;
+  // The address as the customer picked it. A background refresh must not replace it
+  const [reviewed, setReviewed] = useState(addresses.at(0));
 
   const addressId = useWatch({ control, name: "addressId" });
-  const deliveryFee = addresses.find(({ id }) => id === addressId)?.deliveryFee ?? null;
+  const address = addresses.find(({ id }) => id === addressId);
+  const { isOpen } = useRestaurantAvailability();
+  const { data, error, isFetching, refetch } = useDeliveryQuote(userId, address);
+  // A fee only counts when the last answer about this address was good
+  const quote = error ? undefined : data;
+  // Guests get the sign-in message and an empty choice gets its own, so neither is held back here
+  const isAwaitingQuote = !!userId && !!address && !quote;
+  // Edited or deleted elsewhere while this page was open
+  const isAddressGone = !!reviewed && !address;
+  const isAddressChanged = !!reviewed && !!address && address.version !== reviewed.version;
+  const addressProblem = isAddressGone
+    ? "not-found"
+    : isAddressChanged
+      ? "DELIVERY_ADDRESS_CHANGED"
+      : refusedProblem;
+  const blockedBy = isAddressGone
+    ? "not-found"
+    : isAddressChanged
+      ? "DELIVERY_ADDRESS_CHANGED"
+      : isAwaitingQuote
+        ? "noQuote"
+        : undefined;
+  const isDisabled = isBlocked || (!!blockedBy && !canRecover);
+
+  function reviewAddress() {
+    if (!address) return;
+    // What the customer typed stays, the other fields follow the saved address
+    reset(getFormValues(address), { keepDirtyValues: Object.keys(dirtyFields).length > 0 });
+    setReviewed(address);
+    onAddressChange();
+  }
 
   return (
     <form
       noValidate
       onSubmit={handleSubmit((values) => {
-        if (!isBlocked && !isPending) onSubmit(values);
+        if (isDisabled || isPending) return;
+        onSubmit(values, {
+          expectedDeliveryFee: quote?.deliveryFee,
+          expectedAddressVersion: reviewed?.version,
+          blockedBy,
+        });
       })}
       className="grid items-start gap-4.5 md:gap-6 lg:grid-cols-[1fr_minmax(0,25rem)]"
     >
@@ -69,7 +116,9 @@ export function CheckoutForm({
                   value={field.value}
                   // The fields below belong to the address, so they change with it
                   onValueChange={(id) => {
-                    reset(getFormValues(addresses.find((address) => address.id === id)));
+                    const picked = addresses.find((address) => address.id === id);
+                    reset(getFormValues(picked));
+                    setReviewed(picked);
                     onAddressChange();
                   }}
                   disabled={isPending}
@@ -131,9 +180,34 @@ export function CheckoutForm({
       </div>
 
       <div className="flex flex-col gap-3.5">
-        <OrderSummary lines={lines} deliveryFee={deliveryFee}>
+        <OrderSummary
+          lines={lines}
+          delivery={{
+            quote,
+            isLoading: isFetching && !quote,
+            needsAddress: !address,
+            // While closed, the notice says why there is no fee
+            error: isOpen && !isFetching ? error : null,
+            canRecover,
+            onRetry: () => void refetch(),
+          }}
+        >
+          {addressProblem && (
+            <div className="flex flex-col items-start gap-2">
+              <PlaceOrderErrorAlert
+                error={new PlaceOrderError(addressProblem)}
+                sentItems={[]}
+                lines={[]}
+              />
+              {isAddressChanged && (
+                <Button type="button" variant="outline" onClick={reviewAddress} disabled={isPending}>
+                  {t("address.reviewed")}
+                </Button>
+              )}
+            </div>
+          )}
           {children}
-          <Button type="submit" loading={isPending} disabled={isBlocked} className="w-full">
+          <Button type="submit" loading={isPending} disabled={isDisabled} className="w-full">
             {t(isPending ? "sending" : "confirm")}
             {!isPending && <ArrowLeft aria-hidden="true" className="size-4.5 ltr:rotate-180" />}
           </Button>

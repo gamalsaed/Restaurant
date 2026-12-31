@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/empty";
 import { DiscountContext } from "@/app/[locale]/(customer)/_components/discount-provider";
 import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
+import { OrderingNotice } from "@/features/restaurant-availability/_components/ordering-notice";
+import { useRestaurantAvailability } from "@/features/restaurant-availability/_hooks/use-restaurant-availability";
 import { Link } from "@/i18n/navigation";
 import { CartContext } from "@/shared/providers/cart-provider";
 import type { CartContentProps } from "../_types/cart.types";
@@ -25,6 +27,7 @@ import { CartSummary } from "./cart-summary";
 export function CartContent({ products, hiddenProducts }: CartContentProps) {
   const t = useTranslations("CartPage");
   const { items, isLoaded } = useContext(CartContext);
+  const { isOpen } = useRestaurantAvailability();
 
   const now = useContext(DiscountContext);
   const lines = getCartLines(items, products.map((product) => checkDiscount(product, now)));
@@ -91,7 +94,8 @@ export function CartContent({ products, hiddenProducts }: CartContentProps) {
 
         <div className="flex flex-col gap-3.5">
           <CartSummary lines={lines}>
-            {unavailable.length > 0 ? (
+            <OrderingNotice />
+            {unavailable.length > 0 || !isOpen ? (
               <Button disabled className="w-full">
                 {t("checkout")}
               </Button>

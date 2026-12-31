@@ -12,6 +12,8 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { OrderingNotice } from "@/features/restaurant-availability/_components/ordering-notice";
+import { useRestaurantAvailability } from "@/features/restaurant-availability/_hooks/use-restaurant-availability";
 import { Link } from "@/i18n/navigation";
 import { ErrorBox } from "@/shared/components/error-box";
 import { CartContext } from "@/shared/providers/cart-provider";
@@ -19,7 +21,12 @@ import { usePlaceOrder } from "../_hooks/use-place-order";
 import { useCheckout } from "../_hooks/use-checkout";
 import type { CheckoutContentProps } from "../_types/checkout.types";
 import { getSummary } from "../_utils/checkout";
-import { getProblem, isSameCart, isUnsuccessful } from "../_utils/place-order.utils";
+import {
+  getProblem,
+  hasUnconfirmedOrder,
+  isSameCart,
+  isUnsuccessful,
+} from "../_utils/place-order.utils";
 import { CheckoutForm } from "./checkout-form";
 import { MissingItemsAlert } from "./missing-items-alert";
 import { PlaceOrderErrorAlert } from "./place-order-error";
@@ -31,6 +38,8 @@ export function CheckoutContent({ products, userId }: CheckoutContentProps) {
   const tConfirmation = useTranslations("OrderConfirmationPage");
   const tStatus = useTranslations("OrderStatus");
   const tError = useTranslations("ErrorPage");
+  const tAvailability = useTranslations("RestaurantAvailability");
+  const { isOpen, isLoading: isChecking } = useRestaurantAvailability();
   const isEnglish = useLocale() === "en";
   const now = useContext(DiscountContext);
   const { removeItems } = useContext(CartContext);
@@ -119,25 +128,58 @@ export function CheckoutContent({ products, userId }: CheckoutContentProps) {
     <MissingItemsAlert count={missingItems.length} onRemove={() => removeItems(missingItems)} />
   );
 
+  // Sending an unanswered order again only finds it, so that stays possible
+  // while closed or without a delivery fee
+  const canRecover = !!userId && hasUnconfirmedOrder(userId);
+  const canCheckOrder = !isOpen && canRecover;
+
   const problem = error && getProblem(error);
+  // Once it's open again, "the restaurant is closed" is no longer true
+  const isOldClosedError =
+    isOpen && (problem === "RESTAURANT_CLOSED" || problem === "RESTAURANT_NOT_CONFIGURED");
   // After the cart changes, an old error could name an item that is already fixed
   const isErrorShown =
     !isPending &&
+    !isOldClosedError &&
     problem !== "unconfirmed" &&
     (problem === "cartChanged" || isSameCart(sentItems, items));
+  // The form shows these itself, together with what to do about them
+  const addressRefusal =
+    isErrorShown && (problem === "DELIVERY_ADDRESS_CHANGED" || problem === "not-found")
+      ? problem
+      : undefined;
 
   return (
     <>
-      {/* The key starts the form again when a new address is added, so it gets picked */}
+      {/* No key from the addresses: a refresh must not restart the form and switch the address */}
       <CheckoutForm
-        key={addresses[0]?.id}
+        userId={userId}
+        canRecover={canRecover}
         lines={lines}
         addresses={addresses}
-        onSubmit={(values) => placeOrder(values, items)}
+        refusedProblem={addressRefusal}
+        onSubmit={(values, delivery) => placeOrder(values, items, delivery)}
         onAddressChange={reset}
         isPending={isPending}
-        isBlocked={hasUnavailable}
+        isBlocked={hasUnavailable || (!isOpen && !canCheckOrder)}
       >
+        {!isOpen && !isChecking && (
+          <>
+            <OrderingNotice />
+            {canCheckOrder && <p className="text-sm">{tAvailability("recovery")}</p>}
+            <div className="flex flex-wrap gap-2">
+              {/* The unavailable items below come with their own cart link */}
+              {!hasUnavailable && (
+                <Link href="/cart" className={buttonVariants({ variant: "outline" })}>
+                  {t("reviewCart")}
+                </Link>
+              )}
+              <Link href="/menu" className={buttonVariants({ variant: "link" })}>
+                {tEmpty("goToMenu")}
+              </Link>
+            </div>
+          </>
+        )}
         {hasUnavailable && (
           <>
             <ErrorBox error={t("unavailable")} />
@@ -147,7 +189,7 @@ export function CheckoutContent({ products, userId }: CheckoutContentProps) {
             {missingAlert}
           </>
         )}
-        {error && isErrorShown && (
+        {error && isErrorShown && !addressRefusal && (
           <PlaceOrderErrorAlert error={error} sentItems={sentItems} lines={lines} />
         )}
       </CheckoutForm>

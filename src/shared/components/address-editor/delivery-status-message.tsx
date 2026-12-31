@@ -21,11 +21,11 @@ export function DeliveryStatusMessage({ delivery }: DeliveryStatusMessageProps) 
   }
 
   if (delivery.status === "available") {
-    const { nameAr, nameEn, deliveryFee } = delivery.zone;
+    const { nameAr, nameEn } = delivery.zone;
     return (
       <p className="flex items-center gap-2 text-sm font-bold text-success">
         <CircleCheck aria-hidden="true" className="size-4.5 shrink-0" />
-        {t("available", { zone: (isEnglish && nameEn) || nameAr, fee: deliveryFee })}
+        {t("available", { zone: (isEnglish && nameEn) || nameAr })}
       </p>
     );
   }

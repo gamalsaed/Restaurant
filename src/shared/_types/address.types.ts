@@ -18,6 +18,12 @@ export type Address = Pick<
   deliveryFee: number | null;
 };
 
+// For checkout, to notice that the saved address is not the one that was looked at
+export type VersionedAddress = Address & {
+  // updatedAt as an ISO date
+  version: string;
+};
+
 export type SaveAddressOptions = {
   // False lets the customer keep an address we don't deliver to. It is saved without a zone
   requireDelivery?: boolean;

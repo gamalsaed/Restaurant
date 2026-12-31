@@ -29,7 +29,7 @@ type ProductMessages = {
 export const maxChoices = 30;
 
 // Arabic keyboards write ٢٥٫٥٠
-const toLatinDigits = (value: string) =>
+export const toLatinDigits = (value: string) =>
   value.replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).replace("٫", ".");
 
 // Text, so no digit gets lost. Empty means unknown, and a free product is not allowed

@@ -3,7 +3,11 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import type { QuantityInputProps } from "../products/_types/product.types";
 
-export function QuantityInput({ quantity, onQuantityChange }: QuantityInputProps) {
+export function QuantityInput({
+  quantity,
+  onQuantityChange,
+  canIncrease = true,
+}: QuantityInputProps) {
   const t = useTranslations("ProductPage");
 
   return (
@@ -25,6 +29,7 @@ export function QuantityInput({ quantity, onQuantityChange }: QuantityInputProps
         variant="outline"
         size="icon"
         aria-label={t("increase")}
+        disabled={!canIncrease}
         onClick={() => onQuantityChange(quantity + 1)}
       >
         <Plus aria-hidden="true" />

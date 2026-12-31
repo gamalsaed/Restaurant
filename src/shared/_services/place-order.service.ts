@@ -1,13 +1,30 @@
 import "server-only";
 
 import { z } from "zod";
+import {
+  getDeliveryQuote,
+  readQuoteInputs,
+} from "@/features/delivery-pricing/_services/delivery-quote.service";
+import type { DeliveryQuote } from "@/features/delivery-pricing/_types/delivery-pricing.types";
+import { isQuoteCurrent } from "@/features/delivery-pricing/_utils/delivery-pricing.utils";
 import { Prisma } from "@/generated/prisma/client";
 import { activeWithRole, isAccountBlocked } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 import type { CheckoutItem } from "../_types/checkout.types";
 import type { PlacedOrder, PlaceOrderRequest } from "../_types/place-order.types";
-import { CheckoutError, ConflictError, ServiceError } from "../_utils/service-error.utils";
-import { validateAndPriceCheckout } from "./checkout.service";
+import {
+  CheckoutError,
+  ConflictError,
+  DeliveryPricingError,
+  ServiceError,
+} from "../_utils/service-error.utils";
+import { lockCustomerAddress } from "./address.service";
+import {
+  addressChanged,
+  parseCheckoutInput,
+  validateAndPriceCheckout,
+} from "./checkout.service";
+import { getOpenRestaurant } from "./open-restaurant.service";
 
 const orderSelect = {
   id: true,
@@ -41,17 +58,6 @@ async function findSavedOrder(
     select: orderSelect,
   });
   return order && toPlacedOrder(order, true);
-}
-
-async function getOpenRestaurant(tx: Prisma.TransactionClient) {
-  const settings = await tx.restaurantSettings.findUnique({
-    where: { id: "restaurant" },
-    select: { isOpen: true, minimumOrderAmount: true, notifyNewOrders: true },
-  });
-  if (!settings) throw new CheckoutError("RESTAURANT_NOT_CONFIGURED");
-  if (!settings.isOpen) throw new CheckoutError("RESTAURANT_CLOSED");
-
-  return settings;
 }
 
 // The session was checked before this, but an admin may be closing the account right now.
@@ -102,13 +108,23 @@ async function notifyAdmins(tx: Prisma.TransactionClient, eventId: string) {
   });
 }
 
-async function createOrder(
-  tx: Prisma.TransactionClient,
-  { customerId, submissionKey, input }: PlaceOrderRequest,
-): Promise<PlacedOrder> {
-  await lockActiveCustomer(tx, customerId);
-  const { minimumOrderAmount, notifyNewOrders } = await getOpenRestaurant(tx);
-  const checkout = await validateAndPriceCheckout({ customerId, input }, tx);
+// Everything about a new order that doesn't need the routing provider.
+// Outside a transaction the lock ends at once, then this only reads
+async function checkOrder(
+  db: Prisma.TransactionClient,
+  { customerId, input, expectedAddressVersion }: PlaceOrderRequest,
+  quote?: DeliveryQuote,
+) {
+  await lockActiveCustomer(db, customerId);
+  const { minimumOrderAmount, notifyNewOrders } = await getOpenRestaurant(db);
+  // The one the customer looked at, and the one the fee was worked out for
+  const addressVersions = [expectedAddressVersion, quote?.addressVersion].filter(
+    (version): version is string => version !== undefined,
+  );
+  const checkout = await validateAndPriceCheckout({ customerId, input }, db, {
+    deliveryFee: quote?.deliveryFee,
+    addressVersions,
+  });
 
   // Only the food counts, a far address doesn't help to reach it
   if (minimumOrderAmount.greaterThan(checkout.subtotal)) {
@@ -118,6 +134,47 @@ async function createOrder(
       minimumOrderAmount.toFixed(2),
     );
   }
+
+  return { notifyNewOrders, checkout };
+}
+
+// The fee was worked out before the transaction. It has to fit what is saved now,
+// and be the one the customer saw
+async function requireReviewedQuote(
+  tx: Prisma.TransactionClient,
+  { customerId, expectedDeliveryFee, expectedAddressVersion }: PlaceOrderRequest,
+  addressId: string,
+  quote: DeliveryQuote,
+) {
+  // A distance price depends on the exact place, so the customer has to say which one they saw.
+  // A zone price still takes requests without it
+  if (quote.pricingSource === "DISTANCE" && expectedAddressVersion === undefined) {
+    throw addressChanged();
+  }
+  const current = await readQuoteInputs({ customerId, addressId }, tx);
+  // Saying nothing is only fine for a zone price, as before distance pricing
+  const wasSeen =
+    expectedDeliveryFee === undefined
+      ? quote.pricingSource === "ZONE"
+      : quote.deliveryFee.equals(expectedDeliveryFee);
+  if (!wasSeen || !isQuoteCurrent(quote, current)) {
+    throw new ConflictError("DELIVERY_FEE_CHANGED", "The delivery fee has changed");
+  }
+}
+
+async function createOrder(
+  tx: Prisma.TransactionClient,
+  request: PlaceOrderRequest,
+  addressId: string,
+  quote: DeliveryQuote,
+): Promise<PlacedOrder> {
+  const { customerId, submissionKey } = request;
+  // A change of the prices or the opening state now waits until this order is saved
+  await tx.$queryRaw`SELECT "id" FROM "RestaurantSettings" WHERE "id" = 'restaurant' FOR SHARE`;
+  // Locked before it is read, so what gets checked is what gets saved
+  await lockCustomerAddress(tx, customerId, addressId);
+  const { notifyNewOrders, checkout } = await checkOrder(tx, request, quote);
+  await requireReviewedQuote(tx, request, addressId, quote);
 
   const { deliveryAddress, zone, items } = checkout;
   const order = await tx.order.create({
@@ -173,17 +230,30 @@ const isSameSubmission = (error: unknown) =>
 // Check requireCustomerMutation before calling it.
 // The same customer and key always give the same order, however many times it is sent
 export async function placeOrder(request: PlaceOrderRequest): Promise<PlacedOrder> {
+  // First of all, so a retry finds its order whatever changed since, even with the router down
+  const existing = await findSavedOrder(request);
+  if (existing) return existing;
+
   try {
+    // Refuses what can't be ordered before a routing request is spent on it
+    await checkOrder(prisma, request);
+    const { addressId } = parseCheckoutInput(request.input);
+    // Outside the transaction, the routing provider can take seconds
+    const quote = await getDeliveryQuote({ customerId: request.customerId, addressId });
+
     return await prisma.$transaction(
-      // First of all, so a retry still finds its order after the restaurant closed or a price changed
-      async (tx) => (await findSavedOrder(request, tx)) ?? createOrder(tx, request),
+      // Looked for again, the same order can have been saved in the meantime
+      async (tx) =>
+        (await findSavedOrder(request, tx)) ?? createOrder(tx, request, addressId, quote),
       // A big cart is many inserts, the default 5 seconds can be too short for a far database
       { isolationLevel: "ReadCommitted", timeout: 15_000 },
     );
   } catch (error) {
     // P2034 is a conflict with another transaction, P2028 is no free connection or no time left
     const isTemporary = hasCode(error, "P2034", "P2028");
-    const isRefused = error instanceof CheckoutError || error instanceof ServiceError;
+    const isRefused = [CheckoutError, ServiceError, ConflictError, DeliveryPricingError].some(
+      (refusal) => error instanceof refusal,
+    );
 
     // The same order sent twice at once: the other request can finish while this one is still checking
     if (isTemporary || isRefused || isSameSubmission(error)) {
