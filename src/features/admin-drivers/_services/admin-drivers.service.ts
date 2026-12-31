@@ -415,8 +415,8 @@ export async function changeDriverAccount(
   );
 }
 
-// The driver's switch, turned by an admin. An order already in hand stays with them.
-// Check requireAdminMutation before calling it
+// The driver's switch, turned by an admin or by the driver. An order already in hand stays with them.
+// Check requireAdminMutation before calling it, or requireDriverMutation and pass that driver's own id
 export async function updateDriverAvailability(
   driverId: string,
   { isAvailable, expected }: UpdateDriverAvailability,

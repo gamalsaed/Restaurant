@@ -69,6 +69,9 @@ export type DriverManageConflictCode =
   | "DRIVER_HAS_ACTIVE_DELIVERY"
   | "DRIVER_NOT_ACTIVE";
 
+// Only from a driver saving how a delivery ended. DELIVERY_ATTEMPT_CHANGED can come from there too
+export type DeliveryOutcomeConflictCode = "DELIVERY_ALREADY_RECORDED";
+
 // Only from an admin saving the restaurant settings
 export type SettingsConflictCode = "SETTINGS_CHANGED";
 
@@ -83,6 +86,7 @@ export class ConflictError extends Error {
       | DriverAccountConflictCode
       | DriverEditConflictCode
       | DriverManageConflictCode
+      | DeliveryOutcomeConflictCode
       | CategoryConflictCode
       | ProductConflictCode
       | SettingsConflictCode,

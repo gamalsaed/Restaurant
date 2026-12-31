@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import type { NotificationsPage } from "@/shared/_types/notification.types";
 import type { NotificationAudience } from "../_types/notification.types";
+import { getMessageKey } from "../_utils/notification-message.utils";
 import { useComboMessage } from "./use-combo-message";
 import {
   announceNotifications,
@@ -42,16 +43,18 @@ export function useNotificationSound(
     const arrived = findNewNotifications(notifications, known);
     if (arrived.length === 0) return;
     void announceNotifications(userId, audience, arrived);
-    if (audience === "admin") {
+    if (audience !== "customer") {
       for (const item of arrived) {
         if ("comboId" in item) {
           const { title, description } = getComboMessage(item);
           toast.warning(title, { id: item.id, description });
           continue;
         }
-        toast.info(t("adminNewOrder.title"), {
+        const message = getMessageKey(item);
+        const show = item.type === "DELIVERY_FAILED" ? toast.warning : toast.info;
+        show(t(`${message}.title`), {
           id: item.id,
-          description: t.rich("adminNewOrder.description", {
+          description: t.rich(`${message}.description`, {
             number: String(item.orderNumber),
             bdi: (text) => createElement("bdi", { dir: "ltr" }, text),
           }),

@@ -44,6 +44,16 @@ after(() => {
     return stop({ $disconnect() {} });
 });
 
+test("the page only keeps asking while a driver has the order", () => {
+    const { refetchInterval } = adminOrderDetailsOptions({ userId: "a1", orderId: "o1" });
+    const every = (status, error = null) => refetchInterval({ state: { data: { success: true, data: { status } }, error } });
+    for (const status of Object.values(OrderStatus)) assert.equal(every(status), status === "OUT_FOR_DELIVERY" ? 10_000 : false, status);
+    assert.equal(every("OUT_FOR_DELIVERY", new Error("", { cause: 401 })), false);
+    // A server or network problem can pass, so it keeps trying
+    for (const cause of [500, undefined]) assert.equal(every("OUT_FOR_DELIVERY", new Error("", { cause })), 10_000);
+    assert.equal(refetchInterval({ state: { data: undefined, error: null } }), false);
+});
+
 const messages = (locale) => JSON.parse(fs.readFileSync(new URL(`../messages/${locale}.json`, import.meta.url)));
 const intl = (locale, element) =>
     renderToStaticMarkup(h(NextIntlClientProvider, { locale, messages: messages(locale), timeZone: "UTC" }, element));

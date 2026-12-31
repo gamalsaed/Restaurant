@@ -2,18 +2,23 @@
 
 import { MapPin } from "lucide-react";
 import { setWorkerUrl } from "maplibre-gl";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale } from "next-intl";
 import { useMemo, useState } from "react";
 import { Map, Marker } from "react-map-gl/maplibre";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getMapStyle } from "@/shared/_utils/map-style.utils";
-import type { OrderLocationMapProps } from "../_types/order-details.types";
+
+type LocationMapProps = {
+  latitude: number;
+  longitude: number;
+  title: string;
+  onError: () => void;
+};
 
 // MapLibre 6 can't find its worker file by itself when the app is bundled
 setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).toString());
 
-export function OrderLocationMap({ latitude, longitude, onError }: OrderLocationMapProps) {
-  const t = useTranslations("Admin.Orders.Details.Location");
+export function LocationMap({ latitude, longitude, title, onError }: LocationMapProps) {
   const locale = useLocale();
   const [isReady, setIsReady] = useState(false);
   const mapStyle = useMemo(() => getMapStyle(locale), [locale]);
@@ -24,7 +29,7 @@ export function OrderLocationMap({ latitude, longitude, onError }: OrderLocation
         initialViewState={{ latitude, longitude, zoom: 15 }}
         mapStyle={mapStyle}
         interactive={false}
-        locale={{ "Map.Title": t("map") }}
+        locale={{ "Map.Title": title }}
         attributionControl={{ compact: true }}
         onLoad={() => setIsReady(true)}
         // One missing tile later on shouldn't hide a working map

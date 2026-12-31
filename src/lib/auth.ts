@@ -135,6 +135,10 @@ export const auth = betterAuth({
             update: {
                 before: async (user, ctx) => {
                     checkRoleValue(user.role);
+                    // The restaurant keeps drivers' names, phones and usernames, from the delivery pages
+                    if (ctx?.path === "/update-user" && ctx.context.session?.user.role === "driver") {
+                        forbid("The restaurant manages driver details");
+                    }
                     if (ctx && [...accountPaths, rolePath].includes(ctx.path)) {
                         await checkAdminChange(ctx.path, ctx.body.userId, {
                             role: user.role,

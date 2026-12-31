@@ -587,7 +587,7 @@
     "openMenu": "Open menu"
   },
   "Notifications": {
-    "adminEmpty": "New order and combo alerts will show here.",
+    "adminEmpty": "New order, delivery and combo alerts will show here.",
     "adminNewOrder": {
       "title": "New order received",
       "description": "Open order <bdi>#{number}</bdi> to review the details."
@@ -637,6 +637,10 @@
       "ASSIGNMENT_UPDATED": {
         "title": "Your driver changed",
         "description": "Another driver is bringing order <bdi>#B-{number}</bdi> now."
+      },
+      "DELIVERY_REVIEW_CLOSED": {
+        "title": "The restaurant reviewed your delivery",
+        "description": "No other delivery attempt is planned for order <bdi>#B-{number}</bdi>."
       }
     },
     "combo": {
@@ -665,6 +669,27 @@
         "CHOICE_GONE": "the choice is gone",
         "CHOICE_UNAVAILABLE": "the choice is unavailable",
         "NO_PRICE": "its price isn't confirmed"
+      }
+    },
+    "adminOutcomes": {
+      "ORDER_DELIVERED": {
+        "title": "Order delivered",
+        "description": "The driver delivered order <bdi>#{number}</bdi> and collected the full amount."
+      },
+      "DELIVERY_FAILED": {
+        "title": "Delivery failed",
+        "description": "Review order <bdi>#{number}</bdi>, then assign it again or close the failure."
+      }
+    },
+    "driverEmpty": "You'll see it here when the restaurant gives you an order.",
+    "driver": {
+      "DRIVER_ASSIGNED": {
+        "title": "You were assigned an order",
+        "description": "Order <bdi>#B-{number}</bdi> was assigned to you at the time of this notification. Your orders page shows what you have now."
+      },
+      "ASSIGNMENT_CANCELLED": {
+        "title": "Assignment cancelled",
+        "description": "Order <bdi>#B-{number}</bdi> is no longer with you."
       }
     }
   },
@@ -728,19 +753,20 @@
     "password": "Password",
     "browseHint": "You can browse the menu and fill your cart without signing in.",
     "signIn": {
-      "email": "Email",
       "serverError": "We couldn’t sign you in. Please try again.",
       "validation": {
-        "emailRequired": "Email is required",
-        "emailInvalid": "Invalid email address",
-        "passwordRequired": "Password is required"
+        "passwordRequired": "Password is required",
+        "identifierRequired": "Email or username is required",
+        "identifierInvalid": "Enter a valid email or username"
       },
       "title": "Sign in",
       "description": "Complete your order and track it from your account.",
       "submit": "Sign in",
       "forgotPassword": "Forgot your password?",
       "createAccount": "Create an account",
-      "heroTagline": "The food you love, in a few steps."
+      "heroTagline": "The food you love, in a few steps.",
+      "identifier": "Email or username",
+      "driverHint": "Delivery driver? Sign in with the account the restaurant made for you."
     },
     "signUp": {
       "serverError": "We couldn’t create your account. Please try again.",
@@ -1108,7 +1134,7 @@
             "close-failure": {
               "button": "Close failure",
               "title": "Confirm closing delivery failure",
-              "warning": "No more delivery will follow this failure",
+              "warning": "No more delivery will follow this failure. The customer is told that, but not the reason",
               "placeholder": "For example: the customer couldn't be reached after the review",
               "confirm": "Confirm closure",
               "done": "Failed delivery closed",
@@ -2371,5 +2397,221 @@
     "pageInfo": "Page {page, number} of {totalPages, number} · {total, plural, one {# result} other {# results}}",
     "previous": "Previous",
     "next": "Next"
+  },
+  "Driver": {
+    "metaTitle": "Delivery | El Beida Abu Shahd",
+    "brand": "El Beida Abu Shahd",
+    "subtitle": "Delivery panel",
+    "back": "Back",
+    "price": "{currency} {amount}",
+    "nav": {
+      "label": "Delivery panel sections",
+      "orders": "Orders",
+      "history": "History",
+      "account": "Account"
+    },
+    "home": {
+      "shift": "Delivery shift",
+      "hello": "Hello, {name}",
+      "change": "Change",
+      "changeAvailability": "Change availability",
+      "stats": {
+        "active": "Active",
+        "delivered": "Delivered today",
+        "failed": "Failed today"
+      },
+      "title": "Your assigned orders",
+      "count": "{count, plural, one {1 order} other {{count} orders}}",
+      "toCollect": "Amount to collect",
+      "assignedAt": "Assigned at",
+      "open": "View order details",
+      "outdated": "We couldn't refresh this. What you see may be old.",
+      "empty": {
+        "title": "No assigned orders right now",
+        "description": "New orders assigned to you will show here. You can check your past ones in the history.",
+        "history": "View delivery history"
+      }
+    },
+    "problems": {
+      "notFound": {
+        "title": "This order isn't available to you",
+        "description": "You can only open orders assigned to you. Go back to your deliveries.",
+        "action": "Back to my orders"
+      },
+      "signedOut": {
+        "title": "Your session has ended",
+        "description": "Sign in again to follow your orders.",
+        "action": "Sign in"
+      },
+      "forbidden": {
+        "title": "This account can't use the delivery panel",
+        "description": "Contact the restaurant's manager.",
+        "action": "Continue"
+      },
+      "failed": {
+        "title": "We couldn't load this",
+        "description": "Check your internet connection and try again.",
+        "action": "Try again"
+      }
+    },
+    "details": {
+      "title": "Delivery details",
+      "assigned": "Assigned to you",
+      "assignedAt": "Assigned at {time}",
+      "customer": "Customer",
+      "call": "Call the customer",
+      "address": "Delivery address",
+      "building": "Building {value}",
+      "floor": "Floor {value}",
+      "apartment": "Apartment {value}",
+      "noAddress": "This order has no saved address. Call the customer or the restaurant.",
+      "instructions": "Delivery instructions",
+      "map": "Map of the delivery address",
+      "mapUnavailable": "The map isn't available right now",
+      "openMaps": "Open in Google Maps",
+      "items": "Items",
+      "weight": "{grams, number} g",
+      "toCollect": "Cash to collect",
+      "extra": "Extra: {name} × {quantity}"
+    },
+    "deliver": {
+      "button": "Delivered",
+      "title": "Was it delivered?",
+      "description": "Confirm the customer got the order and you collected the full amount.",
+      "order": "Order number",
+      "amount": "Cash collected",
+      "noteTitle": "The delivery time is saved automatically",
+      "note": "After you confirm, the order moves to your completed history.",
+      "confirm": "Confirm delivery and cash",
+      "back": "Back to details"
+    },
+    "fail": {
+      "button": "Couldn't deliver",
+      "step": "Delivery report {step} of 2",
+      "cancel": "Cancel and go back",
+      "changeReason": "Change the reason",
+      "noteRequired": "Explain the reason (required)",
+      "noteOptional": "Driver notes (optional)",
+      "privacyTitle": "The restaurant's manager will see this note",
+      "privacy": "Don't write any extra personal information here.",
+      "reason": {
+        "title": "Couldn't deliver the order",
+        "description": "Choose what happened before you report it to the restaurant.",
+        "noteTitle": "A reason is required",
+        "note": "If you choose “Another reason”, you have to explain it.",
+        "next": "Continue",
+        "choose": "Choose a reason to continue"
+      },
+      "explain": {
+        "title": "Explain what happened",
+        "description": "Tell the restaurant what stopped the delivery.",
+        "next": "Review the report",
+        "write": "Add an explanation to continue"
+      },
+      "confirm": {
+        "title": "Confirm the report",
+        "description": "Check the reason before the order is saved as failed.",
+        "reason": "Reason",
+        "note": "Driver notes",
+        "warningTitle": "The restaurant will review the report",
+        "warning": "It checks the reason and the time, then assigns the order again or closes it.",
+        "submit": "Confirm failed delivery"
+      }
+    },
+    "failureReasons": {
+      "CUSTOMER_REFUSED": "The customer refused the order",
+      "NO_ANSWER": "The customer isn't answering",
+      "PHONE_OFF": "The customer's phone is off",
+      "WRONG_ADDRESS": "The address is wrong",
+      "CUSTOMER_ABSENT": "The customer isn't there",
+      "OTHER": "Another reason"
+    },
+    "outcome": {
+      "failed": "We couldn't confirm that the result was saved. Try again, it won't be saved twice.",
+      "alreadyRecorded": "This delivery already has a result.",
+      "attemptChanged": "This order is no longer with you, so nothing was saved."
+    },
+    "receipt": {
+      "order": "Order number",
+      "collected": "Amount collected",
+      "reason": "Reason",
+      "note": "Your notes",
+      "history": "View delivery history",
+      "back": "Back to orders",
+      "delivered": {
+        "title": "Delivered successfully",
+        "description": "The restaurant has the result, the time and the amount.",
+        "time": "Delivered at"
+      },
+      "failed": {
+        "title": "Failed delivery saved",
+        "description": "The restaurant has your report to review.",
+        "time": "Attempted at"
+      }
+    },
+    "history": {
+      "title": "Delivery history",
+      "description": "See how the orders assigned to you ended.",
+      "delivered": "Delivered",
+      "failed": "Failed",
+      "collected": "{amount} collected",
+      "noDate": "No date",
+      "empty": {
+        "delivered": "No delivered orders yet",
+        "failed": "No failed deliveries",
+        "description": "Finished deliveries will show here."
+      }
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "The latest updates about orders assigned to you."
+    },
+    "account": {
+      "title": "Driver account",
+      "description": "Your details and availability during the shift.",
+      "role": "Delivery driver",
+      "passwordHint": "Use a strong password",
+      "dataTitle": "Your personal details",
+      "data": "If your name or phone number changes, contact the restaurant's manager."
+    },
+    "availability": {
+      "title": "Availability",
+      "description": "Choose if you're ready for new orders.",
+      "states": {
+        "AVAILABLE": "Available",
+        "BUSY": "On a delivery",
+        "UNAVAILABLE": "Unavailable"
+      },
+      "on": {
+        "title": "Available",
+        "description": "Get new orders from the restaurant."
+      },
+      "off": {
+        "title": "Unavailable",
+        "description": "Your current orders stay with you."
+      },
+      "noteTitle": "Your current orders don't change",
+      "note": "You can finish your active orders even if you choose “Unavailable”.",
+      "save": "Save availability",
+      "saved": "Availability saved.",
+      "back": "Back to my account",
+      "changed": "Your availability was changed somewhere else. Check it and save again.",
+      "error": "We couldn't save your availability. Try again."
+    },
+    "password": {
+      "title": "Change password",
+      "description": "Choose a new password that differs from the current one.",
+      "noteTitle": "Protect your account",
+      "note": "Don't share your password with anyone."
+    },
+    "signOut": {
+      "button": "Sign out",
+      "hint": "End the session on this device",
+      "title": "Sign out?",
+      "description": "You'll need to sign in to follow your orders again.",
+      "confirm": "Confirm sign out",
+      "stay": "Stay signed in",
+      "error": "We couldn't sign you out. Try again."
+    }
   }
 }

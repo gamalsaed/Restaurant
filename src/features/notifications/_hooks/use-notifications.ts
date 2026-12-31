@@ -13,9 +13,14 @@ import type { NotificationAudience } from "../_types/notification.types";
 const feedUrls: Record<NotificationAudience, string> = {
   customer: "/api/notifications",
   admin: "/api/admin/notifications",
+  driver: "/api/driver/notifications",
 };
-// An older app doesn't ask for combos, so it never gets what it can't show
-const feedParams: Record<NotificationAudience, Record<string, string>> = { customer: {}, admin: { include: "combos" } };
+// An older app doesn't ask for these, so it never gets what it can't show
+const feedParams: Record<NotificationAudience, Record<string, string>> = {
+  customer: {},
+  admin: { include: "combos,outcomes" },
+  driver: {},
+};
 
 // userId is in the key so two accounts on one browser never share data.
 // The audience is there because one account can be a customer and an admin
@@ -77,8 +82,8 @@ export function useMarkAsRead(userId: string, audience: NotificationAudience) {
     // Offline should fail right away, by default it waits
     networkMode: "always",
     mutationFn: async (id: string) => {
-      if (audience === "admin") {
-        const response = await fetch(`${feedUrls.admin}?id=${encodeURIComponent(id)}`, {
+      if (audience !== "customer") {
+        const response = await fetch(`${feedUrls[audience]}?id=${encodeURIComponent(id)}`, {
           method: "PATCH",
         });
         if (!response.ok) throw new Error("Unable to mark notification", { cause: response.status });

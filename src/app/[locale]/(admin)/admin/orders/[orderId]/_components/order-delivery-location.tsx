@@ -9,10 +9,10 @@ import { OrderSection } from "./order-section";
 
 // The map is big and needs the browser, so it loads by itself.
 // If its code can't load, only the map is missing and not the whole page
-const OrderLocationMap = dynamic(
+const LocationMap = dynamic(
   () =>
-    import("./order-location-map").then(
-      ({ OrderLocationMap }) => OrderLocationMap,
+    import("@/shared/components/location-map").then(
+      ({ LocationMap }) => LocationMap,
       () => MapUnavailable,
     ),
   { ssr: false, loading: () => <Skeleton className="h-34 rounded-lg" /> },
@@ -56,11 +56,12 @@ export function OrderDeliveryLocation({ address }: { address: AdminOrderAddress 
         {t("mapNote")}
       </p>
       {mapTilerKey && !hasFailed ? (
-        <OrderLocationMap
+        <LocationMap
           // The map only reads its position once
           key={`${address.latitude},${address.longitude}`}
           latitude={address.latitude}
           longitude={address.longitude}
+          title={t("map")}
           onError={() => setHasFailed(true)}
         />
       ) : (

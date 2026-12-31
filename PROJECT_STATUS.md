@@ -3499,3 +3499,99 @@ Branch `feat/ComboDiscountAdmin`. **Not committed. The migration has not been ap
 - Changing the tab clears the category. "Clear filters" keeps the tab. The discounts page has no tabs.
 - A saved discount has a column of its own in every tab, and a line of its own on the phone card: the percent, and if it is on, not started or over. The price there is still the one before the discount.
 - Tests written, not run: one in `admin-products`, two in `admin-products-ui`.
+
+## 44. Delivery Phase 01 (driver panel)
+
+**Implemented on `feat/deliveryAdmin` (from `b3065c7`), nothing was run. Runtime verification is pending independent ChatGPT review.** No test, type check, lint, build, browser, request or database command was run. Nothing is staged or committed. No schema, migration, package or config change.
+
+| ID | State | What it is |
+| --- | --- | --- |
+| DLV-01A | done | Decisions below |
+| DLV-01B | implemented | `requireDriver`, `requireDriverMutation` (role, open account, a driver profile), the proxy, sign-in with an email or a username |
+| DLV-02A | implemented | `driver-orders.service.ts`: orders in hand, one order, today's counts |
+| DLV-02B | implemented | `(driver)/driver`: home, order, call, Google Maps |
+| DLV-03A | implemented | The driver's own switch, through the admin's `updateDriverAvailability` and its version |
+| DLV-03B | implemented | Account, password (the customer's form, now shared), sign out |
+| DLV-04A | implemented | `driver-outcome.service.ts`, one transaction for both outcomes |
+| DLV-04B | implemented | Delivered, only with `cashCollected: true` |
+| DLV-05A | implemented | Failed, with a reason. "Other" needs words, 500 characters at most |
+| DLV-05B | implemented | The admin's actions as they were. Closing a failure now also tells the customer |
+| DLV-06A | implemented | The driver's own history, delivered and failed |
+| DLV-06B | implemented | A driver feed, outcomes for admins, `DELIVERY_REVIEW_CLOSED` for customers |
+| DLV-07A | implemented | The admin's order page asks again every 10 seconds while the order is on its way. Customer tracking already did |
+| DLV-07B | nothing to change | The report queries read the new rows as they are |
+| DLV-08A | written, not run | List below |
+
+### API, drivers only, cookie or Bearer, `private, no-store`
+
+| Route | What |
+| --- | --- |
+| `GET /api/driver/me` | Account and availability |
+| `PATCH /api/driver/availability` | `{ isAvailable, expected: { availabilityVersion } }`. 409 `DRIVER_CHANGED`, `DRIVER_NOT_ACTIVE` |
+| `GET /api/driver/orders` | Orders in hand and today's counts |
+| `GET /api/driver/orders/[attemptId]` | The order while it is in hand, a receipt after. 404 for anything else |
+| `POST /api/driver/orders/[attemptId]/deliver` | `{ cashCollected: true }`. 409 `DELIVERY_ALREADY_RECORDED`, `DELIVERY_ATTEMPT_CHANGED` |
+| `POST /api/driver/orders/[attemptId]/fail` | `{ reason, note? }`. The same conflicts |
+| `GET /api/driver/history` | `outcome`, `page`, `limit` |
+| `GET`, `PATCH /api/driver/notifications` | `cursor`; `id` marks it as read |
+
+The bodies come without `{ success, data }`, like the notifications API. Password and sign out are Better Auth's own endpoints.
+
+### Rules
+
+- The link has the **attempt's** id, not the order's. A page from before a replacement can't end the new assignment, even when the order comes back to the same driver.
+- Lock order: the order, then the attempt. The order update already asks for the exact attempt and driver. After waiting for a lock Postgres checks the order row again but not the attempt, so the attempt update asks again and undoes everything if it lost.
+- 404 when the attempt isn't and never was this driver's, 409 when it is theirs but it ended or was taken back.
+- Availability never touches an order in hand. Busy comes from the active attempt and is never saved.
+- Delivered saves `deliveredAt` and `COLLECTED`. Failed saves neither, so it is never a sale.
+- "Today" starts at midnight in the restaurant's timezone.
+- After the delivery ends, the driver keeps the order number, the customer's name, the time, and the amount or the reason. No phone and no address.
+- A driver can't use `/update-user`. The restaurant keeps the name, phone and username.
+- A driver only opens `/driver`. Every customer and guest page sends them there, and an admin is sent from there to `/admin`.
+
+### Who is told
+
+| Event | Customer | Admins | Driver |
+| --- | --- | --- | --- |
+| Assigned | `ORDER_OUT_FOR_DELIVERY` | - | `DRIVER_ASSIGNED` |
+| Driver replaced | `ASSIGNMENT_UPDATED` | - | the old one `ASSIGNMENT_CANCELLED`, the new one `DRIVER_ASSIGNED` |
+| Delivered | `ORDER_DELIVERED` | `ORDER_DELIVERED`, if `notifyDeliveryOutcome` | - |
+| Failed | `DELIVERY_FAILED`, without the reason or the note | `DELIVERY_FAILED`, if `notifyDeliveryOutcome` | - |
+| Assigned again after a failure | `ORDER_OUT_FOR_DELIVERY` | - | `DRIVER_ASSIGNED` |
+| Failure closed | `DELIVERY_REVIEW_CLOSED`, without the reason | - | - |
+
+- An admin who is also the order's customer gets only the customer's one.
+- Admins get outcomes only from a page that asks with `include=outcomes`, so an older app doesn't get a type it can't show. The customer feed has no such switch: **an app for customers has to know `DELIVERY_REVIEW_CLOSED`**.
+
+### Moved
+
+- `order-location-map.tsx` → `src/shared/components/location-map.tsx`. The customer's `password-form.tsx` and its schema → `src/shared`.
+
+### Tests, written and not run
+
+- New: `driver-access`, `driver-orders`, `driver-outcomes`, `driver-ui`, with `driver.helpers.mjs`.
+- Added to: `admin-notifications`, `auth`, `notification-sound`, `order-details-ui`, `proxy`.
+- Expectations changed because the rule changed: closing a failure now sends a notification (`admin-order-actions`, `order-actions-ui`, `notification`), and a driver no longer opens customer pages (`proxy`).
+- PGlite has one connection, so it can't prove the row locks. Run `driver-outcomes` with `TEST_DATABASE_URL` on a throwaway Postgres.
+
+### Limits
+
+- The combo migration in section 43 still has to be applied before this code is released.
+- New orders reach the driver's page by asking every 10 seconds, only while the page is open. No push notifications.
+- The driver bell, sounds, dialogs, map and responsive sizes were never seen in a browser.
+
+### Follow-up: DLV-FIX (2026-12-31)
+
+**Found by the independent review of the work above (ChatGPT, not run here):** build, typegen, TypeScript, ESLint and diff checks passed. The full run had 1,206 passes of 1,208, and one of the two failures stopped all eight `driver-ui` cases from loading. The 16 outcome tests passed on an isolated PostgreSQL. A failed attempt, a new assignment, 115 EGP collected and 100 EGP of sales were confirmed in the browser and the API.
+
+**The changes below are written and not run. Verification pending ChatGPT review.** No production query, API, schema or package changed.
+
+| ID | State | Cause and change |
+| --- | --- | --- |
+| DLV-FIX-01 | written, not run | Only the test was wrong. Prisma's pg adapter replaces the offset of a raw `timestamptz` with `+00:00` without converting it, so Cairo's midnight was read as UTC's. The test now takes the day from `getToday`, and PostgreSQL gives its start as a number. It starts over if midnight passes meanwhile. Same three rows, same expected counts |
+| DLV-FIX-02 | written, not run | The test loader reads every file as TSX, where `<T>(` looks like JSX. Now `<T,>(` in `use-driver-queries.ts` and `driver-client.service.ts`, as in `admin-settings.service.ts`. The loader didn't change |
+| DLV-FIX-03 | written, not run | `DRIVER_ASSIGNED` said the order is with the driver now, also long after it ended. It now says it was assigned at that time, in both languages, in the list and the pop-up. One new case in `driver-ui` |
+| DLV-FIX-04 | read only, no change | No defect found in the source. Without `NEXT_PUBLIC_MAPTILER_API_KEY` at build time the fallback is what should show. That doesn't say anything about the real key |
+
+- **Raw queries:** don't return a `timestamptz` from `$queryRaw`. Return a number or a UTC `timestamp`. No query in `src` returns one today.
+- **Map, still to check with a configured build:** drawing, the key and its domain limits, the worker file. If the provider hangs without an error, the placeholder stays, because there is no time limit. The Google Maps link works without the map.

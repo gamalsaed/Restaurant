@@ -9,7 +9,7 @@ const rules = {
     accept: { from: "PENDING", to: "IN_PROGRESS", action: "ACCEPTED", type: "ORDER_ACCEPTED" },
     reject: { from: "PENDING", to: "REJECTED", action: "REJECTED", type: "ORDER_REJECTED", reason: "نفاد صنف أساسي" },
     cancel: { from: "IN_PROGRESS", to: "CANCELLED", action: "CANCELLED", type: "ORDER_CANCELLED", reason: "The customer asked to cancel" },
-    "close-failure": { from: "FAILED_DELIVERY", to: "FAILED_DELIVERY", action: "FAILURE_CLOSED", type: null, reason: "تعذّر التواصل بعد المراجعة" },
+    "close-failure": { from: "FAILED_DELIVERY", to: "FAILED_DELIVERY", action: "FAILURE_CLOSED", type: "DELIVERY_REVIEW_CLOSED", reason: "تعذّر التواصل بعد المراجعة" },
 };
 const names = Object.keys(rules);
 const withReason = names.filter((name) => rules[name].reason);
@@ -335,7 +335,7 @@ test("the customer sees their notification, and nobody else gets one", async () 
     }
     const failedOrder = await addFor("FAILED_DELIVERY", undefined, { customerId: own.id });
     assert.equal((await post("close-failure", failedOrder.id)).status, 200);
-    assert.equal((await read(own)).length, 2);
+    assert.deepEqual(await read(own), ["DELIVERY_REVIEW_CLOSED", "ORDER_CANCELLED", "ORDER_ACCEPTED"]);
     assert.equal(await prisma.notification.count({ where: { event: { order: { customerId: own.id } }, recipientId: { not: own.id } } }), 0);
 });
 

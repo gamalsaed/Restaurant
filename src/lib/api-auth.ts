@@ -53,6 +53,22 @@ export async function requireAdmin() {
     return checkRole(await requireUser(), "admin");
 }
 
+// A driver account made without a profile can't be given orders, so it has nothing to open here
+async function checkDriver(user: Awaited<ReturnType<typeof requireUser>>) {
+    checkRole(user, "driver");
+    const profile = await prisma.driverProfile.findUnique({
+        where: { userId: user.id },
+        select: { userId: true },
+    });
+    if (!profile) throw new ApiError(403, "Forbidden");
+
+    return user;
+}
+
+export async function requireDriver() {
+    return checkDriver(await requireUser());
+}
+
 // For routes that change data. It uses the Bearer token or the cookie, never a mix of the two
 async function requireMutation(role: Role) {
     const requestHeaders = new Headers(await headers());
@@ -76,3 +92,4 @@ async function requireMutation(role: Role) {
 
 export const requireCustomerMutation = () => requireMutation("user");
 export const requireAdminMutation = () => requireMutation("admin");
+export const requireDriverMutation = async () => checkDriver(await requireMutation("driver"));

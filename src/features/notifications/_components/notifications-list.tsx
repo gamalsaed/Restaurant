@@ -17,6 +17,14 @@ import { NotificationsError } from "@/features/notifications/_components/notific
 import { useNotifications } from "@/features/notifications/_hooks/use-notifications";
 import type { NotificationAudience, NotificationsProps } from "@/features/notifications/_types/notification.types";
 
+const emptyTexts = {
+  customer: "emptyDescription",
+  admin: "adminEmpty",
+  driver: "driverEmpty",
+} as const;
+
+const ordersHrefs = { customer: "/account/orders", admin: "/admin/orders", driver: "/driver" };
+
 export function NotificationsList({ userId, audience = "customer" }: NotificationsProps & {
   audience?: NotificationAudience;
 }) {
@@ -46,7 +54,7 @@ export function NotificationsList({ userId, audience = "customer" }: Notificatio
               <Bell aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>{t("emptyTitle")}</EmptyTitle>
-            <EmptyDescription>{t(audience === "admin" ? "adminEmpty" : "emptyDescription")}</EmptyDescription>
+            <EmptyDescription>{t(emptyTexts[audience])}</EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
@@ -57,7 +65,7 @@ export function NotificationsList({ userId, audience = "customer" }: Notificatio
               key={notification.id}
               notification={notification}
               userId={userId}
-              ordersHref={audience === "admin" ? "/admin/orders" : "/account/orders"}
+              ordersHref={ordersHrefs[audience]}
             />
           ))}
         </ItemGroup>

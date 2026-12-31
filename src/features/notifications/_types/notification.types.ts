@@ -4,7 +4,7 @@ import type { NotificationsPage } from "@/shared/_types/notification.types";
 export type MarkReadResult = { error: "invalid" | "failed" | null };
 
 // Whose notifications to load. The server still checks the role by itself
-export type NotificationAudience = "customer" | "admin";
+export type NotificationAudience = "customer" | "admin" | "driver";
 
 export type NotificationsProps = {
   userId: string;

@@ -39,9 +39,3 @@ export type DetailRowProps = {
   label: ReactNode;
   children: ReactNode;
 };
-
-export type OrderLocationMapProps = {
-  latitude: number;
-  longitude: number;
-  onError: () => void;
-};

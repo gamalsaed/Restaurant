@@ -14,8 +14,8 @@ import type {
 type Transition = {
   from: OrderStatus;
   to: OrderStatus;
-  // What the customer is told, or null when it's only for the restaurant
-  notification: NotificationType | null;
+  // What the customer is told. Never the reason, that is for the restaurant
+  notification: NotificationType;
 };
 
 const transitions: Record<AdminOrderAction, Transition> = {
@@ -23,7 +23,11 @@ const transitions: Record<AdminOrderAction, Transition> = {
   REJECTED: { from: "PENDING", to: "REJECTED", notification: "ORDER_REJECTED" },
   CANCELLED: { from: "IN_PROGRESS", to: "CANCELLED", notification: "ORDER_CANCELLED" },
   // Closing a failure is not a status of its own
-  FAILURE_CLOSED: { from: "FAILED_DELIVERY", to: "FAILED_DELIVERY", notification: null },
+  FAILURE_CLOSED: {
+    from: "FAILED_DELIVERY",
+    to: "FAILED_DELIVERY",
+    notification: "DELIVERY_REVIEW_CLOSED",
+  },
   // What these two do with the driver is in admin-order-drivers.service.ts
   ASSIGNED: { from: "IN_PROGRESS", to: "OUT_FOR_DELIVERY", notification: "ORDER_OUT_FOR_DELIVERY" },
   REASSIGNED: {
@@ -94,11 +98,9 @@ export async function saveEvent(
     },
     select: { id: true },
   });
-  if (notification) {
-    await tx.notification.create({
-      data: { recipientId: customerId, eventId: event.id, type: notification },
-    });
-  }
+  await tx.notification.create({
+    data: { recipientId: customerId, eventId: event.id, type: notification },
+  });
 
   return { ...order, action, eventId: event.id, updatedAt: order.updatedAt.toISOString() };
 }

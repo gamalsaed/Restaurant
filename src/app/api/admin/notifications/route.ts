@@ -1,6 +1,6 @@
 import { connection, type NextRequest } from "next/server";
 import { requireAdmin, requireAdminMutation } from "@/lib/api-auth";
-import { handleApiError } from "@/lib/api-error";
+import { privateResponse } from "@/lib/private-response";
 import { notificationCursorSchema, notificationIdSchema } from "@/shared/_schemas/notification.schema";
 import {
   getAdminNotifications,
@@ -8,19 +8,18 @@ import {
 } from "@/shared/_services/notification.service";
 
 // Protected, admins only
-async function privateResponse(action: () => Promise<Response>) {
-  const response = await action().catch(handleApiError);
-  response.headers.set("Cache-Control", "private, no-store");
-  return response;
-}
-
 export function GET(request: NextRequest) {
   return privateResponse(async () => {
     await connection();
     const admin = await requireAdmin();
     const cursor = notificationCursorSchema.parse(request.nextUrl.searchParams.get("cursor"));
-    const withCombos = request.nextUrl.searchParams.get("include") === "combos";
-    return Response.json(await getAdminNotifications(admin.id, cursor, withCombos));
+    const include = request.nextUrl.searchParams.get("include")?.split(",") ?? [];
+    return Response.json(
+      await getAdminNotifications(admin.id, cursor, {
+        withCombos: include.includes("combos"),
+        withOutcomes: include.includes("outcomes"),
+      }),
+    );
   });
 }
 

@@ -3,8 +3,18 @@ import { z } from "zod";
 
 type ValidationTranslator = ReturnType<typeof useTranslations<"Auth.signIn.validation">>;
 
+// A username never has @ in it, so that is enough to tell the two apart
+export const isEmail = (identifier: string) => identifier.includes("@");
+
+// The username rule is Better Auth's own
+const isIdentifier = (value: string) =>
+    isEmail(value) ? z.email().safeParse(value).success : /^[a-zA-Z0-9_.]{3,30}$/.test(value);
+
 export const createSignInSchema = (t: ValidationTranslator) => z.object({
-    email: z.string().trim().min(1, t("emailRequired")).pipe(z.email(t("emailInvalid"))),
+    identifier: z.string().trim()
+        // Stops here, so an empty field gets only this message
+        .min(1, { error: t("identifierRequired"), abort: true })
+        .refine(isIdentifier, t("identifierInvalid")),
     password: z.string().min(1, t("passwordRequired")),
 });
 

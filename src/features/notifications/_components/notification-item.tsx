@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import { Bell } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import {
   Item,
@@ -13,6 +13,7 @@ import { Link } from "@/i18n/navigation";
 import { useMarkAsRead } from "../_hooks/use-notifications";
 import { useComboMessage } from "../_hooks/use-combo-message";
 import type { NotificationItemProps } from "../_types/notification.types";
+import { getMessageKey } from "../_utils/notification-message.utils";
 
 export function NotificationItem({
   notification,
@@ -21,9 +22,15 @@ export function NotificationItem({
   onOpen,
 }: NotificationItemProps) {
   const t = useTranslations("Notifications");
+  const format = useFormatter();
   const getComboMessage = useComboMessage();
   const isAdmin = "orderId" in notification || "comboId" in notification;
-  const { mutate: markAsRead } = useMarkAsRead(userId, isAdmin ? "admin" : "customer");
+  // Only a driver's one has its time
+  const isDriver = "createdAt" in notification;
+  const { mutate: markAsRead } = useMarkAsRead(
+    userId,
+    isAdmin ? "admin" : isDriver ? "driver" : "customer",
+  );
   const { id, isRead } = notification;
 
   function getContent() {
@@ -31,10 +38,11 @@ export function NotificationItem({
       return { href: `/admin/menu/${encodeURIComponent(notification.comboId)}`, ...getComboMessage(notification) };
     }
     const { orderNumber } = notification;
-    const isOrder = "orderId" in notification;
-    const message = isOrder ? "adminNewOrder" : (`types.${notification.type}` as const);
+    const message = getMessageKey(notification);
+    const orderPath = "orderId" in notification ? encodeURIComponent(notification.orderId) : orderNumber;
     return {
-      href: `${ordersHref}/${isOrder ? encodeURIComponent(notification.orderId) : orderNumber}`,
+      // The order may be with someone else by now, so a driver goes to the list of what they still have
+      href: isDriver ? ordersHref : `${ordersHref}/${orderPath}`,
       title: t(`${message}.title`),
       description: t.rich(`${message}.description`, {
         number: String(orderNumber),
@@ -56,21 +64,32 @@ export function NotificationItem({
       <Item
         variant="outline"
         size="sm"
-        className={cn("flex-nowrap", isRead ? "bg-background" : "bg-error-surface")}
+        className={cn("flex-nowrap", isRead ? "bg-background" : isDriver ? "border-info bg-info-surface" : "bg-error-surface")}
         render={<Link href={href} onClick={open} />}
       >
-        <ItemMedia variant="icon" className="text-primary">
+        <ItemMedia variant="icon" className={isDriver ? "text-info" : "text-primary"}>
           <Bell aria-hidden="true" className="size-4.5" />
         </ItemMedia>
         <ItemContent className="min-w-0">
           <ItemTitle className="line-clamp-none font-bold">{title}</ItemTitle>
           <ItemDescription className="line-clamp-none wrap-anywhere">{description}</ItemDescription>
+          {isDriver && (
+            <time dateTime={notification.createdAt} className="text-xs text-muted-foreground">
+              {format.dateTime(new Date(notification.createdAt), {
+                day: "numeric",
+                month: "long",
+                hour: "numeric",
+                minute: "2-digit",
+                numberingSystem: "latn",
+              })}
+            </time>
+          )}
           {"comboId" in notification && (
             <span className={isOver ? "text-xs text-muted-foreground" : "text-xs font-bold text-primary"}>{t(isOver ? "combo.over" : "combo.review")}</span>
           )}
         </ItemContent>
         {!isRead && (
-          <Badge variant="error" className="self-start">
+          <Badge variant={isDriver ? "info" : "error"} className="self-start">
             {t("new")}
           </Badge>
         )}

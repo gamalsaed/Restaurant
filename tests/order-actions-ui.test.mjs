@@ -357,7 +357,7 @@ test("the real API, from the button's request to the new page", async () => {
         ["accept", "PENDING", "IN_PROGRESS", "ACCEPTED", "ORDER_ACCEPTED", ["Assign driver", "Cancel order"]],
         ["reject", "PENDING", "REJECTED", "REJECTED", "ORDER_REJECTED", []],
         ["cancel", "IN_PROGRESS", "CANCELLED", "CANCELLED", "ORDER_CANCELLED", []],
-        ["close-failure", "FAILED_DELIVERY", "FAILED_DELIVERY", "FAILURE_CLOSED", null, []],
+        ["close-failure", "FAILED_DELIVERY", "FAILED_DELIVERY", "FAILURE_CLOSED", "DELIVERY_REVIEW_CLOSED", []],
     ]) {
         const { id, number } = await addOrder(customer.id, { status: from, ...(from === "FAILED_DELIVERY" && { attempts: failed }) });
         const real = { userId: admin.id, orderId: id };

@@ -47,22 +47,24 @@ export default function LoginForm() {
             <CardContent className="p-0">
                 <form noValidate className="flex flex-col gap-5" onSubmit={handleSubmit(onSubmit)}>
                     <div className="flex flex-col gap-2">
-                        <Label htmlFor="email" className="text-base">
-                            {t("signIn.email")}
+                        <Label htmlFor="identifier" className="text-base">
+                            {t("signIn.identifier")}
                         </Label>
 
                         <Input
                             inputSize="lg"
-                            id="email"
-                            {...register("email")}
-                            isError={!!errors.email}
-                            aria-describedby={errors.email?.message ? "email-error" : undefined}
-                            type="email"
+                            id="identifier"
+                            {...register("identifier")}
+                            isError={!!errors.identifier}
+                            aria-describedby={errors.identifier?.message ? "identifier-error" : undefined}
+                            type="text"
                             autoComplete="username"
+                            autoCapitalize="none"
+                            spellCheck={false}
                             placeholder="name@example.com"
                             dir="ltr"
                         />
-                        <ErrorField id="email-error" error={errors.email} />
+                        <ErrorField id="identifier-error" error={errors.identifier} />
                     </div>
 
                     <div className="flex flex-col gap-2">
@@ -105,9 +107,10 @@ export default function LoginForm() {
                 </Link>
             </div>
 
-            <p className="text-sm text-muted-foreground md:text-base">
-                {t("browseHint")}
-            </p>
+            <div className="flex flex-col gap-1 text-sm text-muted-foreground md:text-base">
+                <p>{t("browseHint")}</p>
+                <p>{t("signIn.driverHint")}</p>
+            </div>
         </Card>
     );
 }

@@ -9,9 +9,10 @@ const handleI18nRouting = createMiddleware(routing);
 
 const guestOnlyPaths = ["/sign-in", "/sign-up", "/forget-password"];
 
-// Admins stay in the admin panel, every other page is for customers. A blocked admin still needs
-// /not-allowed, or /admin and this file would send them back and forth forever
-const adminSections = ["admin", "not-allowed", "session-expired", "reset-password", "offline"];
+// Admins and drivers stay in their own pages, every other page is for customers. A blocked one still
+// needs /not-allowed, or their own pages and this file would send them back and forth forever.
+// The admin pages check the role themselves
+const openSections = ["admin", "not-allowed", "session-expired", "reset-password", "offline"];
 
 export default async function proxy(request: NextRequest) {
   const [, locale, ...rest] = request.nextUrl.pathname.split("/");
@@ -20,7 +21,7 @@ export default async function proxy(request: NextRequest) {
   // Guests have no cookie, so they never wait for the database
   if (
     hasLocale(routing.locales, locale) &&
-    !adminSections.includes(rest[0]) &&
+    !openSections.includes(rest[0]) &&
     getSessionCookie(request)
   ) {
     // Check the real session, not just the cookie. An old cookie stays in the browser
@@ -28,6 +29,9 @@ export default async function proxy(request: NextRequest) {
     const session = await auth.api.getSession({ headers: request.headers });
     if (session?.user.role === "admin") {
       return NextResponse.redirect(new URL(`/${locale}/admin`, request.url));
+    }
+    if (session?.user.role === "driver" && rest[0] !== "driver") {
+      return NextResponse.redirect(new URL(`/${locale}/driver`, request.url));
     }
     if (session && guestOnlyPaths.includes(`/${rest.join("/")}`)) {
       return NextResponse.redirect(new URL(`/${locale}`, request.url));
