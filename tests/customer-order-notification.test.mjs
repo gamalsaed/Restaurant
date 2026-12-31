@@ -61,7 +61,7 @@ test("customer notification opens the saved order after acceptance, including on
 });
 
 test("another customer's order, missing orders, and invalid numbers never return details", async () => {
-    const customer = await signUp({ role: "user,admin" });
+    const customer = await signUp();
     const stranger = await signUp();
     const order = await addOrder(customer.id, { number: 1048, status: "DELIVERED" });
     await addNotification(customer.id, order.id, "ORDER_DELIVERED");

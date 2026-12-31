@@ -583,6 +583,10 @@
       "DELIVERY_FAILED": {
         "title": "We couldn't deliver your order",
         "description": "The driver couldn't hand over order <bdi>#B-{number}</bdi>."
+      },
+      "ASSIGNMENT_UPDATED": {
+        "title": "Your driver changed",
+        "description": "Another driver is bringing order <bdi>#B-{number}</bdi> now."
       }
     }
   },
@@ -771,7 +775,9 @@
     },
     "Header": {
       "breadcrumb": "Breadcrumb",
-      "root": "Admin panel"
+      "root": "Admin panel",
+      "signOut": "Sign out",
+      "signOutError": "We couldn't sign you out. Try again."
     },
     "Sidebar": {
       "brand": "El Beida Abu Shahd",
@@ -959,7 +965,8 @@
             "DELIVERY_FAILED": "Delivery failed",
             "REASSIGNED": "Driver reassigned",
             "ASSIGNMENT_CANCELLED": "Driver assignment cancelled",
-            "FAILURE_CLOSED": "Failed delivery closed"
+            "FAILURE_CLOSED": "Failed delivery closed",
+            "DRIVER_CHANGED": "Driver changed"
           },
           "by": "By {name}",
           "reason": "Reason: {reason}",
@@ -1044,6 +1051,17 @@
               "done": "The order is on its way again",
               "doneNote": "The order is on its way again",
               "savedDriver": "{name} has the order now. The first failure stays in the order's history."
+            },
+            "replace-driver": {
+              "button": "Change driver",
+              "title": "Change the driver",
+              "placeholder": "For example: the driver's vehicle broke down",
+              "confirm": "Confirm change",
+              "done": "Driver changed",
+              "doneNote": "The order is still on its way",
+              "savedDriver": "{name} has the order now · Saved in the activity log.",
+              "noteTitle": "The order stays on its way",
+              "note": "The order will be transferred to the new driver without changing its delivery status."
             }
           },
           "validation": {
@@ -1065,7 +1083,8 @@
             "DRIVER_UNAVAILABLE": "The driver isn't available now. Choose another one.",
             "DRIVER_BUSY": "The driver has another order now. Choose another one.",
             "driverMissing": "We can't find this driver anymore. Choose another one.",
-            "invalidDriver": "We couldn't accept this choice. Choose the driver again and retry."
+            "invalidDriver": "We couldn't accept this choice. Choose the driver again and retry.",
+            "DRIVER_ALREADY_ASSIGNED": "This driver already has the order. Choose another one."
           },
           "drivers": {
             "search": "Find a driver",
@@ -1089,8 +1108,11 @@
             "retry": "Try again",
             "dropped": "The driver you chose isn't available anymore. Choose another one.",
             "noteTitle": "The status changes automatically",
-            "note": "When you confirm, the order moves to “Out for delivery” and shows up for the chosen driver."
-          }
+            "note": "When you confirm, the order moves to “Out for delivery” and shows up for the chosen driver.",
+            "currentDriver": "Current driver",
+            "searchReplacement": "Choose the new driver"
+          },
+          "optionalReason": "Reason · Optional, only admins see it"
         }
       }
     },
@@ -1412,6 +1434,285 @@
         "discardText": "Your unsaved changes will be lost.",
         "discard": "Discard changes",
         "keepEditing": "Keep editing"
+      }
+    },
+    "Drivers": {
+      "title": "Delivery drivers",
+      "subtitle": "Manage driver accounts and availability",
+      "add": "Add driver",
+      "noticeTitle": "Only an admin can register drivers",
+      "noticeText": "Driver accounts can only access the orders assigned to them, and there is no public sign-up for drivers.",
+      "Create": {
+        "title": "Add a new driver",
+        "description": "Create an account so the driver can sign in and receive the orders assigned to them.",
+        "name": "Full name",
+        "username": "Username",
+        "email": "Email",
+        "phoneNumber": "Phone number",
+        "password": "Password",
+        "confirmPassword": "Confirm password",
+        "showPassword": "Show: {field}",
+        "hidePassword": "Hide: {field}",
+        "save": "Create account",
+        "cancel": "Cancel",
+        "close": "Close",
+        "success": "The driver account was created.",
+        "validation": {
+          "invalidName": "Enter a name of at least 3 characters",
+          "invalidUsername": "Use 3 to 30 English letters, numbers, dots or underscores, like karim.driver",
+          "invalidEmail": "Enter a valid email address",
+          "invalidPhone": "Enter a valid Egyptian mobile number, like 01012345678",
+          "invalidPassword": "The password must be 8 to 128 characters",
+          "passwordMismatch": "The passwords don't match"
+        },
+        "errors": {
+          "usernameTaken": "This username is already used",
+          "emailTaken": "An account with this email already exists",
+          "invalid": "The server didn't accept these details. Check them and try again.",
+          "unauthorized": "Your session has ended. Sign in again as an admin.",
+          "forbidden": "Your account isn't allowed to create drivers.",
+          "network": "There was no answer from the server. The account may have been created, so check the list before trying again.",
+          "failed": "We couldn't create the driver account and profile. Check the list, then try again."
+        }
+      },
+      "Details": {
+        "title": "Driver details",
+        "profile": "Driver profile",
+        "subtitle": "Delivery driver · <ltr>{code}</ltr>",
+        "backToList": "Back to list",
+        "loading": "Loading the driver…",
+        "Personal": {
+          "title": "Personal information",
+          "name": "Name",
+          "username": "Username",
+          "email": "Email",
+          "phone": "Phone",
+          "createdAt": "Created"
+        },
+        "Performance": {
+          "title": "Delivery performance",
+          "active": "Assigned now",
+          "delivered": "Completed",
+          "failed": "Failed",
+          "withdrawn": "Withdrawn",
+          "activeNote": "Right now",
+          "allTime": "All time"
+        },
+        "History": {
+          "title": "Delivery history",
+          "loading": "Loading the delivery history…",
+          "empty": "This driver has no delivery records yet.",
+          "emptyPage": "There are no records on this page.",
+          "error": "We couldn't load the delivery history.",
+          "attempt": "Attempt {number}",
+          "status": {
+            "ASSIGNED": "Out for delivery",
+            "DELIVERED": "Delivered",
+            "FAILED": "Failed delivery",
+            "CANCELLED": "Assignment withdrawn"
+          },
+          "resolution": {
+            "REASSIGNED": "The order was reassigned",
+            "CLOSED": "The failed delivery was closed"
+          }
+        },
+        "Assignments": {
+          "title": "Availability and assignments",
+          "availability": "Current availability",
+          "none": "No orders are assigned to this driver now.",
+          "active": "Orders assigned now",
+          "order": "Order",
+          "assignedAt": "Assigned: {date}"
+        },
+        "Account": {
+          "title": "Manage account",
+          "edit": "Edit details",
+          "suspend": "Suspend account",
+          "reactivate": "Reactivate account",
+          "archive": "Archive account",
+          "restore": "Restore account",
+          "archivedEdit": "An archived driver can't be edited.",
+          "notForStatus": "Not available for this account status",
+          "notManageable": "This account isn't only a driver, so it can't be suspended, archived or restored here.",
+          "activeDelivery": "This driver has an order in hand. They can't be suspended or archived until it is delivered, fails or is moved to another driver."
+        },
+        "Notice": {
+          "archived": "Archived account",
+          "archivedText": "The driver can't sign in. Their details and delivery history are kept.",
+          "archivedAt": "Archived on {date}",
+          "suspended": "Suspended account",
+          "wasSuspended": "Suspended before it was archived",
+          "reason": "Reason: <bdi>{reason}</bdi>",
+          "noReason": "Not recorded",
+          "until": "Suspended until {date}"
+        },
+        "Problems": {
+          "refresh": "We couldn't refresh the driver. What you see may be out of date.",
+          "retry": "Try again",
+          "signIn": "Sign in",
+          "notFound": {
+            "title": "Driver not found",
+            "description": "Check the link or pick the driver from the list."
+          },
+          "signedOut": {
+            "title": "Your session ended",
+            "description": "Sign in again to view the driver."
+          },
+          "forbidden": {
+            "title": "You can't view this driver",
+            "description": "This page is for restaurant managers only."
+          },
+          "failed": {
+            "title": "We couldn't load the driver",
+            "description": "Something went wrong for a moment. Please try again."
+          }
+        },
+        "Edit": {
+          "title": "Edit driver details",
+          "description": "You can change the driver's name and phone number. The account, availability and deliveries aren't affected.",
+          "name": "Full name",
+          "phone": "Phone number",
+          "save": "Save changes",
+          "cancel": "Cancel",
+          "close": "Close",
+          "success": "The driver's details were updated.",
+          "missing": "The driver is no longer available, and the change wasn't saved.",
+          "archived": "The driver's account was archived, and the change wasn't saved.",
+          "changed": "The driver's details changed after you opened the form. Load the latest details before saving. This replaces what you typed.",
+          "reload": "Load latest details",
+          "validation": {
+            "nameTooShort": "The name must be at least 3 characters",
+            "invalidName": "The name has characters that can't be saved",
+            "phoneInvalid": "Enter a valid Egyptian mobile number",
+            "phoneRequired": "The phone number can't be removed. Enter a valid one"
+          },
+          "errors": {
+            "invalid": "These details weren't accepted. Check them and try again.",
+            "failed": "The change wasn't saved. Please try again.",
+            "unknown": "We couldn't confirm the change was saved. Check your connection and try again."
+          }
+        },
+        "Actions": {
+          "customer": "Driver:",
+          "code": "Driver ID:",
+          "cancel": "Cancel",
+          "check": "Check the account",
+          "missing": "The driver is no longer available.",
+          "suspend": {
+            "title": "Suspend account",
+            "description": "The driver will be signed out of all devices, and can't sign in or take orders until the account is reactivated.",
+            "confirm": "Suspend account",
+            "reason": "Suspension reason",
+            "placeholder": "Why is this account being suspended?",
+            "count": "{length} of {max} characters",
+            "validation": {
+              "required": "Enter a reason",
+              "tooLong": "The reason can't be longer than {max} characters",
+              "invalid": "The reason has characters that can't be saved"
+            }
+          },
+          "reactivate": {
+            "title": "Reactivate account",
+            "description": "The driver will be able to sign in and take orders again.",
+            "confirm": "Reactivate account"
+          },
+          "archive": {
+            "title": "Archive account",
+            "description": "The account moves to the archived accounts and the driver can't sign in. Their details and delivery history are kept.",
+            "confirm": "Archive account",
+            "confirmation": "I understand that the driver won't be able to sign in"
+          },
+          "restore": {
+            "title": "Restore account",
+            "description": "The account returns to the drivers list, keeping its earlier suspension if it had one.",
+            "confirm": "Restore account",
+            "expected": "Status after restoring: {status}"
+          },
+          "success": {
+            "suspend": "The driver's account was suspended.",
+            "reactivate": "The driver's account was reactivated.",
+            "archive": "The driver's account was archived.",
+            "restore": "The account was restored.",
+            "restoredSuspended": "The account was restored, but it's still suspended."
+          },
+          "errors": {
+            "invalid": "The request wasn't accepted. Check what you entered and try again.",
+            "activeOrders": "The account can't be suspended or archived while the driver has an order in hand.",
+            "notManageable": "This account can't be managed here because it isn't a driver account.",
+            "failed": "Something went wrong. Check the account before trying again.",
+            "unknown": "We couldn't confirm the change was saved. Check the account before trying again.",
+            "stale": "The account was changed by another administrator. Review the details and try again.",
+            "unavailable": "This action is no longer available for the account's current status."
+          },
+          "status": "Account status:",
+          "review": "Review latest details"
+        },
+        "Availability": {
+          "title": "Manual availability",
+          "on": "On",
+          "off": "Off",
+          "turnOn": "Turn availability on",
+          "turnOff": "Turn availability off",
+          "onHint": "New orders can be assigned to this driver.",
+          "busyHint": "This driver has an order in hand. Turning availability off doesn't cancel it or take it away.",
+          "offHint": "New orders won't be assigned to this driver.",
+          "inactiveHint": "Only an active driver's availability can be changed.",
+          "check": "Check the current state",
+          "success": {
+            "on": "The driver is now available.",
+            "off": "The driver is no longer available."
+          },
+          "errors": {
+            "invalid": "The request wasn't accepted. Refresh the page and try again.",
+            "changed": "Another administrator changed the availability. Check the current state and try again.",
+            "notActive": "The driver's account is no longer active, so the availability wasn't changed.",
+            "failed": "Something went wrong. Check the current state before trying again.",
+            "unknown": "We couldn't confirm the change was saved. Check the current state before trying again."
+          }
+        }
+      },
+      "Statistics": {
+        "label": "Driver statistics",
+        "total": "Total accounts",
+        "totalNote": "As of {date}",
+        "available": "Available drivers",
+        "availableNote": "Can take a new order",
+        "suspended": "Suspended accounts",
+        "suspendedNote": "Can be reactivated"
+      },
+      "Filters": {
+        "label": "Driver filters",
+        "clear": "Clear filters",
+        "search": "Search",
+        "searchPlaceholder": "Name, phone, email or driver code",
+        "clearSearch": "Clear search",
+        "status": "Account status",
+        "allStatuses": "All statuses"
+      },
+      "Availability": {
+        "AVAILABLE": "Available",
+        "BUSY": "Busy",
+        "UNAVAILABLE": "Unavailable"
+      },
+      "Table": {
+        "label": "Delivery drivers",
+        "number": "Driver ID",
+        "name": "Full name",
+        "login": "Username or email",
+        "phone": "Phone",
+        "account": "Account",
+        "availability": "Availability",
+        "active": "Active",
+        "delivered": "Completed",
+        "failed": "Failed",
+        "actions": "Actions",
+        "view": "View",
+        "viewDriver": "View driver {name}",
+        "noDrivers": "No drivers yet.",
+        "noMatches": "No drivers match the search or filters.",
+        "noArchived": "There are no archived drivers.",
+        "emptyPage": "There are no drivers on this page.",
+        "error": "We couldn't load the drivers. Please try again."
       }
     },
     "Reports": {

@@ -47,8 +47,9 @@ test("only customer types are listed and counted, and the others can't be marked
         "ORDER_OUT_FOR_DELIVERY",
         "ORDER_DELIVERED",
         "DELIVERY_FAILED",
+        "ASSIGNMENT_UPDATED",
     ];
-    const hidden = ["DELIVERY_REVIEW_CLOSED", "DRIVER_ASSIGNED", "ASSIGNMENT_UPDATED", "ASSIGNMENT_CANCELLED"];
+    const hidden = ["DELIVERY_REVIEW_CLOSED", "DRIVER_ASSIGNED", "ASSIGNMENT_CANCELLED"];
     for (const type of shown) await addNotification(user.id, order.id, type);
     for (const type of hidden) {
         const { id } = await addNotification(user.id, order.id, type);
@@ -61,9 +62,9 @@ test("only customer types are listed and counted, and the others can't be marked
     assert.equal(page.unreadCount, shown.length);
 });
 
-test("restaurant alerts about someone else's order never show up, even for an admin who also orders", async () => {
+test("restaurant alerts about someone else's order never show up, even for a former admin", async () => {
     const { order } = await customerWithOrder();
-    const staff = await signUp({ role: "user,admin" });
+    const staff = await signUp();
     const { id } = await addNotification(staff.id, order.id, "NEW_ORDER");
 
     assert.deepEqual(await list(staff), { notifications: [], unreadCount: 0, nextCursor: null });

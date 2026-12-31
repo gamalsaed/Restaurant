@@ -1,0 +1,31 @@
+import { accountActionSchema } from "@/features/admin-customers/_schemas/admin-customers.schema";
+import { adminDriverParamsSchema } from "@/features/admin-drivers/_schemas/admin-drivers.schema";
+import { changeDriverAccount } from "@/features/admin-drivers/_services/admin-drivers.service";
+import type { AdminDriverAccountResponse } from "@/features/admin-drivers/_types/admin-drivers.types";
+import { requireAdminMutation } from "@/lib/api-auth";
+import { readJsonBody } from "@/lib/api-body";
+import { handleApiError } from "@/lib/api-error";
+
+type Context = RouteContext<"/api/admin/drivers/[driverId]/reactivate">;
+
+// Protected, admins only
+
+async function runReactivate(request: Request, { params }: Context) {
+    await requireAdminMutation();
+
+    const { driverId } = adminDriverParamsSchema.parse(await params);
+    const { expected } = accountActionSchema.parse(await readJsonBody(request));
+
+    const body: AdminDriverAccountResponse = {
+        success: true,
+        data: await changeDriverAccount(driverId, { action: "reactivate", expected }),
+    };
+    return Response.json(body);
+}
+
+export async function POST(request: Request, context: Context) {
+    const response = await runReactivate(request, context).catch(handleApiError);
+    // Private data: no browser or proxy may keep a copy, not even of an error
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+}

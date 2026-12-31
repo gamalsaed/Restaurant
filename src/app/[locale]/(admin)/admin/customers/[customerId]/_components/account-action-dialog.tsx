@@ -11,11 +11,16 @@ import {
   isSameAccount,
 } from "@/features/admin-customers/_utils/customer.utils";
 import { useRouter } from "@/i18n/navigation";
-import type { AccountActionDialogProps } from "../_types/customer-details.types";
+import type {
+  AccountActionDialogProps,
+  AccountProblem,
+  ReviewableAccount,
+  ReviewedAccountDialogProps,
+} from "../_types/customer-details.types";
 import { AccountActionForm } from "./account-action-form";
 
 // 401, 403 and 404 aren't here, the page itself changes for those
-function getProblem(error: Error) {
+function getProblem(error: Error): AccountProblem | undefined {
   if (error.cause === 401 || error.cause === 403 || error.cause === 404) return undefined;
   if (error.cause === 400 || error.cause === 415) return "invalid";
   // Without an answer, or with a broken one, it may have been saved
@@ -36,18 +41,41 @@ function getProblem(error: Error) {
 export function AccountActionDialog({
   userId,
   customer,
+  listHref,
+  ...props
+}: AccountActionDialogProps) {
+  const router = useRouter();
+  const mutation = useAccountAction(userId, customer.id);
+
+  return (
+    <ReviewedAccountDialog
+      {...props}
+      account={customer}
+      mutation={mutation}
+      getProblem={getProblem}
+      onArchived={() => router.push(listHref)}
+    />
+  );
+}
+
+// Asks before changing a customer's or a driver's account, and never sends it twice
+export function ReviewedAccountDialog<Account extends ReviewableAccount>({
+  namespace = "Admin.Customers.Details.Actions",
+  getCode,
+  account,
+  mutation,
+  getProblem,
   review,
   onReview,
   isOpen,
   setOpen,
   onReload,
-  listHref,
-}: AccountActionDialogProps) {
-  const t = useTranslations("Admin.Customers.Details.Actions");
-  const router = useRouter();
+  onArchived,
+}: ReviewedAccountDialogProps<Account>) {
+  const t = useTranslations(namespace);
   const [isReloading, setReloading] = useState(false);
   const isSaving = useRef(false);
-  const { mutate, isPending, isSuccess, error, reset } = useAccountAction(userId, customer.id);
+  const { mutate, isPending, isSuccess, error, reset } = mutation;
 
   // Next.js keeps this page when the admin leaves, so make it ready for next time
   useLayoutEffect(() => {
@@ -68,7 +96,7 @@ export function AccountActionDialog({
     !isSuccess &&
     review !== undefined &&
     (problem === "stale" ||
-      !isSameAccount(getExpectedAccount(review.reviewed), getExpectedAccount(customer)));
+      !isSameAccount(getExpectedAccount(review.reviewed), getExpectedAccount(account)));
   const isUnavailable =
     !isPending && !isSuccess && review && !canChangeAccount(review.action, review.reviewed);
   // After a lost answer the change on screen may be our own, so that message stays
@@ -84,7 +112,7 @@ export function AccountActionDialog({
         setOpen(false);
         const isStillSuspended = change.action === "restore" && accountStatus === "SUSPENDED";
         toast.success(t(`success.${isStillSuspended ? "restoredSuspended" : change.action}`));
-        if (change.action === "archive") router.push(listHref);
+        if (change.action === "archive") onArchived();
       },
       onError: ({ cause }) => {
         if (cause !== 404) return;
@@ -125,6 +153,8 @@ export function AccountActionDialog({
             // Another action or a changed account starts with an empty form, so it is confirmed again
             key={`${review.action} ${Object.values(getExpectedAccount(review.reviewed)).join(" ")}`}
             {...review}
+            namespace={namespace}
+            getCode={getCode}
             error={shownProblem && t(`errors.${shownProblem}`)}
             isPending={isPending}
             isStale={isStale}

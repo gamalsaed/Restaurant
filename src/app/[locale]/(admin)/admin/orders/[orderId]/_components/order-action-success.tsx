@@ -19,6 +19,7 @@ const variants = {
   "close-failure": "warning",
   assign: "success",
   reassign: "success",
+  "replace-driver": "success",
 } as const;
 
 // Takes the form's place in the same dialog, only after the server said it was saved

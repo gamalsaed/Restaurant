@@ -8,10 +8,15 @@ import { getOrderState } from "./order-details.utils";
 
 // Which buttons to show. The API has the last word on what is allowed
 export function getOrderActions(order: AdminOrderDetails): OrderActionName[] {
-  // A driver has it, so the API would refuse all of them
-  if (order.deliveryAttempts.some(({ status }) => status === "ASSIGNED")) return [];
-
   const latest = order.deliveryAttempts.at(-1);
+  const active = order.deliveryAttempts.filter(({ status }) => status === "ASSIGNED").length;
+  // A driver has it, so all the API may allow is giving it to another one
+  if (active > 0) {
+    const canReplace =
+      order.status === "OUT_FOR_DELIVERY" && active === 1 && latest?.status === "ASSIGNED";
+    return canReplace ? ["replace-driver"] : [];
+  }
+
   switch (order.status) {
     case "PENDING":
       return ["accept", "reject"];

@@ -105,7 +105,7 @@ test("only an active admin can read or download, with the cookie or the token", 
     };
     await refused(null, 401);
     for (const data of [
-        {}, { role: "driver" }, { role: null }, { role: "administrator" },
+        {}, { role: "driver" },
         { role: "admin", banned: true }, { role: "admin", archivedAt: new Date() },
     ]) await refused(await signUp(data), 403);
 

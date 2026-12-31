@@ -70,7 +70,7 @@ test("only an active admin gets in, on every endpoint", async () => {
     const accounts = [
         [{}, 403],
         [{ role: "driver" }, 403],
-        [{ role: "administrator" }, 403],
+        [{ role: "driver", banned: true }, 403],
         [{ role: "admin", banned: true }, 403],
         [{ role: "admin", archivedAt: new Date() }, 403],
     ];

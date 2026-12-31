@@ -162,7 +162,7 @@ for (const name of names) {
         const off = await addDriver({}, false);
         const refused = [[busy, "DRIVER_BUSY"], [off, "DRIVER_UNAVAILABLE"]];
         for (const data of [
-            { role: "user" }, { role: "admin" }, { role: "non_driver" }, { role: "drivers" }, { role: null }, { archivedAt: new Date() },
+            { role: "user" }, { role: "admin" }, { archivedAt: new Date() },
             { banned: true }, { banned: true, banExpires: new Date(Date.now() + 60_000) },
         ]) refused.push([await addDriver(data), "DRIVER_NOT_ELIGIBLE"]);
         for (const [driver, code] of refused) await assertConflict(() => post(name, order, driver), code);
@@ -172,7 +172,7 @@ for (const name of names) {
         // The number people see isn't the id
         await assertRefused(() => post(name, order, { id: String(oldDriver.number) }), 404, { error: "Driver not found" });
 
-        for (const data of [{ role: "user,driver" }, { role: "admin,driver,user" }, { banned: true, banExpires: new Date(Date.now() - 60_000) }, { banned: null }]) {
+        for (const data of [{ banned: true, banExpires: new Date(Date.now() - 60_000) }, { banned: null }]) {
             assert.equal((await post(name, await addFor(from), await addDriver(data))).status, 200);
         }
     });
@@ -346,11 +346,12 @@ test("one after the other: cancel or close against giving it to a driver", async
 
 test("customers see that it's on the way, and never the driver's notification", async () => {
     const own = await signUp();
-    // Also a customer, so they can open the customer notifications
-    const driver = await addDriver({ role: "user,driver" });
+    const driver = await addDriver();
     assert.equal((await post("assign", await addFor("IN_PROGRESS", [], own.id), driver)).status, 200);
-    const read = async (user) => (await notifications("GET", "", { headers: user.cookie })).data.notifications.map(({ type }) => type);
-    assert.deepEqual([await read(own), await read(driver)], [["ORDER_OUT_FOR_DELIVERY"], []]);
+    const { data } = await notifications("GET", "", { headers: own.cookie });
+    assert.deepEqual(data.notifications.map(({ type }) => type), ["ORDER_OUT_FOR_DELIVERY"]);
+    // The customer feed is for customers
+    assert.equal((await notifications("GET", "", { headers: driver.cookie })).status, 403);
 });
 
 test("driver options: who is shown, and who can take the order", async () => {
@@ -365,9 +366,8 @@ test("driver options: who is shown, and who can take the order", async () => {
     const off = await add("off", {}, false);
     const offAndBusy = await add("off and busy", {}, false);
     await addFor(to, [attempt(1, { driverId: offAndBusy.id })]);
-    const both = await add("both", { role: "user,driver" });
     const banEnded = await add("ban ended", { banned: true, banExpires: new Date(Date.now() - 60_000) });
-    for (const data of [{ banned: true }, { banned: true, banExpires: new Date(Date.now() + 60_000) }, { archivedAt: new Date() }, { role: "user" }, { role: "non_driver" }]) {
+    for (const data of [{ banned: true }, { banned: true, banExpires: new Date(Date.now() + 60_000) }, { archivedAt: new Date() }, { role: "user" }, { role: "admin" }]) {
         const former = await add("gone", data);
         await addFor("DELIVERED", [attempt(1, { status: "DELIVERED", driverId: former.id })]);
     }
@@ -382,9 +382,9 @@ test("driver options: who is shown, and who can take the order", async () => {
         success: true,
         data: [
             row(free, "free", true, 0, "AVAILABLE", null), row(busy, "busy", true, 2, "BUSY"), row(off, "off", false, 0, "UNAVAILABLE"),
-            row(offAndBusy, "off and busy", false, 1, "UNAVAILABLE"), row(both, "both", true, 0, "AVAILABLE"), row(banEnded, "ban ended", true, 0, "AVAILABLE"),
+            row(offAndBusy, "off and busy", false, 1, "UNAVAILABLE"), row(banEnded, "ban ended", true, 0, "AVAILABLE"),
         ],
-        pagination: { page: 1, limit: 10, total: 6, totalPages: 1, hasNextPage: false, hasPreviousPage: false },
+        pagination: { page: 1, limit: 10, total: 5, totalPages: 1, hasNextPage: false, hasPreviousPage: false },
     });
 
     // The orders filter still offers drivers who left

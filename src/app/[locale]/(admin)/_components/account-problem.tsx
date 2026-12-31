@@ -10,7 +10,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Link } from "@/i18n/navigation";
-import type { CustomerProblemProps } from "../_types/customer-details.types";
+import type { AccountProblemProps } from "../_types/account-details.types";
 
 function getProblem(status: unknown) {
   if (status === 400 || status === 404) return "notFound";
@@ -19,9 +19,9 @@ function getProblem(status: unknown) {
   return "failed";
 }
 
-// Instead of the customer. The way back to the list is already in the header
-export function CustomerProblem({ status, onRetry }: CustomerProblemProps) {
-  const t = useTranslations("Admin.Customers.Details.Problems");
+// Instead of the account. The way back to the list is already in the header
+export function AccountProblem({ namespace, status, onRetry }: AccountProblemProps) {
+  const t = useTranslations(namespace);
   const problem = getProblem(status);
 
   return (

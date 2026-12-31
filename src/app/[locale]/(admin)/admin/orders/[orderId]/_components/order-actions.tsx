@@ -85,11 +85,13 @@ export function OrderActions({
     setIsOpen(true);
   }
 
-  function confirmDriver(driverId: string) {
+  function confirmDriver(driverId: string, reason?: string) {
     if (action === "assign") run({ action, driverId });
     // Not the latest one from a refresh. The server has to refuse if it isn't the same anymore
     else if (action === "reassign" && reviewedAttemptId) {
       run({ action, driverId, expectedAttemptId: reviewedAttemptId });
+    } else if (action === "replace-driver" && reviewedAttemptId) {
+      run({ action, driverId, expectedAttemptId: reviewedAttemptId, ...(reason && { reason }) });
     }
   }
 
@@ -111,7 +113,8 @@ export function OrderActions({
     if (saved) {
       const { request, result } = saved;
       const shared = { result, isOutdated, backHref };
-      if ("reason" in request) {
+      // A driver change can have a reason too, but its result names the driver
+      if ("reason" in request && request.action !== "replace-driver") {
         return <OrderActionSuccess action={request.action} reason={request.reason} {...shared} />;
       }
       const driverName = isDriverResult(result) ? result.deliveryAttempt.driver.name : "";

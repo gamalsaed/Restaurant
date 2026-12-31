@@ -15,6 +15,7 @@ const orderActionRoutes = {
     "close-failure": await load("app/api/admin/orders/[orderId]/close-failure/route.ts"),
     assign: await load("app/api/admin/orders/[orderId]/assign/route.ts"),
     reassign: await load("app/api/admin/orders/[orderId]/reassign/route.ts"),
+    "replace-driver": await load("app/api/admin/orders/[orderId]/replace-driver/route.ts"),
 };
 const driverOptionsRoute = await load("app/api/admin/orders/[orderId]/driver-options/route.ts");
 const ordersRoute = await load("app/api/orders/route.ts");

@@ -13,15 +13,15 @@ import {
 } from "@/features/admin-customers/_utils/customers-filters.utils";
 import { Link } from "@/i18n/navigation";
 import { ErrorBox } from "@/shared/components/error-box";
+import { AccountNotice } from "../../../../_components/account-notice";
+import { AccountProblem } from "../../../../_components/account-problem";
 import { ltr } from "../../../orders/[orderId]/_components/order-details-header";
 import type { CustomerDetailsProps } from "../_types/customer-details.types";
 import { CustomerAccountCard } from "./customer-account-card";
-import { CustomerAccountNotice } from "./customer-account-notice";
 import { CustomerAddresses } from "./customer-addresses";
 import { CustomerDetailsSkeleton } from "./customer-details-skeleton";
 import { CustomerOrderHistory } from "./customer-order-history";
 import { CustomerPersonalInfo } from "./customer-personal-info";
-import { CustomerProblem } from "./customer-problem";
 
 export function CustomerDetails({ userId, customerId, ...settings }: CustomerDetailsProps) {
   const t = useTranslations("Admin.Customers.Details");
@@ -59,7 +59,13 @@ export function CustomerDetails({ userId, customerId, ...settings }: CustomerDet
       </div>
 
       {isPending && <CustomerDetailsSkeleton />}
-      {error && !customer && <CustomerProblem status={error.cause} onRetry={refetch} />}
+      {error && !customer && (
+        <AccountProblem
+          namespace="Admin.Customers.Details.Problems"
+          status={error.cause}
+          onRetry={refetch}
+        />
+      )}
 
       {customer && (
         <>
@@ -72,7 +78,11 @@ export function CustomerDetails({ userId, customerId, ...settings }: CustomerDet
             </div>
           )}
 
-          <CustomerAccountNotice customer={customer} {...settings} />
+          <AccountNotice
+            namespace="Admin.Customers.Details.Notice"
+            account={customer}
+            {...settings}
+          />
 
           <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2.8fr)_minmax(0,1fr)]">
             <Card className="gap-0 p-4 md:p-5">

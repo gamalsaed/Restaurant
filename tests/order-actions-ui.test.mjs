@@ -98,8 +98,9 @@ test("each status shows only the actions that make sense", () => {
     assert.deepEqual(Object.keys(cases).sort(), Object.values(OrderStatus).sort());
     for (const [status, actions] of Object.entries(cases)) {
         assert.deepEqual(getOrderActions(order({ status })), actions, status);
-        // Whatever the status says, a driver has the order
-        assert.deepEqual(getOrderActions(order({ status, deliveryAttempts: [attempt()] })), [], status);
+        // A driver has the order. Only one on the way can be given to someone else
+        const withDriver = status === "OUT_FOR_DELIVERY" ? ["replace-driver"] : [];
+        assert.deepEqual(getOrderActions(order({ status, deliveryAttempts: [attempt()] })), withDriver, status);
         assert.equal(isFinished(order({ status })), ["DELIVERED", "REJECTED", "CANCELLED"].includes(status), status);
     }
     const failed = (...deliveryAttempts) => order({ status: "FAILED_DELIVERY", deliveryAttempts });
@@ -109,7 +110,11 @@ test("each status shows only the actions that make sense", () => {
         assert.deepEqual(getOrderActions(failed(...attempts)), []);
     }
     assert.ok(isFinished(failed(failure("CLOSED"))) && !isFinished(failed(failure())));
-    assert.deepEqual(getOrderActions(order({ status: "OUT_FOR_DELIVERY", deliveryAttempts: [failure("REASSIGNED"), attempt({ id: "t2" })] })), []);
+    const onTheWay = (...deliveryAttempts) => getOrderActions(order({ status: "OUT_FOR_DELIVERY", deliveryAttempts }));
+    assert.deepEqual(onTheWay(failure("REASSIGNED"), attempt({ id: "t2" })), ["replace-driver"]);
+    // Saved data the API would refuse
+    assert.deepEqual(onTheWay(attempt(), attempt({ id: "t2" })), []);
+    assert.deepEqual(onTheWay(attempt(), attempt({ id: "t2", status: "CANCELLED" })), []);
 });
 
 test("the page shows those buttons in both languages, and the way back when it's over", () => {
@@ -130,7 +135,9 @@ test("the page shows those buttons in both languages, and the way back when it's
         assert.ok(!html.includes("Stay on this page"));
     }
     const onTheWay = show({ status: "OUT_FOR_DELIVERY", deliveryAttempts: [attempt()] });
-    assert.ok(buttons(onTheWay).length === 0 && !onTheWay.includes("View orders"));
+    assert.deepEqual(buttons(onTheWay), ["Change driver"]);
+    assert.ok(!onTheWay.includes("View orders"));
+    assert.deepEqual(buttons(show({ status: "OUT_FOR_DELIVERY", deliveryAttempts: [attempt()] }, { locale: "ar" })), ["تغيير المندوب"]);
 });
 
 test("the dialog has its own words for each action, and starts empty", () => {

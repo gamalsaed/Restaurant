@@ -6,7 +6,7 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { sendPasswordResetEmail } from "@/lib/email";
-import { isAccountBlocked, roles } from "@/lib/permissions";
+import { isAccountBlocked, isRole, roles } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 
 // Same rules as the sign-up and account forms, for requests that skip the forms
@@ -34,14 +34,50 @@ const dropBlockedSession = async ({ id, userId }: { id: string; userId: string }
     }
 };
 
-// These change an account in ways the admin's customer pages have their own rules for.
-// Drivers and admins have no such pages, so for them they still work
-const customerRulePaths = ["/admin/ban-user", "/admin/unban-user", "/admin/update-user"];
+// The admin plugin's endpoints that change an account. Customers and drivers have pages of their own,
+// with rules it doesn't know about
+const accountPaths = ["/admin/ban-user", "/admin/unban-user", "/admin/update-user"];
+const rolePath = "/admin/set-role";
 
-const refuseForCustomers = async (userId: string) => {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
-    if (user?.role === "user") {
-        throw new APIError("FORBIDDEN", { message: "Manage customer accounts from the customers page" });
+const forbid = (message: string): never => {
+    throw new APIError("FORBIDDEN", { message });
+};
+
+// The admin plugin would also save several roles, as "user,admin"
+const checkRoleValue = (role: unknown) => {
+    if (role !== undefined && !isRole(role)) {
+        throw new APIError("BAD_REQUEST", { message: "Invalid role" });
+    }
+};
+
+// `role` and `banned` are the new ones, when the request changes them. Admins, and driver accounts
+// without a profile, have no page of their own, so these endpoints still work for them
+const checkAdminChange = async (
+    path: string,
+    userId: string,
+    { role, banned }: { role?: unknown; banned?: unknown },
+) => {
+    const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+            role: true,
+            driverProfile: {
+                select: { _count: { select: { attempts: { where: { status: "ASSIGNED" } } } } },
+            },
+        },
+    });
+    if (!user) return;
+
+    if (user.role === "user" && accountPaths.includes(path)) {
+        forbid("Manage customer accounts from the customers page");
+    }
+    const profile = user.driverProfile;
+    if (profile && user.role !== "admin") forbid("Manage driver accounts from the delivery pages");
+    // An admin with an old driver profile has no driver page, but a delivery in hand still protects them
+    if (banned && profile?._count.attempts) forbid("The account has a delivery in hand");
+    // The driver role and a driver profile go together, or the account is only half a driver
+    if (role !== undefined && (role === "driver") !== (profile !== null)) {
+        forbid("The driver role can't be given or taken away");
     }
 };
 
@@ -86,10 +122,25 @@ export const auth = betterAuth({
     // Runs before saving a new user or a change to one
     databaseHooks: {
         user: {
-            create: { before: checkUser },
+            create: {
+                before: async (user, ctx) => {
+                    // Only an admin picks a role. Signing up always makes a customer
+                    const role = ctx?.path === "/admin/create-user" ? user.role : "user";
+                    checkRoleValue(role);
+                    // Drivers are made from the delivery page, with their profile
+                    if (role === "driver") forbid("Create drivers from the delivery page");
+                    return checkUser({ ...user, role });
+                },
+            },
             update: {
                 before: async (user, ctx) => {
-                    if (ctx && customerRulePaths.includes(ctx.path)) await refuseForCustomers(ctx.body.userId);
+                    checkRoleValue(user.role);
+                    if (ctx && [...accountPaths, rolePath].includes(ctx.path)) {
+                        await checkAdminChange(ctx.path, ctx.body.userId, {
+                            role: user.role,
+                            banned: user.banned,
+                        });
+                    }
                     return checkUser(user);
                 },
             },

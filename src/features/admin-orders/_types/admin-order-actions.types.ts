@@ -40,13 +40,15 @@ export type CloseFailureResponse = { success: true; data: ClosedFailureResult };
 
 // What the browser asks for. The names are the last part of each API route
 export type OrderReasonAction = "reject" | "cancel" | "close-failure";
-export type DriverActionName = "assign" | "reassign";
+export type DriverActionName = "assign" | "reassign" | "replace-driver";
 export type OrderActionName = "accept" | OrderReasonAction | DriverActionName;
 export type OrderActionRequest =
   | { action: "accept" }
   | { action: "assign"; driverId: string }
   // The failure the admin was looking at when they chose the driver
   | { action: "reassign"; driverId: string; expectedAttemptId: string }
+  // The delivery the admin saw, and an optional note for the other admins
+  | { action: "replace-driver"; driverId: string; expectedAttemptId: string; reason?: string }
   | { action: OrderReasonAction; reason: string };
 
 // code comes only with a 409

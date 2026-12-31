@@ -46,7 +46,7 @@ test("admin feeds require active administrators and protect cookie writes", asyn
 });
 
 test("admin notifications are private, link by order id, and never mix with the customer feed", async () => {
-    const admin = await signUp({ role: "user,admin" });
+    const admin = await signUp({ role: "admin" });
     const other = await signUp({ role: "admin" });
     const order = await addOrder((await signUp()).id);
     const own = await alert(admin.id, (await addOrder(admin.id)).id);
@@ -59,8 +59,8 @@ test("admin notifications are private, link by order id, and never mix with the 
             { id: item.id, type: "NEW_ORDER", orderId: order.id, orderNumber: order.number, isRead: false },
         ], unreadCount: 1, nextCursor: null });
     }
-    const customerPage = await notifications("GET", "", { headers: admin.cookie });
-    assert.deepEqual(customerPage.data.notifications.map(n => n.id), [own.id]);
+    // The customer feed is for customers
+    assert.equal((await notifications("GET", "", { headers: admin.cookie })).status, 403);
     assert.equal((await mark(admin.cookie, own.id)).status, 404);
     assert.equal((await mark(other.bearer, item.id)).status, 404);
     assert.equal((await call(other.cookie, "GET", "?cursor=" + item.id)).status, 404);

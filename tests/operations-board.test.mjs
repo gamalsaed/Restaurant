@@ -502,7 +502,7 @@ test("an order older than 24 hours leaves the board, and its open dialog closes"
 
 test("lost permission and an ended session save nothing and clear the board", async () => {
     for (const [lose, status] of [
-        [(user) => prisma.user.update({ where: { id: user.id }, data: { role: "customer" } }), 403],
+        [(user) => prisma.user.update({ where: { id: user.id }, data: { role: "user" } }), 403],
         [(user) => prisma.session.deleteMany({ where: { userId: user.id } }), 401],
     ]) {
         const user = await signUp({ role: "admin" });

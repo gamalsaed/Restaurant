@@ -2,10 +2,10 @@
 
 import { useAdminCustomers } from "@/features/admin-customers/_hooks/use-admin-customers";
 import { useCustomersFilters } from "@/features/admin-customers/_hooks/use-customers-filters";
+import { AccountFilters } from "../../../_components/account-filters";
 import { movePagination } from "../../orders/_utils/orders-table.utils";
 import type { CustomersManagementProps } from "../_types/customers.types";
 import { CustomerStatistics } from "./customer-statistics";
-import { CustomersFilters } from "./customers-filters";
 import { CustomersTable } from "./customers-table";
 
 export function CustomersManagement({ userId, timeZone }: CustomersManagementProps) {
@@ -24,7 +24,11 @@ export function CustomersManagement({ userId, timeZone }: CustomersManagementPro
         isError={customers.isError}
         timeZone={timeZone}
       />
-      <CustomersFilters filters={filters} {...filtersProps} />
+      <AccountFilters
+        namespace="Admin.Customers.Filters"
+        status={filters.status}
+        {...filtersProps}
+      />
       <CustomersTable
         customers={list?.data}
         pagination={

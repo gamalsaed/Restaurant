@@ -6,6 +6,8 @@ Handoff for a new Claude Code session. Written 2026-12-29, updated after the rev
 
 **Update:** Customer Following Up TASKS 04–07 are committed too (`898c57b`). The TASK 07 completion fix (last part of section 9) is committed too (`00cf4ff`). Its final corrections (driver phone, restaurant timezone) are not committed or tested. Sections 7 and 8 describe an older state.
 
+**Current work:** Admin Delivery Drivers Management on `feat/admin-drivers`, from section 22.
+
 ---
 
 ## 1. Project overview
@@ -294,9 +296,10 @@ Conventions are in `AGENTS.md`: kebab-case files, `_components/_types/_schemas/_
 
 ### Roles
 
-- `user` (customer), `driver`, `admin`, defined in `src/lib/permissions.ts`. An account can hold several, stored like `"user,admin"`, so match a role exactly and never by substring.
+- `user` (customer), `driver`, `admin`, defined in `src/lib/permissions.ts`. An account has exactly one, and the database checks it (section 29).
 - `src/lib/api-auth.ts`: `requireUser`, `requireCustomer`, `requireAdmin`, `requireCustomerMutation`, `requireAdminMutation`. Each re-reads the user on every request and rejects banned or archived accounts.
 - `getAdmin` does the same job for admin pages. It sends guests to `/sign-in`, expired sessions to `/session-expired` and others to `/not-allowed`, and returns only the id.
+- `src/proxy.ts` sends a signed-in admin from every customer and sign-in page to `/admin`, and `useSignIn` opens `/admin` for them. This is only navigation: customer APIs refuse admins on their own (`requireCustomer`). Admins sign out from the button in the admin header.
 
 **What is guarded today:** `/admin`, `/admin/orders`, `/admin/orders/[orderId]` and every admin API. The admin layout is not guarded (see section 5).
 
@@ -1863,7 +1866,603 @@ All of them run with email and username sign-in. Two older tests in that file no
 
 ---
 
-## 22. Reports and Analytics (ANL)
+## 22. Admin Delivery Drivers Management — TASK 01: Listing API and statistics
+
+**Written, not tested.** No tests, type check, lint, build, server, browser or database command ran, and no tests were written (the task said not to). Backend only. No schema change, migration or new package.
+
+### Endpoint
+
+`GET /api/admin/drivers`, admins only (`requireAdmin`). `Cache-Control: private, no-store` on every answer. `401`, `403`, `400` with `fields`, `500`. For the management table only: driver options and delivery options are unchanged.
+
+| Parameter | Rules |
+| --- | --- |
+| `page` | default 1 |
+| `limit` | default 10, at most 100 |
+| `search` | name, username, email, phone or driver number (`5`, `#5`, `DRV-005`). Part of the text, any case, trimmed, at most 100 |
+| `status` | `ACTIVE`, `SUSPENDED` or `ARCHIVED`. Omitted: active and suspended |
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "…", "number": 1, "name": "…", "username": null, "email": "…", "phoneNumber": null,
+      "accountStatus": "ACTIVE", "availability": "AVAILABLE",
+      "activeCount": 0, "deliveredCount": 0, "failedCount": 0,
+      "createdAt": "2026-12-30T10:00:00.000Z"
+    }
+  ],
+  "pagination": { "page": 1, "limit": 10, "total": 1, "totalPages": 1, "hasNextPage": false, "hasPreviousPage": false },
+  "statistics": { "totalDrivers": 1, "availableDrivers": 1, "suspendedDrivers": 0 }
+}
+```
+
+### Rules
+
+- **Driver:** has a `DriverProfile` and the role `driver` (also inside `"user,driver"`). `id` is the user id.
+- **Status:** as for customers. Archived wins over suspended, and an ended temporary ban counts as active.
+- **Availability:** `getDriverAvailability` with the number of `ASSIGNED` attempts. A suspended or archived driver is always `UNAVAILABLE`, their counts stay real.
+- **Counts:** `DeliveryAttempt` rows by `driverId` and status, over all time. The order's status is never used, and `CANCELLED` attempts are not counted.
+- **Statistics:** never archived drivers, and not changed by search, filter or page. `availableDrivers` needs an active account, `isAvailable` on and no `ASSIGNED` attempt.
+- **Order:** newest `DriverProfile.createdAt` first, then the higher number. `createdAt` in the answer is that same date.
+- **Queries:** one `RepeatableRead` transaction. `select` only, one `groupBy` for the counts of the page's drivers, and counts in the database.
+
+### Files
+
+- New: `src/app/api/admin/drivers/route.ts`, `src/features/admin-drivers/` (`_schemas`, `_services`, `_types`), `src/features/admin-orders/_utils/driver-number.utils.ts`.
+- Changed: `admin-order-drivers.service.ts` uses `parseDriverNumber`, moved out of its search with the same behaviour. `getAccountStatus` in `admin-customers.service.ts` is now exported.
+- Reused: `pageFields`, `isPageInRange`, `getPagination`, `accountStatuses`, `withRole`, `withActiveBan`, `withoutActiveBan`, `isActiveDriver`, `getDriverAvailability`, `requireAdmin`, `handleApiError`.
+
+### Known limits
+
+- No app code creates a `DriverProfile` yet, so only profiles added another way are listed.
+- Nothing records a delivery as done or failed yet, so `deliveredCount` and `failedCount` stay 0 on real data.
+- `availableDrivers` writes the availability rule as a database query. If the rule changes, change both.
+- Search doesn't match Arabic spelling variants, Arabic digits or `+20` phone numbers. A plain number also matches phones that contain it.
+- No index helps the search or the newest-first order. Fine for a small driver list.
+
+### To test
+
+- Guest, customer, driver and banned admin are refused.
+- Left out: a driver role without a profile, a profile without the driver role. In: `"user,driver"`, a driver with no attempts.
+- Ended, running and endless bans, and archived with a ban, in rows, filter and statistics.
+- Off, busy, off and busy, and suspended with an order.
+- A failed attempt that another driver delivered afterwards; withdrawn attempts.
+- Each way to search, `%` and `_`, search plus status, pages, ties and bad parameters.
+- `npm test` (the driver options search uses the moved parser), `npx tsc --noEmit`, `npx eslint src tests`.
+
+## 23. Admin Delivery Drivers Management — TASK 02: Table UI and integration
+
+**Written, not tested.** No tests, type check, lint, build, dev server or browser check ran, and no tests were written (the task said not to). TASK 01 was reviewed and verified by the owner before this. The API, its service, the schema and authentication are unchanged.
+
+### Page
+
+`/admin/delivery` (the existing sidebar link and breadcrumbs): three statistics cards, search and account status filter, a ten-column table, pagination and the registration notice.
+
+- **Same rules as the customers list:** `page` and `status` are in the URL and follow Back and Forward, the search text is not. Search waits 400 ms and clears at once. A new search or filter goes back to page 1. No polling.
+- **Query:** key `["admin", userId, "drivers", "list", filters]`, canceled when it changes, refreshed on window focus when stale (60 s). A `401` or `403` removes this admin's cached data.
+- **While loading:** another page of the same list keeps the old rows, faded. Another search or filter shows skeleton rows, and the statistics stay.
+- **Empty:** separate messages for no drivers, no matches, no archived drivers and a page past the end.
+- **Table:** `DRV-001` from `number`, username or else email, "—" without a phone. Account and availability are the server's values. Digits are 0–9.
+- **Disabled, for later tasks:** "Add driver" and every "View" button. They can be focused, and say they aren't available yet.
+- **Different from the design:** real texts replace the sample captions and date. "Can be reactivated" is kept from the design, but reactivating drivers isn't built. Every row has "View".
+
+### Files
+
+- New page: `src/app/[locale]/(admin)/admin/delivery/` (`page.tsx`, `_components`, `_types`).
+- New in `src/features/admin-drivers/`: `_hooks` (query and URL filters), `_services/admin-drivers-client.service.ts`, `_utils` (query keys, URL parsers).
+- New, shared by the customers and drivers pages: `(admin)/_components/statistic-cards.tsx` and `account-filters.tsx`, with their `(admin)/_types`.
+- Changed on the customers page, to use them with the same markup: `customer-statistics.tsx`, `customers-management.tsx`, `customers.types.ts`. `customers-filters.tsx` was removed.
+- Changed: `messages/ar.json` and `messages/en.json` (`Admin.Drivers`).
+- Reused: `DataTable` and its pagination, `AccountBadge`, `getDriverCode`, `movePagination`, `hideDataOnAccessError`, `shouldRetry`, `searchDelay`, `maxSearchLength`, `isPageInRange`, `getAdmin`, `getRestaurantSettings`.
+
+### Known limits
+
+- `use-drivers-filters.ts` follows `use-customers-filters.ts` closely. A change to the search or URL rules has to be made in both.
+- The list doesn't update by itself, so an availability badge can be out of date until the page is focused or reloaded.
+- The reason a button is off is in its tooltip and for screen readers, so a touch screen only shows it greyed out.
+
+### To check
+
+- `npm test` (the customers UI tests cover the moved cards), `npx tsc --noEmit`, `npx eslint src tests`.
+- The customers page looks and filters as before.
+- Arabic and English, phone, tablet and desktop: only the table scrolls sideways.
+- Search, each status, pages, Back and Forward, clear filters.
+- A driver without a username or phone, long names and emails, a suspended and an archived driver.
+- Offline, a failed request, and an admin who loses access while the page is open.
+
+## 24. Admin Delivery Drivers Management — TASK 03: Create driver accounts and keep drivers out of customers
+
+**Written, not tested.** No tests, type check, lint, build, dev server or browser check ran. TASK 02 was reviewed by the owner before this. No schema change, migration or new dependency.
+
+### Drivers are no longer customers
+
+One condition (`isCustomer` in `admin-customers.service.ts`) now covers the lists, search, pagination, statistics, details, order history, editing and every account action: the role has `user`, doesn't have `driver` (whole role names), and there is no `DriverProfile`. Excluded accounts get `404`, also by direct URL.
+
+- Other multi-role accounts, such as `"admin,user"`, behave as before. Checkout, Better Auth and driver assignment are unchanged, and no stored data changes.
+- Editing a customer now locks the user row in a transaction first, so a driver profile added at the same moment can't slip past the check.
+- **Legacy accounts** with a `DriverProfile` but no `driver` role are now in neither list. Nothing grants them a role. The built-in admin ban and update refuse them while their role is exactly `user`, so they need a manual data fix.
+- **Tests updated on purpose:** `admin-customers-list` (one fewer account in lists, counts and pages), `-details`, `-edit` and `-accounts` (`"user,driver"` is now `404`). New: `admin-customer-eligibility.test.mjs`.
+
+### `POST /api/admin/drivers`
+
+Admins only (cookie or Bearer), trusted origin, JSON. `Cache-Control: private, no-store`.
+
+- **Body:** `name`, `username`, `email`, `phoneNumber`, `password`. Any other field is refused. `confirmPassword` stays in the form.
+- **`201`:** `{ success, data: { id, number, name, username, email, phoneNumber, createdAt } }`.
+- **Errors:** `400` (with `fields` when a field is wrong), `401`, `403`, `409` `EMAIL_TAKEN` or `USERNAME_TAKEN`, `415`, `500`.
+
+### How the account is made
+
+- One nested Prisma write saves the `User` (role `driver`), its `credential` `Account` and the `DriverProfile`. It is one transaction, so there is no half account and nothing to clean up. Existing accounts are never changed.
+- The password is hashed with Better Auth's own `password.hash`, and ids come from its `generateId`.
+- No Better Auth endpoint is called, so no session or cookie is made and the admin stays signed in.
+- Better Auth's `createUser` wasn't used: here the Prisma adapter saves the user and the password separately, and it can't make the profile.
+- **The trade-off:** Better Auth's user hooks don't run for this write. The schema applies the same rules, and repeats the username plugin defaults (3–30, letters, digits, `.`, `_`, saved in lower case). If `username()` or the password limits in `auth.ts` change, change `createDriverSchema` too.
+- Taken emails and usernames are checked first. The database unique constraints decide when two requests race.
+- Docs used: https://www.better-auth.com/docs/concepts/database, https://www.better-auth.com/docs/plugins/username, https://www.better-auth.com/docs/concepts/hooks
+
+### Dialog
+
+"Add driver" on `/admin/delivery` opens it. Errors show under their fields, both password fields have a show button (the project had none), and it can't be closed while saving. The password is dropped from the form and the query cache on close.
+
+After success, and after a failure that may have saved, the driver lists with their statistics, the delivery options and the driver picker options reload. Search and filters stay. Nothing retries by itself. After a lost answer, sending the same details again gets `409` if the first try worked.
+
+### Files
+
+- New: `_hooks/use-create-driver.ts` and `_utils/create-driver-errors.utils.ts` in `src/features/admin-drivers/`; `create-driver-dialog.tsx` and `create-driver-form.tsx` in `delivery/_components`.
+- Changed: the drivers schema, types, both services and route; `delivery/page.tsx` and `_types`; `service-error.utils.ts` (conflict codes); `admin-customers.schema.ts` (`customerNameSchema` exported); `messages/ar.json` and `en.json` (`Admin.Drivers.Create` added, `addUnavailable` removed).
+
+### Known limits
+
+- The web sign-in form takes an email only. A driver can use email and password there; username sign-in works through `POST /api/auth/sign-in/username`.
+- There is no driver dashboard yet, and "View" stays disabled.
+- Better Auth's `/admin/create-user` and `/admin/set-role` can still make a driver role without a profile. Such an account is in neither list.
+- Emails are compared in lower case, as Better Auth does. An email saved with capitals by other means wouldn't be caught.
+- The new account may be hidden by the current search, filter or page.
+
+### To check
+
+- `npm test`, `npx tsc --noEmit`, `npx eslint src tests`.
+- Create a driver, then sign in with the email and with the username. The role is `driver`, admin APIs are refused, and the admin is still signed in.
+- Guest, customer, driver, banned admin, a wrong origin and extra fields are refused.
+- Taken email and username (also with capitals), two requests at once, and that a failure leaves no user, account or profile.
+- Arabic and English, phone and desktop, keyboard only, closing while saving, offline.
+
+## 25. Admin Delivery Drivers Management — TASK 04: Driver details and delivery history
+
+**Written, not tested.** No tests, type check, lint, build, dev server or browser check ran, and no tests were written or changed (the task said not to). TASK 03 was reviewed by the owner before this. No schema, migration, dependency, authentication or assignment rule change, and no existing API response changed.
+
+The TypeScript correction to Task 03 (`aria-invalid` on `InputGroupInput` in `create-driver-form.tsx`) was already in the file.
+
+### Endpoints
+
+Admins only, `Cache-Control: private, no-store`. `driverId` is `DriverProfile.userId`, never the DRV number.
+
+- `GET /api/admin/drivers/[driverId]` → `{ success, data }`: `id`, `number`, `name`, `username`, `email`, `phoneNumber`, `accountStatus`, `availability`, `isAvailable`, `createdAt`, `archivedAt`, `suspension`, `activeCount`, `deliveredCount`, `failedCount`, `withdrawnCount`, `activeAssignments` (`attemptId`, `attemptNumber`, `orderId`, `orderNumber`, `assignedAt`).
+- `GET /api/admin/drivers/[driverId]/history?page&limit` → `{ success, data, pagination }`. Each row has the assignment fields plus `attemptStatus`, `completedAt`, `failureReason`, `resolution`.
+- **Errors:** `400` bad id or query, `401`, `403`, `404` no `DriverProfile` or no `driver` role. Active, suspended and archived drivers are all found.
+
+### Rules
+
+- **Counts:** the list and the details page share one function (`countAttempts`). An attempt counts for its own `driverId` and status, never the order's status. All time. Withdrawn (`CANCELLED`) attempts are never failures; see the correction below.
+- **Availability:** the list and the details page share `toDriver`, so they can't disagree.
+- **History:** one row per attempt, all four statuses, newest assignment first (then id), 5 per page, limit and page rules of the customer order history.
+- **Active assignments:** every `ASSIGNED` attempt, read in the same transaction as the counts, apart from the history page.
+- No customer name, phone or address is returned, and no failure or resolution notes.
+
+### Page
+
+`/admin/delivery/[driverId]`, opened by "View" in the list, which now works. "Back to list" keeps the page and status filter; the search text stays out of the URL. Profile and history load, fail and retry on their own. History rows and active orders open `/admin/orders/[orderId]`.
+
+- **Account card:** edit, suspend, reactivate, archive (and restore when archived) are off, with the reason written under the heading. Reset and temporary password are left out on purpose.
+- **Different from the design:** email added to personal information, a delivery history section, and "All time" instead of the sample period captions.
+
+### Files
+
+- New: `delivery/[driverId]/` (page, components, types), `api/admin/drivers/[driverId]/` (two routes), `admin-drivers/_hooks/use-admin-driver.ts`.
+- Moved, now shared by the customer and driver pages: `customer-account-notice.tsx` → `(admin)/_components/account-notice.tsx`, `customer-problem.tsx` → `account-problem.tsx`, with `_types/account-details.types.ts`. `customer-details.tsx` and its types use them.
+- Changed: the drivers service, client service, schema, types, query keys and URL helpers; `drivers-table.tsx`; `admin-breadcrumbs.tsx`; `statistic-cards.tsx` (a blue tone); `admin-customers.service.ts` (`getAccountState` and `accountStateSelect` exported); `messages/ar.json` and `en.json` (`Admin.Drivers.Details` added, `viewUnavailable` removed).
+
+### Known limits
+
+- Nothing in the app records an attempt as delivered, failed or withdrawn yet, so on real data only assigned (and then resolved) attempts can show.
+- No polling. After an order action elsewhere, the page can be up to 60 s old until it is focused or reloaded.
+- "Back" on an order opened from here goes to the orders list, not the driver.
+- The history page isn't in the URL, so returning starts at page 1.
+- The details don't carry the account `version` yet; account management will need it.
+
+### To check
+
+- `npx next typegen` (the new routes need their route types), then `npm test`, `npx tsc --noEmit`, `npx eslint src tests`.
+- The customer details page looks and behaves as before.
+- Guest, customer, driver and banned admin are refused; a bad id, a customer's id and a missing id.
+- One order failed by one driver and delivered by another; two attempts on one order by the same driver.
+- Active, suspended and archived drivers; no username or phone; no attempts; more than five attempts.
+- Arabic and English, phone, tablet and desktop, keyboard only.
+
+### Correction: withdrawn assignments card
+
+**Written, not tested.**
+
+The details page showed three counts while the history also lists withdrawn assignments. It now has a fourth card, "Withdrawn" (all time).
+
+- `withdrawnCount` is in the details response only. It comes from the same `countAttempts` query, so there is no extra one.
+- `activeCount + deliveredCount + failedCount + withdrawnCount` is every attempt of the driver, the same as the history's `total`.
+- Cards: four in a row from `lg`, two from `sm`, one on phones. Pages with three cards are unchanged. The loading skeleton matches.
+- The drivers list, its API, delivery rules, stored data and the schema are unchanged.
+- **To check:** the sum against the history total, with two attempts on one order, and the layout in both languages.
+
+## 26. Admin Delivery Drivers Management — TASK 04.5: Replace the driver of an order on the way
+
+**Written, not run.** No tests, type check, lint or build. New regression tests are in the repo but have never run.
+
+For a breakdown, an accident or a driver who can't go on. Trying again after a failed delivery (`/reassign`) is unchanged.
+
+### `POST /api/admin/orders/[orderId]/replace-driver`
+
+Protected, admins only (`requireAdminMutation`). `private, no-store`.
+
+- **Body (strict):** `{ driverId, expectedAttemptId, reason? }`. The reason is trimmed, at most 500 characters, with the same rules as other reasons. Empty is saved as `null`.
+- **Answer:** the assignment shape, plus `previousDriverId`. `action` is `REASSIGNED`, `status` stays `OUT_FOR_DELIVERY`.
+- **Errors:** 400, 401, 403, 404 (order or driver), 415, 500, and 409 with a code:
+  - `INVALID_ORDER_TRANSITION`: the order isn't on the way.
+  - `ORDER_STATE_CONFLICT`: not exactly one active attempt, or another change got there first.
+  - `DELIVERY_ATTEMPT_CHANGED`: the active attempt isn't `expectedAttemptId`.
+  - `DRIVER_ALREADY_ASSIGNED` (new): the chosen driver already has this order.
+  - `DRIVER_NOT_ELIGIBLE`, `DRIVER_UNAVAILABLE`, `DRIVER_BUSY`: the same rules as assigning.
+
+The driver who is leaving doesn't have to be available or allowed to take new orders.
+
+### Transaction
+
+`replaceDriver` in `admin-order-drivers.service.ts`, one `runTransaction` (`ReadCommitted`):
+
+1. Writes the order without changing its status, which locks the row and moves `updatedAt`.
+2. Reads the active attempt and checks it.
+3. Locks the new driver with `lockFreeDriver`, the same order of locks as assigning.
+4. Old attempt: `CANCELLED` with `completedAt`. Driver, `assignedAt`, `assignedById` and number stay.
+5. New `ASSIGNED` attempt, highest number + 1.
+6. One `REASSIGNED` event, `OUT_FOR_DELIVERY` → `OUT_FOR_DELIVERY`, with the admin and the reason, then three notifications.
+
+`moveOrder` still refuses an order with an active attempt. No schema change. `isAvailable` is never written.
+
+### Notifications
+
+| Who | Type | Seen in the app |
+| --- | --- | --- |
+| Customer | `ASSIGNMENT_UPDATED` | Yes, added to the customer feed with Arabic and English text |
+| Old driver | `ASSIGNMENT_CANCELLED` | No, drivers have no notification feed yet |
+| New driver | `DRIVER_ASSIGNED` | No, same |
+
+No second `ORDER_OUT_FOR_DELIVERY`.
+
+### Admin UI
+
+- Order details shows "Change driver" / "تغيير المندوب" for an order on the way with one active attempt. The board and drag-and-drop are unchanged.
+- The assign dialog is reused: current driver and code, the current one disabled in the list, optional reason, and its own note.
+- The activity log says "Driver changed" for this event (the status before it is `OUT_FOR_DELIVERY`), and "Driver reassigned" for a retry.
+- After saving: order details, orders list and board, driver options, drivers list, and both drivers' page and history get old. Filters and pages stay. Notification queries aren't touched: the admin's feed only has new orders.
+- The reason field is now `order-reason-field.tsx`, shared with the reject, cancel and close dialogs.
+
+### Customer tracking
+
+No change to the service or its answer. The current driver is read from the `ASSIGNED` attempt, so the next poll (10 s) shows the new name and phone. The history skips events that don't change the status, and the reason is never read.
+
+### Tests (not run)
+
+- New `tests/admin-order-replace-driver.test.mjs`.
+- New cases in `driver-assignment-ui.test.mjs`.
+- Changed on purpose: `order-actions-ui` and `driver-assignment-ui` now expect the new button on an order on the way; `notification.test.mjs` moves `ASSIGNMENT_UPDATED` to the shown types; `helpers.mjs` loads the new route.
+
+### Known limits
+
+- The test database runs one transaction at a time, so the "two at once" tests don't prove real parallel behaviour. That needs a real PostgreSQL.
+- Nothing is pushed to other open admin tabs or other admins.
+- Assign and reassign still don't refresh the drivers pages (as before).
+
+### To check
+
+- `npx next typegen` (the new route needs its route type), then `npm test`, `npx tsc --noEmit`, `npx eslint src tests`.
+- Change a driver, then look at the order, the board, both drivers' pages and the customer's tracking page and notifications.
+- A busy, switched off, suspended and archived driver in the dialog; two admins changing the same order.
+- Reject, cancel and close failure dialogs, because their reason field moved.
+- Arabic and English, phone and desktop, keyboard only.
+
+## 27. Admin Delivery Drivers Management — TASK 05: Edit driver information
+
+**Written, not run.** No tests, type check, lint or build. TASK 04.5 was verified separately before this (833/833 tests, type check, lint, build, PostgreSQL concurrency).
+
+The Edit button on `/admin/delivery/[driverId]` now changes a driver's name and phone number.
+
+### `PATCH /api/admin/drivers/[driverId]`
+
+Protected, admins only (`requireAdminMutation`, cookie with a trusted origin or Bearer). `private, no-store`.
+
+- **Body (strict):** `{ name?, phoneNumber?, expected: { version } }`, with at least one of the two.
+- **Answer:** `{ success, data: { id, name, phoneNumber, version, accountStatus, suspension } }`.
+- **Errors:** 400, 401, 403, 404 (no driver profile or no driver role), 415, 500, and 409:
+  - `DRIVER_CHANGED`: the account changed since `version`.
+  - `DRIVER_ARCHIVED`: the account is archived.
+- `GET` on the same route now also returns `version` (the account's `updatedAt`, as for customers).
+
+### Rules
+
+- Name and phone follow the customer and driver creation rules. The phone can't be removed.
+- Active and suspended drivers can be edited, with or without an active delivery.
+- One `ReadCommitted` transaction: lock the account row, check the driver, archive date and version, then write the two fields. Only `user.name`, `user.phoneNumber` and `updatedAt` change.
+- Any write to the account (a suspension too) makes the version old, so the admin looks again.
+
+### Dialog
+
+- Same design and flow as editing a customer: nothing to save until a value changes, one request at a time, "Load latest details" when the driver changed, closed with a message when they are archived or gone. No retries, no optimistic update.
+- After saving: driver details, drivers lists, every order query (lists, board, details, driver options) and the orders filter's driver names get old. Filters, pages and search stay.
+- Suspend, reactivate, archive and restore are still off (TASK 06). Edit is off for an archived driver, with the reason written.
+
+### Files
+
+- New: `edit-driver-dialog.tsx`, `edit-driver-form.tsx` (in `delivery/[driverId]/_components`), `admin-drivers/_hooks/use-update-driver.ts`.
+- Changed: the drivers route, service, schema, types and client service; `driver-account-card.tsx`, `driver-details.tsx` and its types; `service-error.utils.ts` (two codes); `admin-customers.schema.ts` (`accountVersionSchema` exported, same rule); `messages/ar.json` and `en.json`.
+- The form reuses `buildCustomerFormSchema` and `getProfileChanges`. No customer screen or API changed.
+
+### Tests (not run)
+
+- `tests/admin-driver-edit.test.mjs`: saves, sign-in and origin, bad input and extra fields, non-drivers, suspended and archived, stale and simultaneous saves, active delivery and where the new details show, and that nothing else is written.
+- `tests/admin-driver-edit-ui.test.mjs`: request, cache, refused and offline saves, the buttons and the form.
+
+### Known limits
+
+- An account that has a driver profile and the driver role can be edited even if it has another role too, `admin` included.
+- Deliveries store only the driver's id, so old orders and history show the current name and phone.
+- A name has no maximum length. That is the existing shared rule.
+- The "two at once" test runs on a database that takes one transaction at a time.
+- The dialog's clicks, focus and the reload button have no automated test.
+
+### To check
+
+- `npm test`, `npx tsc --noEmit`, `npx eslint src tests`, `npm run build`.
+- On real PostgreSQL: two saves with one version, and a save while that driver is being assigned.
+- Edit an active, a suspended and a busy driver; open two tabs and save in both; an archived driver.
+- The new name and phone on the order page, board, driver choices and the customer's tracking page.
+- Arabic and English, phone and desktop, keyboard only (focus into the dialog and back to the button).
+
+## 28. Admin Delivery Drivers Management — TASK 06: Account lifecycle and manual availability
+
+**Written, not run.** No tests, type check, lint or build. TASK 05 was verified separately before this (850/850 tests, type check, lint, build, PostgreSQL concurrency).
+
+On `/admin/delivery/[driverId]` an admin can now suspend, reactivate, archive and restore a driver, and turn their availability on or off.
+
+### API
+
+All are protected, admins only (`requireAdminMutation`, cookie with a trusted origin or Bearer), `private, no-store`, strict bodies.
+
+| Request | Body | `data` in the answer |
+| --- | --- | --- |
+| `POST /api/admin/drivers/[driverId]/suspend` | `{ reason, expected }` | `{ id, accountStatus, version }` |
+| `POST …/reactivate`, `…/archive`, `…/restore` | `{ expected }` | `{ id, accountStatus, version }` |
+| `PATCH …/availability` | `{ isAvailable, expected: { availabilityVersion } }` | `{ id, isAvailable, availability, availabilityVersion }` |
+
+- `expected` is `{ version, status, isSuspended }`, the customers' schema and reason rules.
+- `GET …/[driverId]` also returns `availabilityVersion` (the profile's `updatedAt`) and `canManage`.
+- Errors: 400, 401, 403, 404 (no profile or no driver role), 415, 500, and 409:
+  - `DRIVER_CHANGED`: the account or the switch changed since it was read.
+  - `DRIVER_INVALID_TRANSITION`: the status doesn't allow the action.
+  - `DRIVER_HAS_ACTIVE_DELIVERY`: suspend or archive with an `ASSIGNED` attempt.
+  - `DRIVER_NOT_MANAGEABLE`: the account is also an admin (account actions only).
+  - `DRIVER_NOT_ACTIVE`: availability of a suspended or archived driver.
+
+### State transitions
+
+| Action | From | To | Writes |
+| --- | --- | --- | --- |
+| suspend | ACTIVE | SUSPENDED | `banned`, `banReason`, no end date |
+| reactivate | SUSPENDED | ACTIVE | clears the three ban fields |
+| archive | ACTIVE, SUSPENDED | ARCHIVED | `archivedAt` |
+| restore | ARCHIVED | what it was: ACTIVE or SUSPENDED | clears `archivedAt` |
+
+Every action deletes the driver's sessions. Nothing else is deleted. The profile, its number, the switch, orders and attempts are never written by these actions. The switch never cancels a delivery, and assigning, replacing or finishing one never turns it. BUSY is still worked out, not saved.
+
+### Locking
+
+- Every change to a driver (edit, the four actions, availability) locks `DriverProfile` and then `user`, both `FOR UPDATE`, in a `ReadCommitted` transaction, and reads after the locks.
+- Assignment, reassignment and replacement already lock in that order (`lockFreeDriver`), so they wait for each other. Editing used to lock only the account.
+- Active deliveries are counted after the locks. A replacement that isn't saved yet still counts for the old driver, so the suspension is refused.
+
+### Security correction
+
+`POST /api/auth/admin/ban-user` could suspend a driver with a delivery in hand. In `lib/auth.ts`:
+
+- A **managed driver** (has a driver profile, not an admin) is refused (403) on `ban-user`, `unban-user`, `update-user` and `set-role`.
+- The driver role and a driver profile stay together: `set-role`, `update-user` and `create-user` can't add the role to an account without a profile, or take it from one with a profile.
+- Customers, admins and old driver accounts without a profile keep what they had.
+- Sessions: `requireUser` already reads the ban and archive date on every request, for cookies and Bearer tokens, and the sign-in hooks already refuse blocked accounts. Nothing changed there.
+
+Docs used: <https://better-auth.com/docs/concepts/database>, <https://better-auth.com/docs/plugins/admin>. `ctx.path` and `ctx.body` in database hooks were already used here, the database page doesn't list them.
+
+### Screen
+
+- Account card: the four actions with the customers' confirmation window (now `ReviewedAccountDialog`, shared), the drivers' texts, and a written reason when a button is off.
+- "Availability and assignments": the manual switch with its state, a hint, and "Check the current state" after an answer that may have been lost.
+- No optimistic updates or retries. Success makes old: details, drivers lists and statistics, every order query and the orders filter. Archive goes back to the same list.
+
+### Files
+
+- New: the five routes, `availability-control.tsx`, `driver-account-action-dialog.tsx`, `use-driver-account-action.ts`, `use-driver-availability.ts`.
+- Changed: drivers service, client service, schema, types, query utils and update hook; the driver card, details, assignments and types; the customers' `account-action-dialog.tsx`, `account-action-form.tsx` and types (made shared, customers behave the same); `getAccountData` exported; `lib/auth.ts`, `lib/permissions.ts` (`hasRole`), `service-error.utils.ts`; `messages/ar.json` and `en.json`.
+
+### Tests (not run)
+
+- `tests/admin-driver-accounts.test.mjs`: transitions, deliveries in hand, sessions and sign-in, permissions, bad bodies, availability, assignment and replacement, pairs at once, the admin plugin.
+- `tests/admin-driver-accounts-ui.test.mjs`: cache, refused and offline changes, buttons, switch texts, same texts as customers.
+- `tests/admin-driver-accounts-dialog.test.mjs`: the window's messages and requests, double presses, the check after a lost answer.
+- `tests/admin-driver-edit-ui.test.mjs`: the "only Edit is on" test now checks Edit only, the other buttons work.
+
+### Known limits
+
+- An account that is **both admin and driver** can't be managed from the driver page, and the admin plugin still bans it, also with a delivery in hand. (Closed in section 29.)
+- A driver account without a profile isn't on any page, so the admin plugin is still its only control.
+- A signed-in active driver can still change their own name and phone through Better Auth's `/update-user`, as before.
+- The "at once" tests run on a database that takes one transaction at a time.
+- Focus, keyboard and layout have no automated test.
+
+### To check
+
+- `npm test`.
+- `npx next typegen` (the new routes need their types), then `npx tsc --noEmit`, `npx eslint src tests`, `npm run build`.
+- On real PostgreSQL, each pair at once: suspend or archive with assign; the switch with assign; replace with suspending the old and the new driver; edit with suspend.
+- Sign in as a driver on two devices, suspend, and try both. Repeat with archive and restore.
+- Customer suspend and archive still work from the customers page.
+- Arabic and English, phone and desktop, keyboard only: the four windows and the switch.
+
+## 29. TASK 06.1: Single-role architecture
+
+**Written, not run.** No tests, type check, lint, build, server, migration or database command ran (the task said not to). Only a syntax parse (`node --check`) of new test files, an import path check and reading the diff.
+
+Every account has exactly one role: `admin`, `user` (customer) or `driver`. This replaces what earlier sections say about `"user,admin"` accounts.
+
+### Database
+
+- `User.role` is now `String @default("user")`, not optional.
+- New migration `prisma/migrations/20261231000000_single_role`: locks `user`, stops with a list of accounts whose role is missing, combined or unknown, and otherwise adds `NOT NULL` and the `user_role_check` constraint. It is one `DO` block, so it saves everything or nothing. It changes and deletes no rows.
+- The `CHECK` is only in the migration, `schema.prisma` can't express it.
+
+### Before applying it (order matters)
+
+1. On a copy first, then on production, run the preflight. It must return nothing:
+
+   ```sql
+   SELECT "id", "email", "role" FROM "user" WHERE "role" IS NULL OR "role" NOT IN ('admin', 'user', 'driver');
+   ```
+
+2. A person picks one role for each row it returns. Nothing picks for you.
+3. Apply the migration (`npx prisma migrate deploy`), **then** deploy the code. The new code answers 403 to an account without one valid role.
+4. If the migration stopped: fix the rows, run `npx prisma migrate resolve --rolled-back "20261231000000_single_role"`, then `npx prisma migrate deploy`.
+
+Report only, nothing repairs these:
+
+```sql
+-- Driver accounts without a profile: on no page, can't be assigned
+SELECT u."id", u."email" FROM "user" u LEFT JOIN "DriverProfile" d ON d."userId" = u."id"
+WHERE u."role" = 'driver' AND d."userId" IS NULL;
+
+-- Profiles on accounts that aren't drivers, with deliveries still in hand
+SELECT u."id", u."email", u."role", d."number",
+  (SELECT count(*) FROM "DeliveryAttempt" a WHERE a."driverId" = d."userId" AND a."status" = 'ASSIGNED') AS active
+FROM "DriverProfile" d JOIN "user" u ON u."id" = d."userId" WHERE u."role" <> 'driver';
+```
+
+If the second finds a delivery in hand, move the order to another driver from the order page.
+
+### Authentication and authorization
+
+- `lib/permissions.ts`: `isRole` and the `Role` type. `hasRole` and `withRole` are gone, roles are matched exactly.
+- `lib/api-auth.ts`: an account without one valid role gets 403 everywhere, cookie or Bearer.
+- `lib/auth.ts`: sign-up always makes a customer. `create-user`, `set-role` and `update-user` answer 400 to any other role value. `create-user` still can't make a driver.
+- Customers are exactly the role `user` without a driver profile. Drivers are exactly `driver` with a profile.
+- The restaurant's new order notification goes to every active admin. The rule for "an admin who orders" is gone.
+
+### Security issues corrected
+
+- **The verified bypass:** an account that was also an admin, or an admin with a driver profile, could be banned with a delivery in hand through `ban-user` or `update-user` with `banned: true`. Combined roles can't exist now, and a ban is refused (403) for any profile with an `ASSIGNED` attempt. A managed driver is refused on these endpoints with or without a delivery.
+- The admin plugin accepted several roles (an array is saved as `"a,b"`), and names such as `toString` passed its own role check. All are refused now.
+
+### Files
+
+- New: the migration, `tests/single-role.test.mjs`, `tests/single-role-migration.test.mjs`.
+- Changed: `prisma/schema.prisma`; `lib/permissions.ts`, `lib/api-auth.ts`, `lib/auth.ts`; the drivers, customers, place order and notification services; `messages/ar.json` and `en.json` ("not a driver account" texts).
+
+### Tests (not run)
+
+- New: the three roles, database refusals, sign-up and admin plugin with bad values, fail-closed access, the migration on good and bad data.
+- Updated to one role: the other test files under `tests/` that built combined or missing roles. Cases that only made sense with two roles were removed or replaced.
+
+Docs used: <https://better-auth.com/docs/concepts/database>, <https://better-auth.com/docs/plugins/admin>, <https://www.prisma.io/docs/orm/prisma-migrate/workflows/customizing-migrations>, <https://www.prisma.io/docs/orm/prisma-migrate/workflows/patching-and-hotfixing>, <https://www.prisma.io/docs/orm/prisma-migrate/workflows/development-and-production>, <https://www.postgresql.org/docs/current/plpgsql-errors-and-messages.html>.
+
+### Known limits
+
+- "Driver role and profile go together" is kept by the application, not the database. Direct SQL can still mismatch them; such an account can't take a delivery.
+- For an admin with an old profile, the ban guard reads before it writes, without a lock. Such an account can't get a new delivery while it is an admin.
+- `DRIVER_NOT_MANAGEABLE`, `CUSTOMER_NOT_EDITABLE` and both `canManage` flags can't be reached through the services now. They are left as a second check.
+- The docs don't say whether `prisma migrate dev` ever sees the `CHECK` as drift. On a development database, confirm it offers no new migration.
+
+## 30. TASK 07: Integration testing and final review
+
+**Written, not run.** Same as section 29. The review was by reading code; no browser was used.
+
+### Integration issues corrected
+
+- After assign, try again or close a failure, the drivers list, driver details and history could stay old. Only replacement refreshed them.
+- After a lost answer on a delivery action, every driver page of that admin is now marked old, since the change may have been saved.
+
+No other code change came out of the review of listing and statistics, creation, details and history, editing, lifecycle, locking, the driver and order admin routes (admin only, body checks, `private, no-store`) and the translation keys.
+
+### Files
+
+- Changed: `use-admin-order-actions.ts`, `admin-drivers-query.utils.ts`, `tests/setup.mjs`.
+- New: `tests/admin-drivers.test.mjs`, `tests/admin-drivers-ui.test.mjs`, `tests/delivery-concurrency.test.mjs`.
+
+### Tests (not run)
+
+- `admin-drivers`: listing, statistics, search, pages, creation and rollback, details, history.
+- `admin-drivers-ui`: rows, empty and error states, statistics, old rows while loading, the new driver form.
+- `delivery-concurrency`: the pairs from the task, each repeated with both starting orders.
+- `driver-assignment-ui`: which driver pages become old.
+
+### Commands to verify
+
+In PowerShell, with `TEST_DATABASE_URL` not set:
+
+```powershell
+npx prisma generate
+npm test
+npx next typegen
+npx tsc --noEmit
+npx eslint src tests
+npm run build
+```
+
+`npm test` uses PGlite with one connection, so requests sent together run one after the other. That does **not** prove the locking. For that, run the race file on a throwaway PostgreSQL (use production's major version):
+
+```powershell
+docker run --rm -d --name restaurant-test-pg -e POSTGRES_PASSWORD=test -p 55432:5432 postgres:17
+docker exec restaurant-test-pg pg_isready -h 127.0.0.1   # repeat until it accepts connections
+$env:TEST_DATABASE_URL = "postgresql://postgres:test@127.0.0.1:55432/postgres"
+node --test tests/delivery-concurrency.test.mjs
+docker stop restaurant-test-pg
+Remove-Item Env:TEST_DATABASE_URL
+```
+
+The test setup refuses a database that isn't on this computer or isn't empty. Start a new container for every run.
+
+Migration, on a copy of the data: set `$env:DIRECT_URL` to the copy, then `npx prisma migrate status` and `npx prisma migrate deploy`.
+
+### Manual browser checks
+
+- Admin, customer and driver each sign in and reach only their own pages.
+- Create a driver: they can sign in, show on the delivery page and in assignment, and not on the customers page. The admin stays signed in.
+- With the driver's page open: assign, fail and try again, replace. Counts and history follow without a reload.
+- A busy driver: suspend and archive are off with the reason shown.
+- Edit a name and see it on the list, the order, the board, assignment and customer tracking.
+- Arabic and English, phone, tablet and desktop, keyboard only, with very long names and emails.
+
+### Remaining limits
+
+- There is no operation that completes or fails a delivery yet, so those two were not reviewed. Tests set those states directly.
+- A signed-in driver can still change their own name and phone through Better Auth's `/update-user`.
+- Focus, keyboard and layout have no automated test.
+
+### Correction: type error in `lib/auth.ts`
+
+The owner verified commit `7e35fd1` (sections 29 and 30):
+
+- Passed: the full test run (939/939), the PostgreSQL migration and security tests, the PostgreSQL concurrency tests, ESLint, and a merge simulation without conflicts.
+- Failed: the type check and the production build, with TS2559 where the database hook passed `user` to `checkAdminChange`.
+
+The hook now passes `{ role: user.role, banned: user.banned }`, the only two fields the function reads, so the rules are unchanged.
+
+The owner tried this change on an isolated copy and the type check passed there. A production build with it hasn't been reported. Nothing was run while applying it here.
+
+## 31. Reports and Analytics (ANL)
 
 On `feat/reportsAndAnalysis`, started from `ee33d15`. **Uncommitted**, waits for an independent review. "Verified" means checked by the author, not approved.
 

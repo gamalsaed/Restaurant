@@ -11,7 +11,8 @@ import type { AssignedDriverResult } from "../_types/admin-order-drivers.types";
 
 export const isDriverAction = (
   action: OrderActionName,
-): action is DriverActionName => action === "assign" || action === "reassign";
+): action is DriverActionName =>
+  action === "assign" || action === "reassign" || action === "replace-driver";
 
 export const isDriverResult = (
   result: AdminOrderActionResult,
@@ -38,6 +39,7 @@ const conflictMessages: Record<ConflictCode | DriverConflictCode, true> = {
   DRIVER_NOT_ELIGIBLE: true,
   DRIVER_UNAVAILABLE: true,
   DRIVER_BUSY: true,
+  DRIVER_ALREADY_ASSIGNED: true,
 };
 
 export type OrderActionProblem =
@@ -54,6 +56,7 @@ export const isDriverProblem = (problem: OrderActionProblem) =>
     "DRIVER_NOT_ELIGIBLE",
     "DRIVER_UNAVAILABLE",
     "DRIVER_BUSY",
+    "DRIVER_ALREADY_ASSIGNED",
     "driverMissing",
   ].includes(problem);
 

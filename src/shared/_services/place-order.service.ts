@@ -92,11 +92,9 @@ const toOrderItem = (item: CheckoutItem) => ({
   },
 });
 
-async function notifyAdmins(tx: Prisma.TransactionClient, eventId: string, customerId: string) {
+async function notifyAdmins(tx: Prisma.TransactionClient, eventId: string) {
   const admins = await tx.user.findMany({
-    // An admin can order too. The customer feed shows people the NEW_ORDER of their own orders,
-    // so this one would show up there
-    where: { ...activeWithRole("admin"), id: { not: customerId } },
+    where: activeWithRole("admin"),
     select: { id: true },
   });
   await tx.notification.createMany({
@@ -150,7 +148,7 @@ async function createOrder(
     },
     select: { id: true },
   });
-  if (notifyNewOrders) await notifyAdmins(tx, event.id, customerId);
+  if (notifyNewOrders) await notifyAdmins(tx, event.id);
 
   return toPlacedOrder(order, false);
 }

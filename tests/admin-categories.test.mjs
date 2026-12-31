@@ -78,14 +78,10 @@ test("only an active admin gets the list from the API", async () => {
     const accounts = [
         [{}, 403],
         [{ role: "driver" }, 403],
-        [{ role: "user,driver" }, 403],
-        [{ role: null }, 403],
-        [{ role: "administrator" }, 403],
         [{ role: "admin", banned: true }, 403],
         [{ role: "admin", banned: true, banExpires: new Date(Date.now() + hour) }, 403],
         [{ role: "admin", archivedAt: new Date() }, 403],
         [{ role: "admin" }, 200],
-        [{ role: "user,admin" }, 200],
         [{ role: "admin", banned: true, banExpires: new Date(Date.now() - 1000) }, 200],
     ];
     for (const [data, status] of accounts) {
@@ -239,7 +235,7 @@ test("only an active admin adds a category", async () => {
     await refused(expired.bearer, 401);
 
     for (const data of [
-        {}, { role: "driver" }, { role: "user,driver" }, { role: null }, { role: "administrator" },
+        {}, { role: "driver" },
         { role: "admin", banned: true }, { role: "admin", banned: true, banExpires: new Date(Date.now() + 3_600_000) },
         { role: "admin", archivedAt: new Date() },
     ]) {
@@ -249,11 +245,9 @@ test("only an active admin adds a category", async () => {
     }
     assert.deepEqual(await rows(), []);
 
-    for (const role of ["admin", "user,admin"]) {
-        const { cookie, bearer } = await signUp({ role });
-        assert.equal((await create(draft, cookie)).status, 201);
-        assert.equal((await create(draft, bearer)).status, 201);
-    }
+    const { cookie, bearer } = await signUp({ role: "admin" });
+    assert.equal((await create(draft, cookie)).status, 201);
+    assert.equal((await create(draft, bearer)).status, 201);
 });
 
 test("a database failure while saving gives a plain 500", async (t) => {
@@ -384,7 +378,7 @@ test("only an active admin edits a category", async () => {
     await refused(expired.bearer, 401);
 
     for (const data of [
-        {}, { role: "driver" }, { role: "user,driver" }, { role: null }, { role: "administrator" },
+        {}, { role: "driver" },
         { role: "admin", banned: true }, { role: "admin", banned: true, banExpires: new Date(Date.now() + 3_600_000) },
         { role: "admin", archivedAt: new Date() },
     ]) {
@@ -394,12 +388,10 @@ test("only an active admin edits a category", async () => {
     }
     assert.deepEqual(await find(category.id), category);
 
-    for (const role of ["admin", "user,admin"]) {
-        const { cookie, bearer } = await signUp({ role });
-        for (const headers of [cookie, bearer]) {
-            assert.equal((await update(category.id, changes(category), headers)).status, 200);
-            category = await find(category.id);
-        }
+    const { cookie, bearer } = await signUp({ role: "admin" });
+    for (const headers of [cookie, bearer]) {
+        assert.equal((await update(category.id, changes(category), headers)).status, 200);
+        category = await find(category.id);
     }
 });
 
@@ -527,7 +519,7 @@ test("only an active admin changes the order", async () => {
     const { cookie: expired, id } = await signUp({ role: "admin" });
     await prisma.session.updateMany({ where: { userId: id }, data: { expiresAt: new Date(0) } });
     for (const headers of [{}, { authorization: "Bearer made-up" }, expired]) assert.equal((await reorder(move, headers)).status, 401);
-    for (const data of [{}, { role: "driver" }, { role: "administrator" }, { role: "admin", banned: true }, { role: "admin", archivedAt: new Date() }]) {
+    for (const data of [{}, { role: "driver" }, { role: "admin", banned: true }, { role: "admin", archivedAt: new Date() }]) {
         const { cookie, bearer } = await signUp(data);
         for (const headers of [cookie, bearer]) assert.equal((await reorder({ ...move, role: "admin" }, headers)).status, 403);
     }

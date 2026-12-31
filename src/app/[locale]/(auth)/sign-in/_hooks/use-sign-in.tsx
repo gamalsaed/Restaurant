@@ -10,11 +10,15 @@ export function useSignIn() {
 
     const { mutate, isPending, isError, error } = useMutation({
         mutationFn: async ({ email, password }: SignInSchemaType) => {
-            const { error } = await authClient.signIn.email({ email, password });
+            const { data, error } = await authClient.signIn.email({ email, password });
             if (error) throw new Error(error.message?.trim() || t("serverError"));
+            return data.user;
         },
-        onSuccess: () => {
-            router.push("/");
+        onSuccess: ({ role }) => {
+            if (role !== "admin") return router.push("/");
+            router.push("/admin");
+            // Forget the customer pages the browser loaded before signing in
+            router.refresh();
         },
     });
 

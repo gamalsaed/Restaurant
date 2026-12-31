@@ -25,6 +25,7 @@ export type DriverOptionsResponse = DriverOptionsPage & { success: true };
 
 export type AssignDriverInput = AdminOrderActionInput & { driverId: string };
 export type ReassignDriverInput = AssignDriverInput & { expectedAttemptId: string };
+export type ReplaceDriverInput = ReassignDriverInput & { reason: string | null };
 
 export type AssignedDriverResult = AdminOrderActionResult & {
   deliveryAttempt: {
@@ -37,6 +38,12 @@ export type AssignedDriverResult = AdminOrderActionResult & {
 };
 
 export type AssignDriverResponse = { success: true; data: AssignedDriverResult };
+
+export type ReplacedDriverResult = AssignedDriverResult & {
+  // Their page and history changed too
+  previousDriverId: string;
+};
+export type ReplaceDriverResponse = { success: true; data: ReplacedDriverResult };
 
 // code comes only with a 409
 export type AssignDriverErrorResponse = { error: string; code?: ConflictCode | DriverConflictCode };

@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api-error";
 import { AdminBreadcrumbs } from "./admin-breadcrumbs";
 import { AdminUserInfo } from "./admin-user-info";
 import { MobileSidebar } from "./mobile-sidebar";
+import { SignOutButton } from "./sign-out-button";
 
 export function AdminHeader() {
   return (
@@ -45,6 +46,7 @@ async function AdminAccount() {
         ordersHref="/admin/orders"
       />
       <AdminUserInfo name={user.name} />
+      <SignOutButton />
     </>
   );
 }

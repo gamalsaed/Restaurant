@@ -9,17 +9,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  maxReasonLength,
-  orderReasonSchema,
-} from "@/features/admin-orders/_schemas/admin-order-actions.schema";
+import { orderReasonSchema } from "@/features/admin-orders/_schemas/admin-order-actions.schema";
 import { ErrorBox } from "@/shared/components/error-box";
-import { ErrorField } from "@/shared/components/error-field";
 import type { OrderActionFormProps } from "../_types/order-actions.types";
-import { getReasonProblem } from "../_utils/order-actions.utils";
 import { ltr } from "./order-details-header";
+import { OrderReasonField } from "./order-reason-field";
 
 // The inside of the dialog for reject, cancel and close failure. It goes away with the dialog,
 // and the typed reason with it
@@ -43,10 +37,6 @@ export function OrderActionDialog({
   } = useForm({ resolver: zodResolver(orderReasonSchema), defaultValues: { reason: "" } });
   const length = useWatch({ control, name: "reason" }).trim().length;
 
-  const reasonError = errors.reason && {
-    ...errors.reason,
-    message: t(`validation.${getReasonProblem(errors.reason.type)}`, { max: maxReasonLength }),
-  };
   const failure = action === "close-failure" ? order.deliveryAttempts.at(-1) : undefined;
 
   return (
@@ -80,32 +70,16 @@ export function OrderActionDialog({
         </dl>
       )}
 
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="action-reason">{t("reason")}</Label>
-        <Textarea
-          id="action-reason"
-          {...register("reason")}
-          className="max-h-40"
-          placeholder={t(`dialogs.${action}.placeholder`)}
-          // Not disabled, that would throw the focus out of the dialog
-          readOnly={isPending}
-          aria-required
-          isError={!!reasonError}
-          aria-describedby={reasonError ? "action-reason-error action-reason-count" : "action-reason-count"}
-        />
-        <div className="flex items-start justify-between gap-3">
-          <ErrorField id="action-reason-error" error={reasonError} />
-          <span
-            id="action-reason-count"
-            className="ms-auto shrink-0 text-xs text-muted-foreground"
-          >
-            <span aria-hidden="true" dir="ltr">
-              {length}/{maxReasonLength}
-            </span>
-            <span className="sr-only">{t("count", { length, max: maxReasonLength })}</span>
-          </span>
-        </div>
-      </div>
+      <OrderReasonField
+        label={t("reason")}
+        length={length}
+        problem={errors.reason?.type}
+        {...register("reason")}
+        placeholder={t(`dialogs.${action}.placeholder`)}
+        // Not disabled, that would throw the focus out of the dialog
+        readOnly={isPending}
+        aria-required
+      />
 
       <ErrorBox error={error} />
 

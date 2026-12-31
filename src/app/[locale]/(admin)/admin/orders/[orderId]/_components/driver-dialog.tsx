@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { Search, TriangleAlert, Truck, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -16,13 +16,16 @@ import {
 } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
+import { optionalReasonSchema } from "@/features/admin-orders/_schemas/admin-order-actions.schema";
 import { ErrorBox } from "@/shared/components/error-box";
 import { useDriverPicker } from "../_hooks/use-driver-picker";
 import type { DriverDialogProps } from "../_types/driver-dialog.types";
+import { getDriverCode } from "../_utils/driver-dialog.utils";
 import { DriverList } from "./driver-list";
 import { ltr } from "./order-details-header";
+import { OrderReasonField } from "./order-reason-field";
 
-// The inside of the dialog for assign and reassign. Drivers load only while it's open
+// The inside of the dialog for every action that picks a driver. Drivers load only while it's open
 export function DriverDialog({
   action,
   userId,
@@ -39,7 +42,12 @@ export function DriverDialog({
   const picker = useDriverPicker({ userId, orderId: order.id, refusal });
   const id = useId();
   const searchRef = useRef<HTMLInputElement>(null);
+  const [reason, setReason] = useState("");
   const { confirmable, pagination } = picker;
+  const isReplacing = action === "replace-driver";
+  const currentDriver = isReplacing ? order.deliveryAttempts.at(-1)?.driver : undefined;
+  // The same rules the API checks it with
+  const reasonProblem = optionalReasonSchema.safeParse(reason).error?.issues[0]?.code;
   const isLoadingDrivers = picker.isFetching || picker.isWaiting;
 
   function getStatus() {
@@ -61,9 +69,18 @@ export function DriverDialog({
 
       {/* What is being saved shouldn't change on the screen */}
       <div inert={isPending} className="flex min-w-0 flex-col gap-4">
+        {currentDriver && (
+          <dl className="rounded-lg bg-background p-2.5 text-xs text-muted-foreground">
+            <dt>{t("drivers.currentDriver")}</dt>
+            <dd className="text-sm font-bold wrap-anywhere text-foreground">
+              <bdi>{currentDriver.name}</bdi> · <span dir="ltr">{getDriverCode(currentDriver.number)}</span>
+            </dd>
+          </dl>
+        )}
+
         <div className="flex flex-col gap-2">
           <Label id={`${id}-label`} htmlFor={`${id}-search`}>
-            {t("drivers.search")}
+            {t(isReplacing ? "drivers.searchReplacement" : "drivers.search")}
           </Label>
           <InputGroup>
             <InputGroupInput
@@ -99,13 +116,28 @@ export function DriverDialog({
           {getStatus()}
         </p>
 
-        <DriverList picker={picker} labelId={`${id}-label`} />
+        <DriverList picker={picker} labelId={`${id}-label`} currentDriverId={currentDriver?.id} />
+
+        {isReplacing && (
+          <OrderReasonField
+            label={t("optionalReason")}
+            length={reason.trim().length}
+            problem={reasonProblem}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            placeholder={t("dialogs.replace-driver.placeholder")}
+          />
+        )}
       </div>
 
       <Alert variant="info" role="note">
         <TriangleAlert aria-hidden="true" />
-        <AlertTitle>{t("drivers.noteTitle")}</AlertTitle>
-        <AlertDescription>{t("drivers.note")}</AlertDescription>
+        <AlertTitle>
+          {t(isReplacing ? "dialogs.replace-driver.noteTitle" : "drivers.noteTitle")}
+        </AlertTitle>
+        <AlertDescription>
+          {t(isReplacing ? "dialogs.replace-driver.note" : "drivers.note")}
+        </AlertDescription>
       </Alert>
 
       <ErrorBox error={error ?? (picker.wasDropped ? t("drivers.dropped") : undefined)} />
@@ -118,10 +150,13 @@ export function DriverDialog({
         ) : (
           <Button
             loading={isPending}
-            disabled={isPending || !confirmable}
+            disabled={isPending || !confirmable || !!reasonProblem}
             // The focus stays on it while saving, and when the driver was refused
             focusableWhenDisabled
-            onClick={() => confirmable && onConfirm(confirmable.id)}
+            onClick={() => {
+              if (!confirmable || reasonProblem) return;
+              onConfirm(confirmable.id, reason.trim() || undefined);
+            }}
           >
             {!isPending && <Truck aria-hidden="true" />}
             {t(`dialogs.${action}.confirm`)}

@@ -39,16 +39,13 @@ test("authentication and account status are checked before parameters", async ()
     }
 });
 
-test("cookie, bearer and multi-role customers can see their own orders", async () => {
-    const multi = await signUp({ role: "admin,user" });
-    for (const [user, own] of [[customer, order], [multi, await addOrder(multi.id)]]) {
-        for (const headers of [user.cookie, user.bearer]) {
-            const { status, body } = await read(own.id, headers);
-            assert.equal(status, 200);
-            assert.equal(body.success, true);
-            assert.equal(body.data.id, own.id);
-            assert.equal(body.data.number, own.number);
-        }
+test("customers can see their own orders with the cookie or a Bearer token", async () => {
+    for (const headers of [customer.cookie, customer.bearer]) {
+        const { status, body } = await read(order.id, headers);
+        assert.equal(status, 200);
+        assert.equal(body.success, true);
+        assert.equal(body.data.id, order.id);
+        assert.equal(body.data.number, order.number);
     }
 });
 

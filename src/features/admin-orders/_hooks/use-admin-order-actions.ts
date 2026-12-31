@@ -6,8 +6,10 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
+import { adminDriversKeys } from "@/features/admin-drivers/_utils/admin-drivers-query.utils";
 import { sendOrderAction } from "../_services/admin-orders-client.service";
 import type { OrderActionRequest } from "../_types/admin-order-actions.types";
+import type { ReplacedDriverResult } from "../_types/admin-order-drivers.types";
 import { isDriverAction } from "../_utils/admin-order-actions.utils";
 import {
   adminOrdersKeys,
@@ -37,6 +39,26 @@ export const adminOrderActionOptions = (
       client.invalidateQueries({ queryKey: adminOrdersKeys.lists(userId) }),
     ]);
 
+  // These drivers' counts and deliveries changed, and the list shows the counts
+  const refreshDrivers = (driverIds: string[]) => {
+    client.invalidateQueries({ queryKey: adminDriversKeys.lists(userId) });
+    for (const driverId of driverIds) {
+      client.invalidateQueries({ queryKey: adminDriversKeys.detail(userId, driverId) });
+      client.invalidateQueries({ queryKey: adminDriversKeys.allHistory(userId, driverId) });
+    }
+  };
+
+  // What an action leaves old on the drivers' pages
+  const refreshAfter = (request: OrderActionRequest, previousDriverId?: string) => {
+    if ("driverId" in request) {
+      refreshDrivers([request.driverId, ...(previousDriverId ? [previousDriverId] : [])]);
+    }
+    // These two also change how an older failed attempt ended, and its driver isn't in the request
+    if (request.action === "reassign" || request.action === "close-failure") {
+      client.invalidateQueries({ queryKey: adminDriversKeys.histories(userId) });
+    }
+  };
+
   return mutationOptions({
     mutationKey,
     mutationFn: (request: OrderActionRequest) =>
@@ -50,12 +72,18 @@ export const adminOrderActionOptions = (
     // The first try could have worked, so only a person may try again
     retry: false,
     // These are awaited, so the action stays pending until the order on the screen is the new one
-    onSuccess: async (_result, { action }) => {
+    onSuccess: async (result, request) => {
+      const { action } = request;
       // The driver is busy now for every other order too. The open list is about to go away
       if (isDriverAction(action)) {
         const queryKey = adminOrdersKeys.allDriverOptions(userId);
         client.invalidateQueries({ queryKey, refetchType: "none" });
       }
+      const previousDriverId =
+        request.action === "replace-driver"
+          ? (result as ReplacedDriverResult).previousDriverId
+          : undefined;
+      refreshAfter(request, previousDriverId);
       await refresh();
     },
     onError: async (error, { action }) => {
@@ -74,7 +102,11 @@ export const adminOrderActionOptions = (
         if (query) replaceDataWithError(query, error);
         return client.invalidateQueries({ queryKey: adminOrdersKeys.lists(userId) });
       }
-      // It could have been saved even without an answer, so look at the order before another try
+      // It could have been saved even without an answer. Which drivers it touched isn't known then
+      if (isDriverAction(action) || action === "close-failure") {
+        client.invalidateQueries({ queryKey: adminDriversKeys.all(userId) });
+      }
+      // Look at the order before another try
       await refresh();
     },
   });

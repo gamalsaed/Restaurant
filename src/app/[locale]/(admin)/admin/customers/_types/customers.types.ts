@@ -21,11 +21,6 @@ export type CustomerStatisticsProps = {
   timeZone: string;
 };
 
-export type CustomersFiltersProps = Pick<
-  CustomersFiltersState,
-  "filters" | "searchInput" | "setSearchInput" | "setStatus" | "hasActiveFilters" | "clearFilters"
->;
-
 export type CustomersTableProps = {
   // undefined until they load
   customers: AdminCustomerListItem[] | undefined;
