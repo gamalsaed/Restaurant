@@ -27,6 +27,8 @@ export function AdminBreadcrumbs() {
   else if (pathname.startsWith("/admin/customers/")) innerPage = t("Customers.Details.title");
   else if (pathname.startsWith("/admin/delivery/")) innerPage = t("Drivers.Details.title");
   else if (pathname === "/admin/menu/new") innerPage = t("Products.Form.newTitle");
+  else if (pathname === "/admin/menu/new-combo") innerPage = t("Products.Combo.newTitle");
+  else if (pathname === "/admin/menu/discounts") innerPage = t("Products.Discount.pageTitle");
   else if (pathname.startsWith("/admin/menu/")) innerPage = t("Products.Form.editPage");
   else if (pathname === "/admin/reports/export") innerPage = t("Reports.Export.title");
 

@@ -1,10 +1,12 @@
 import type { ReactElement } from "react";
 import type { Control } from "react-hook-form";
+import type { useComboComponents } from "../_hooks/use-combo-components";
 import type { AdminProductsQuery, ProductData, ProductInput } from "@/shared/_schemas/admin-products.schema";
 import type { AdminCategory } from "@/shared/_types/admin-categories.types";
 import type {
   AdminProduct,
   AdminProductDetails,
+  ComponentProblem,
   ProductAction,
   ProductConflictCode,
 } from "@/shared/_types/admin-products.types";
@@ -46,6 +48,10 @@ export type ProductsTableProps = {
 export type ProductEditorProps = ProductsManagementProps & {
   // Without it, saving adds a new product
   productId?: string;
+  // Where combos live, null when the menu doesn't have it
+  combosCategory: AdminCategory | null;
+  // The new product is a combo
+  isCombo?: boolean;
 };
 
 export type ProductProblemCode = ProductConflictCode | "IMAGE_FAILED" | "IMAGE_UPLOADS_OFF";
@@ -56,11 +62,78 @@ export type ProductSave = {
   // A picture from the admin's device, uploaded with the save. It wins over the typed address
   photo?: Blob;
   isPublishing: boolean;
+  // What the items of the combo cost one by one, as the admin sees it. Null when one price is unknown
+  comboTotal?: number | null;
+};
+
+// The only two things the discounts page changes
+export type DiscountChange = { discountPercent: number | null; clearDiscountDates?: true };
+
+export type DiscountFieldsProps = {
+  // Not a number when something else was typed
+  value: number | null;
+  onChange: (value: number | null) => void;
+  // Forgets the saved dates
+  startsNow: boolean;
+  onStartsNowChange: (startsNow: boolean) => void;
+  product?: AdminProduct;
+  // The prices before the discount. Null when nobody knows it
+  offers: { name?: string; price: number | null }[];
+  isPerKilo: boolean;
+  currency: string;
+  // Without it, a saved discount can only be removed
+  canSet?: boolean;
+  isDisabled?: boolean;
+  // Removes it right away. Without it, removing waits for the form's own save
+  onRemove?: () => void;
+};
+
+export type ProductDiscountProps = {
+  control: Control<ProductInput, unknown, ProductData>;
+  product?: AdminProductDetails;
+  currency: string;
+};
+
+export type DiscountSheetProps = ProductsManagementProps & {
+  productId: string;
+  onClose: () => void;
+};
+
+export type ComboLine = {
+  productId: string;
+  variantId: string | null;
+  quantity: number;
+  // Undefined while it loads
+  product: AdminProduct | undefined;
+  // For one, with its own discount
+  price: number | null;
+  problem: ComponentProblem | null;
+};
+
+type ComboItem = ProductInput["comboItems"][number];
+
+export type ComboItemsProps = ProductsManagementProps & {
+  // In the order the customer sees them
+  value: ComboItem[];
+  onChange: (items: ComboItem[]) => void;
+  components: ReturnType<typeof useComboComponents>;
+  control: Control<ProductInput, unknown, ProductData>;
+  product?: AdminProductDetails;
+};
+
+export type ComboItemPickerProps = ProductsManagementProps & {
+  value: ComboItem[];
+  // Adding one that is there already means one more of it
+  onAdd: (item: ComboItem) => void;
+  comboId?: string;
+  // Customers can order it, so what isn't ready can't be added
+  isPublished: boolean;
+  onClose: () => void;
 };
 
 // Something the publish button waits for. The index is the place of a choice
 export type RequiredField = {
-  field: Exclude<keyof ProductInput, "kind" | "isAvailable" | "isFeatured"> | "choice" | "choiceName" | "choicePrice";
+  field: Exclude<keyof ProductInput, "kind" | "isAvailable" | "isFeatured" | "clearDiscountDates"> | "choice" | "choiceName" | "choicePrice";
   index?: number;
 };
 
@@ -69,6 +142,8 @@ export type ProductFormProps = {
   product?: AdminProductDetails;
   userId: string;
   currency: string;
+  combosCategory: AdminCategory | null;
+  isCombo: boolean;
   // Where cancel goes, with the list's filters
   listHref: string;
   onSave: (save: ProductSave) => void;
@@ -98,7 +173,9 @@ export type ProductExtrasProps = {
   currency: string;
 };
 
+// The items of a combo use it too
 export type ExtrasOrderProps = {
+  title?: string;
   items: { id: string; name: string }[];
   onChange: (ids: string[]) => void;
 };
@@ -134,6 +211,8 @@ export type ProductSaveProps = Pick<
   control: Control<ProductInput, unknown, ProductData>;
   // Reads what is typed now, by the form's own rules
   validate: (values: ProductInput) => { data?: ProductData; invalid: PropertyKey[][] };
+  // What the form started with
+  initial: ProductInput;
   hasPhoto: boolean;
   isCategoryActive: (id: string) => boolean;
   isBusy: boolean;
@@ -141,7 +220,7 @@ export type ProductSaveProps = Pick<
 };
 
 export type ProductActionsProps = Pick<ProductFormProps, "currency" | "onAction" | "action"> & {
-  product: AdminProduct;
+  product: AdminProductDetails;
   isSaving: boolean;
   // Something typed isn't saved yet
   isDirty: boolean;

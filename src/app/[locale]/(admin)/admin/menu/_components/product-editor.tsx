@@ -17,10 +17,11 @@ import { useProductFormat } from "../_hooks/use-product-format";
 import { useProduct, useProductAction, useSaveProduct } from "../_hooks/use-products";
 import type { ProductEditorProps, ProductSave, SavedProductProps } from "../_types/products.types";
 import { getPriceSummary, getProblem, getProductHref, getProductsHref, productsUrlParsers } from "../_utils/products.utils";
+import { ComboCategoryNotice } from "./combo-category-notice";
 import { ProductPriceBadge, ProductStatusBadges } from "./product-badges";
 import { ProductForm } from "./product-form";
 
-const doneMessages = { "verify-price": "verified", publish: "published", archive: "archived" } as const;
+const doneMessages = { "verify-price": "verified", publish: "published", archive: "archived", reactivate: "reactivated", "keep-off": "keptOff" } as const;
 
 // The form with the focus goes away, so the keyboard continues from here
 const focusTitle = (title: HTMLElement | null) => title?.focus();
@@ -59,7 +60,7 @@ function SavedProduct({ product, listHref, productHref }: SavedProductProps) {
   );
 }
 
-export function ProductEditor({ userId, currency, productId }: ProductEditorProps) {
+export function ProductEditor({ userId, currency, productId, combosCategory, isCombo = false }: ProductEditorProps) {
   const t = useTranslations("Admin.Products");
   const { getName } = useProductFormat(currency);
   // The list's filters, they came along in the URL
@@ -151,12 +152,15 @@ export function ProductEditor({ userId, currency, productId }: ProductEditorProp
         </Alert>
       );
     }
+    if (isCombo && !combosCategory?.isActive) return <ComboCategoryNotice isOff={!!combosCategory} />;
     return (
       <ProductForm
         key={visit}
         product={product}
         userId={userId}
         currency={currency}
+        combosCategory={combosCategory}
+        isCombo={product ? product.kind === "COMBO" : isCombo}
         listHref={getProductsHref(url)}
         onSave={saveProduct}
         saving={save.isPending ? (save.variables.isPublishing ? "publish" : "save") : undefined}
@@ -174,7 +178,9 @@ export function ProductEditor({ userId, currency, productId }: ProductEditorProp
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 ref={title} tabIndex={-1} className="text-2xl leading-9 font-bold wrap-anywhere outline-none">
-            {product ? t("Form.editTitle", { name: getName(product) }) : t(productId ? "Form.editPage" : "Form.newTitle")}
+            {product
+              ? t("Form.editTitle", { name: getName(product) })
+              : t(productId ? "Form.editPage" : isCombo ? "Combo.newTitle" : "Form.newTitle")}
           </h1>
           {product ? (
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">

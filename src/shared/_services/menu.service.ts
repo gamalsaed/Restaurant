@@ -3,6 +3,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
 import { categoryOrder } from "./admin-categories.service";
+import { comboItemsSelect, getMissingComponents } from "./product-combo.service";
 
 const categorySelect = { slug: true, nameAr: true, nameEn: true } satisfies Prisma.CategorySelect;
 
@@ -21,6 +22,8 @@ const productSelect = {
   status: true,
   isAvailable: true,
   isFeatured: true,
+  comboStop: true,
+  comboItems: comboItemsSelect,
   discountPercent: true,
   discountStartsAt: true,
   discountEndsAt: true,
@@ -68,12 +71,28 @@ function toMenuProduct({
   isAvailable,
   variants,
   allowedExtras,
+  comboStop,
+  comboItems,
   ...product
 }: ProductRow) {
   return {
     ...product,
     basePrice: basePrice?.toNumber() ?? null,
-    isAvailable: status === "PUBLISHED" && isAvailable,
+    // A stopped combo waits for an admin. One with a missing item is refused even if nothing stopped it yet
+    isAvailable:
+      status === "PUBLISHED" && isAvailable && !comboStop && getMissingComponents(comboItems).length === 0,
+    comboItems: comboItems.map(({ quantity, product: { nameAr, nameEn, ...item }, variant, variantId }) => ({
+      nameAr,
+      nameEn,
+      variantNameAr: variant?.nameAr ?? null,
+      variantNameEn: variant?.nameEn ?? null,
+      quantity,
+      // Before the discount of its own
+      price: (item.variants.find(({ id }) => id === variantId)?.price ?? item.basePrice)?.toNumber() ?? null,
+      discountPercent: item.discountPercent,
+      discountStartsAt: item.discountStartsAt,
+      discountEndsAt: item.discountEndsAt,
+    })),
     // Only these are priced by choice, checkout refuses a choice on the others
     variants:
       product.pricingType === "VARIANT"

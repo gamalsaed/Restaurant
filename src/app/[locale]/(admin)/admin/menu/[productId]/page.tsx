@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getRestaurantSettings } from "@/features/admin-orders/_services/restaurant-settings.service";
+import { getCombosCategory } from "@/shared/_services/admin-categories.service";
 import { getAdmin } from "../../../_services/admin.service";
 import { ProductEditor } from "../_components/product-editor";
 
@@ -26,5 +27,5 @@ export default function ProductPage({ params }: PageProps<"/[locale]/admin/menu/
 async function Product({ productId }: { productId: string }) {
   const { id } = await getAdmin();
   const { currency } = await getRestaurantSettings();
-  return <ProductEditor key={productId} productId={productId} userId={id} currency={currency} />;
+  return <ProductEditor key={productId} productId={productId} userId={id} currency={currency} combosCategory={await getCombosCategory()} />;
 }

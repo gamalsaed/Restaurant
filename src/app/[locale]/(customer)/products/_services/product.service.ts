@@ -11,8 +11,9 @@ const getImage = (url: string | null) => (url && (/^\/(?!\/)/.test(url) || isPro
 async function getMenuProducts(isActive = true): Promise<Product[]> {
     const rows = await findMenuProducts({ status: "PUBLISHED", isAvailable: true, category: { isActive } });
 
+    // The database can't tell that an item of a combo is missing, so that is checked here.
     // Field by field, because all of this reaches the browser
-    return rows.map((row) => ({
+    return rows.filter((row) => row.isAvailable).map((row) => ({
         slug: row.slug,
         nameAr: row.nameAr,
         nameEn: row.nameEn,
@@ -30,6 +31,7 @@ async function getMenuProducts(isActive = true): Promise<Product[]> {
         discountStartsAt: row.discountStartsAt,
         discountEndsAt: row.discountEndsAt,
         category: { slug: row.category.slug },
+        comboItems: row.comboItems,
         variants: row.variants.map((variant) => ({
             id: variant.id,
             nameAr: variant.nameAr,

@@ -19,16 +19,21 @@ import {
   fetchProducts,
   linkExtraToAll,
   runProductAction,
+  saveDiscount,
   saveProduct,
 } from "../_services/products-client.service";
-import type { ProductSave } from "../_types/products.types";
+import type { DiscountChange, ProductSave } from "../_types/products.types";
+import { componentsKey } from "./use-combo-components";
 
 // userId is in every key so two accounts on one browser never share data.
 // hideDataOnAccessError needs them to start with "admin" and the userId
 const listsKey = (userId: string) => ["admin", userId, "products", "list"] as const;
 
 const isSameListExceptPage = (a: AdminProductsQuery, b: AdminProductsQuery) =>
-  a.search === b.search && a.categoryId === b.categoryId && a.availability === b.availability;
+  a.search === b.search &&
+  a.type === b.type &&
+  a.categoryId === b.categoryId &&
+  a.availability === b.availability;
 
 export const productsOptions = (userId: string, query: AdminProductsQuery) =>
   queryOptions({
@@ -95,6 +100,7 @@ function changeOptions<T>(
     onSettled: () => {
       void client.invalidateQueries({ queryKey: listsKey(userId) });
       void client.invalidateQueries({ queryKey: extrasOptions(userId).queryKey });
+      void client.invalidateQueries({ queryKey: componentsKey(userId) });
       void client.invalidateQueries({ queryKey: ["admin", userId, "categories"] });
     },
   });
@@ -113,6 +119,20 @@ export const productActionOptions = (client: QueryClient, userId: string, opened
     },
     opened,
   );
+
+export const discountOptions = (client: QueryClient, userId: string, opened?: AdminProductDetails) =>
+  changeOptions(
+    client,
+    userId,
+    async (change: DiscountChange) => {
+      if (!opened) throw new Error("No product is open");
+      return saveDiscount(change, opened);
+    },
+    opened,
+  );
+
+export const useSaveDiscount = (userId: string, opened?: AdminProductDetails) =>
+  useMutation(discountOptions(useQueryClient(), userId, opened));
 
 export const useSaveProduct = (userId: string, opened?: AdminProductDetails) =>
   useMutation(saveProductOptions(useQueryClient(), userId, opened));

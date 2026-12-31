@@ -1,6 +1,7 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { cn } from "cn";
+import { Package, Percent, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useQueryStates } from "nuqs";
 import { buttonVariants } from "@/components/ui/button";
@@ -12,9 +13,19 @@ export function AddProductLink() {
   const t = useTranslations("Admin.Products");
   const [url] = useQueryStates(productsUrlParsers);
   return (
-    <Link href={getProductHref("new", url)} className={buttonVariants()}>
-      <Plus aria-hidden="true" />
-      {t("add")}
-    </Link>
+    <>
+      <Link href={getProductHref("new", url)} className={buttonVariants()}>
+        <Plus aria-hidden="true" />
+        {t("add")}
+      </Link>
+      <Link href={getProductHref("new-combo", url)} className={cn(buttonVariants({ variant: "outline" }))}>
+        <Package aria-hidden="true" />
+        {t("addCombo")}
+      </Link>
+      <Link href={getProductHref("discounts", url)} className={cn(buttonVariants({ variant: "outline" }))}>
+        <Percent aria-hidden="true" />
+        {t("addDiscount")}
+      </Link>
+    </>
   );
 }

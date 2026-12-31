@@ -11,10 +11,11 @@ import {
 
 const searchDelay = 400;
 
-// Call it once per page and pass the values down, because each call has its own search text
-export function useProductsFilters() {
+// Call it once per page and pass the values down, because each call has its own search text.
+// urlKeys: other names in the link, for a page that also carries the menu's filters
+export function useProductsFilters(urlKeys?: Record<keyof ProductsUrlState, string>) {
   // Back should undo a filter or a page change, so they are pushed
-  const [url, setUrl] = useQueryStates(productsUrlParsers, { history: "push" });
+  const [url, setUrl] = useQueryStates(productsUrlParsers, { history: "push", urlKeys });
 
   // Not in the URL, the same as the orders list
   const [searchInput, setInput] = useState("");
@@ -45,6 +46,8 @@ export function useProductsFilters() {
     filters,
     searchInput,
     setSearchInput: (value: string) => setInput(value.slice(0, maxSearchLength)),
+    // The old category may have nothing of the new type
+    setType: (type: AdminProductsQuery["type"]) => updateList({ type: type ?? null, categoryId: null }),
     setCategoryId: (id: string | undefined) => updateList({ categoryId: id ?? null }),
     setAvailability: (availability: AdminProductsQuery["availability"]) =>
       updateList({ availability: availability ?? null }),

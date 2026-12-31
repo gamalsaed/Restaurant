@@ -3409,3 +3409,93 @@ On `feat/restaurant-settings`. **Written and reviewed by reading only. Nothing w
 5. Open an older order with piasters: unchanged.
 
 Verification commands: section 41.
+
+---
+
+## 43. Discounts and combos (MDC)
+
+Branch `feat/ComboDiscountAdmin`. **Not committed. The migration has not been applied to any real database.**
+
+### Decisions
+
+- **Discount:** a whole percent from 1 to 99, on the product or its choices, never on extras. Omitted = untouched, `null` = the percent and its dates are removed. Refused when any price would round to zero. An old 0 or 100 stays until someone changes it.
+- **Dates:** kept with a new percent, unless the admin picks "start now". Setting dates is not part of this work.
+- **Combo:** the admin types the price and nothing changes it later. Two units or more to publish, 20 lines and 99 of each at most. Items: a fixed price product, one choice, or an add-on. Not by weight, not another combo. No new discount on a combo; an old one can only be removed.
+- **Prices of the items:** the form sends the total the admin saw. If it is different now, the save is refused (`COMBO_PRICES_CHANGED`) and the form shows the new total.
+- **Stop:** when an item of a published and available combo can't be sold, the combo stops (`comboStop = BLOCKED`) in the same transaction. When all items are back it becomes `READY`, and **only an admin** starts it again or leaves it off (`KEPT_OFF`, no more alerts).
+- **The gate:** `getMenuProducts` checks the items every time, so the menu, the cart, reorder and the order itself refuse a combo with a missing item even if the stop isn't recorded yet.
+- **Alerts:** in the admin bell, only for a page that asks with `?include=combos`. An older app gets the same feed and count as before.
+- A choice inside a combo can be turned off (the combo stops). Archiving it or its product is still refused.
+
+### Checklist
+
+| ID | State | Evidence | Next |
+| --- | --- | --- | --- |
+| 01 Rules, schema, migration | verified | `combo-stop-migration` (old notifications and combo unchanged), `combo-stop` | Apply it, see release |
+| 02 Menu header | verified | `admin-offers-ui`, browser | |
+| 03 Discounts page and sheet | verified | `admin-offers`, `admin-offers-ui`, browser: stale copy, double click, cancel | |
+| 04 Discount in the product form | verified | same, browser: undo, expired session | |
+| 05 Combo rules on the server | verified | `admin-offers` | |
+| 06 Automatic stop and decision | verified | `combo-stop` | |
+| 07 Combo editor, picker, stop panel, bell | verified | `admin-offers-ui`, browser: price conflict, reactivate | |
+| 08 Customer: contents, saving, stale carts | verified | `admin-offers-ui`, `combo-stop`, browser | |
+| 09 Languages, sizes, permissions | verified | Arabic and English at 360, 390, 414, 768, 1440: no sideways scroll. 401 and 403 for each role, cookie and Bearer | |
+| 10 Full checks | **3 tests failing** | Full run: 1154 of 1158. One fixed in the code. Three are `admin-order-actions.test.mjs:108`, which lists every column of a notification and doesn't know the new `comboEventId: null` | Add that column to the expected row, needs the owner's yes because it is an Orders test |
+
+### Release order
+
+1. Read only, before anything: combos on sale with a missing item. They close as soon as the new code runs.
+
+   ```sql
+   SELECT c."nameAr" AS combo, p."nameAr" AS item, v."nameAr" AS choice
+   FROM "ComboItem" i
+   JOIN "Product" c ON c.id = i."comboId"
+   JOIN "Product" p ON p.id = i."productId"
+   JOIN "Category" g ON g.id = p."categoryId"
+   LEFT JOIN "ProductVariant" v ON v.id = i."variantId"
+   WHERE c.status = 'PUBLISHED' AND c."isAvailable"
+     AND (p.status <> 'PUBLISHED' OR NOT p."isAvailable" OR NOT g."isActive" OR p."pricingType" = 'WEIGHT'
+       OR (p."pricingType" = 'VARIANT' AND (v.id IS NULL OR NOT v."isAvailable" OR v."archivedAt" IS NOT NULL OR NOT v."priceVerified" OR v.price IS NULL))
+       OR (p."pricingType" = 'FIXED' AND (NOT p."priceVerified" OR p."basePrice" IS NULL)));
+   ```
+
+2. `npx prisma migrate deploy`. It only adds. The old code keeps working on it.
+3. Deploy the code. **The new code doesn't work before step 2**, the menu included.
+
+**Going back:** the old code ignores `comboStop`, so first turn off the stopped combos (`UPDATE "Product" SET "isAvailable" = false WHERE "comboStop" IS NOT NULL`), then put the old code back and leave the new columns. PostgreSQL can't drop enum values.
+
+### Limits
+
+- An order saves the name and price of a combo, not what was in it.
+- A change made straight in the database is recorded as a stop only with the next change to that product. The gate blocks the combo meanwhile.
+- Combos need an active category with the slug `combos`. The dashboard can add one (English name "Combos") but can't turn a category on yet.
+- A combo without a photo leaves an empty area on the home card. It was like that before.
+- `a picture that doesn't open` in `admin-product-options.test.mjs` can fail by chance: its random picture sometimes still opens.
+
+### Follow-up: availability filter and recovery alerts (MDC-FIX, 2026-12-31)
+
+**Implemented, nothing was run. Verification pending ChatGPT review.** No schema, migration or package change, and no saved row is rewritten. The checks in the table above are from before this.
+
+| ID | State | What changed |
+| --- | --- | --- |
+| FIX-01 Filter | implemented | `getAdminProducts` read only the admin's switch. A published combo that is stopped (`BLOCKED`, `READY`, `KEPT_OFF`), or misses an item without a recorded stop, is now "unavailable". It uses `getMissingComponents`, the menu's own rule, before counting and paging, in one snapshot. Other products and drafts still go by the switch |
+| FIX-02 What came back | implemented | A combo alert can have `recovery: { items, isBack }`: what the event before it missed and this one doesn't. One query for the whole page of alerts. `components` still means "missing then" |
+| FIX-03 Texts | implemented | Same words in the list and the pop-up, Arabic and English. Only the current alert asks to start the combo |
+| FIX-04 Tests | written, not run | `combo-stop` (11 new), `admin-offers-ui` (1 new). No old assertion changed |
+
+- **"Back" or "no longer missing":** nothing saved says if an item was restocked or taken out of the combo. An alert says "back" only when the item is still in the combo and the combo wasn't edited after the event. So editing a combo later turns "back" into "no longer missing" in its older alerts.
+- `isAvailable` in the API and the editor is still the admin's own switch, and the badges didn't change. A combo that misses an item without a recorded stop is listed as unavailable without a badge, its own page says why.
+- The filter reads the items of every combo on sale that matches the search and category, not only one page.
+- The combo's own name in an alert is today's name, the names of its items are from that moment.
+- Row 10 above: the three expected rows in `admin-order-actions.test.mjs` now have `comboEventId: null`. Not run since.
+
+### Follow-up: type tabs in menu management (2026-12-31)
+
+**Implemented, nothing was run. Verification pending ChatGPT review.** No schema, migration or package change.
+
+- `/admin/menu` has tabs above the list: all, products, extras, combos, discounts. The choice is `?type=` in the link and in `GET /api/admin/products`, and it is applied before counting and paging.
+- Every product is in exactly one of products, extras and combos. `isComboWhere` sits next to `isCombo` and has to stay the same rule.
+- Discounts is every product with a saved discount, also one that starts later or is over. Such a product is in its own type too.
+- Changing the tab clears the category. "Clear filters" keeps the tab. The discounts page has no tabs.
+- A saved discount has a column of its own in every tab, and a line of its own on the phone card: the percent, and if it is on, not started or over. The price there is still the one before the discount.
+- Tests written, not run: one in `admin-products`, two in `admin-products-ui`.

@@ -11,6 +11,7 @@ import { DataTable } from "@/shared/components/data-table/data-table";
 import { useProductFormat } from "../_hooks/use-product-format";
 import type { ProductsTableProps } from "../_types/products.types";
 import { getPriceSummary } from "../_utils/products.utils";
+import { DiscountStatus } from "./discount-fields";
 import { ProductPriceBadge } from "./product-badges";
 
 const column = createColumnHelper<DataTableFeatures, AdminProduct>();
@@ -19,6 +20,8 @@ const draftClassName = "bg-muted/60 text-muted-foreground";
 
 // Published, but customers don't see it. A draft is faded already
 const isHidden = ({ status, isAvailable }: AdminProduct) => status === "PUBLISHED" && !isAvailable;
+
+const isStopped = ({ status, comboStop }: AdminProduct) => status === "PUBLISHED" && comboStop !== null;
 
 function LongText({ children }: { children: string }) {
   return (
@@ -49,6 +52,11 @@ function Price({ product, currency }: { product: AdminProduct; currency: string 
       {!getPriceSummary(product).isVerified && <ProductPriceBadge product={product} />}
     </span>
   );
+}
+
+// The dates are too long for a column, the product's page has them
+function Discount({ product }: { product: AdminProduct }) {
+  return product.discountPercent === null ? "—" : <DiscountStatus product={product} showDates={false} />;
 }
 
 function Options({ product, currency }: { product: AdminProduct; currency: string }) {
@@ -84,6 +92,7 @@ export function ProductsTable({
 }: ProductsTableProps) {
   const t = useTranslations("Admin.Products.Table");
   const tBadges = useTranslations("Admin.Products.Badges");
+  const tDiscount = useTranslations("Admin.Products.Discount");
 
   const columns = useMemo(
     () =>
@@ -107,6 +116,7 @@ export function ProductsTable({
                 </Badge>
               )}
               {isHidden(product) && <Badge variant="outline">{tBadges("unavailable")}</Badge>}
+              {isStopped(product) && <Badge variant="warning">{tBadges("comboStopped")}</Badge>}
             </div>
           ),
         }),
@@ -128,6 +138,10 @@ export function ProductsTable({
           header: t("price"),
           cell: ({ row: { original: product } }) => <Price product={product} currency={currency} />,
         }),
+        column.accessor("discountPercent", {
+          header: tDiscount("title"),
+          cell: ({ row: { original: product } }) => <Discount product={product} />,
+        }),
         column.accessor("isFeatured", {
           header: t("featured"),
           cell: ({ getValue }) => t(getValue() ? "yes" : "no"),
@@ -139,7 +153,7 @@ export function ProductsTable({
           cell: ({ row: { original: product } }) => <ViewLink product={product} href={getHref(product.id)} />,
         }),
       ]),
-    [t, tBadges, currency, getHref],
+    [t, tBadges, tDiscount, currency, getHref],
   );
 
   function getEmptyMessage() {
@@ -187,6 +201,11 @@ export function ProductsTable({
               {tBadges("unavailable")}
             </Badge>
           )}
+          {isStopped(product) && (
+            <Badge variant="warning" className="self-start">
+              {tBadges("comboStopped")}
+            </Badge>
+          )}
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 *:[dt]:text-muted-foreground">
             <dt>{t("sku")}</dt>
             <dd>
@@ -203,6 +222,10 @@ export function ProductsTable({
             <dt>{t("price")}</dt>
             <dd>
               <Price product={product} currency={currency} />
+            </dd>
+            <dt>{tDiscount("title")}</dt>
+            <dd>
+              <Discount product={product} />
             </dd>
             <dt>{t("featured")}</dt>
             <dd>{t(product.isFeatured ? "yes" : "no")}</dd>

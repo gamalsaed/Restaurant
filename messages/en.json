@@ -120,7 +120,12 @@
     "decrease": "Decrease quantity",
     "total": "Total: EGP {total, number}",
     "addToCart": "Add to cart",
-    "saveChanges": "Save changes"
+    "saveChanges": "Save changes",
+    "combo": {
+      "contents": "In this combo",
+      "item": "{quantity, number} × {name}",
+      "saving": "{total, number} EGP separately, save {saving, number} EGP"
+    }
   },
   "CartPage": {
     "metaTitle": "Cart | El Beida Abu Shahd",
@@ -582,7 +587,7 @@
     "openMenu": "Open menu"
   },
   "Notifications": {
-    "adminEmpty": "New order notifications will appear here.",
+    "adminEmpty": "New order and combo alerts will show here.",
     "adminNewOrder": {
       "title": "New order received",
       "description": "Open order <bdi>#{number}</bdi> to review the details."
@@ -632,6 +637,34 @@
       "ASSIGNMENT_UPDATED": {
         "title": "Your driver changed",
         "description": "Another driver is bringing order <bdi>#B-{number}</bdi> now."
+      }
+    },
+    "combo": {
+      "review": "Review combo",
+      "over": "Over, nothing to decide",
+      "COMBO_STOPPED": {
+        "title": "{name} stopped",
+        "description": "{state, select, now {Unavailable now} other {Was unavailable}}: {items}."
+      },
+      "COMBO_PARTLY_RECOVERED": {
+        "title": "{name} {state, select, now {is still stopped} other {was still stopped}}",
+        "description": "{state, select, now {Still missing: {items}. The combo is still stopped.} other {Was still missing: {items}.}}"
+      },
+      "COMBO_READY": {
+        "title": "{name} {state, select, now {is ready for review} other {was ready for review}}",
+        "description": "{state, select, now {All items of {name} are available. The combo is still stopped. Do you want to start it again?} other {All items of {name} were available then.}}"
+      },
+      "back": "Available again: {items}.",
+      "notMissing": "No longer missing: {items}.",
+      "reasons": {
+        "NOT_ALLOWED": "can't be in a combo",
+        "ARCHIVED": "archived",
+        "NOT_PUBLISHED": "not published",
+        "UNAVAILABLE": "unavailable",
+        "CATEGORY_OFF": "its category is off",
+        "CHOICE_GONE": "the choice is gone",
+        "CHOICE_UNAVAILABLE": "the choice is unavailable",
+        "NO_PRICE": "its price isn't confirmed"
       }
     }
   },
@@ -1216,7 +1249,8 @@
         "FIXED": "Fixed price",
         "ADDON": "Fixed add-on",
         "WEIGHT": "By the kilo",
-        "OTHER": "Other choices"
+        "OTHER": "Other choices",
+        "COMBO": "Combo"
       },
       "Badges": {
         "draft": "Draft",
@@ -1225,7 +1259,16 @@
         "unavailable": "Unavailable",
         "priceVerified": "Price confirmed",
         "pricePending": "Needs checking",
-        "categoryOff": "Inactive"
+        "categoryOff": "Inactive",
+        "comboStopped": "Combo stopped"
+      },
+      "Types": {
+        "label": "Product type",
+        "all": "All",
+        "products": "Products",
+        "extras": "Extras",
+        "combos": "Combos",
+        "discounts": "Discounts"
       },
       "Filters": {
         "label": "Product filters",
@@ -1309,7 +1352,10 @@
         "kindText": "The new type clears the prices, choices or extras you entered that don't fit it.",
         "kindConfirm": "Change type",
         "kindCancel": "Keep this type",
-        "orderHint": "1 is the first product in its category, and the others move down. A number past the end means last."
+        "orderHint": "1 is the first product in its category, and the others move down. A number past the end means last.",
+        "comboPrice": "Combo price ({currency})",
+        "invalidDiscount": "Enter a whole number from 1 to 99",
+        "invalidQuantity": "Enter a whole quantity from 1 to 99"
       },
       "Saved": {
         "title": "Product saved as a draft",
@@ -1341,7 +1387,9 @@
         "confirmArchive": "Archive",
         "cancel": "Cancel",
         "verifyChoices": "Confirm these prices",
-        "unknownPrice": "Unknown price"
+        "unknownPrice": "Unknown price",
+        "reactivated": "The combo is on sale again",
+        "keptOff": "The combo stays off"
       },
       "Problems": {
         "noAccess": "You no longer have access. Please sign in again.",
@@ -1362,10 +1410,16 @@
         "PRODUCT_NEEDS_CHOICE": "Nothing was saved. An available product needs at least one available choice. Make the product itself unavailable first.",
         "CHOICES_CHANGED": "The choices of this product changed, so nothing was saved. Loading the latest version clears what you typed here.",
         "CHOICE_NAME_TAKEN": "Nothing was saved. An archived choice has this name. Add it as a new choice to bring it back.",
-        "CHOICE_IN_COMBO": "Nothing was saved. One of the choices is part of a combo. Archive the combo first.",
+        "CHOICE_IN_COMBO": "Nothing was saved. One of the choices is part of a combo, so it can't be archived. Archive the combo first.",
         "EXTRA_UNAVAILABLE": "Nothing was saved. One of the extras can't be linked anymore. Remove it and try again.",
         "IMAGE_FAILED": "We couldn't upload the image, so nothing was saved. Try again or remove the image.",
-        "IMAGE_UPLOADS_OFF": "Image uploads aren't set up on this site, so nothing was saved. Remove the image, then save."
+        "IMAGE_UPLOADS_OFF": "Image uploads aren't set up on this site, so nothing was saved. Remove the image, then save.",
+        "DISCOUNT_NOT_ALLOWED": "Nothing was saved. A combo has its own price, so it can't take a discount too.",
+        "DISCOUNT_TOO_BIG": "Nothing was saved. This discount brings one of the prices to zero. Use a smaller one or check the price.",
+        "COMBO_NOT_READY": "Nothing was saved. A published combo needs at least two items.",
+        "COMBO_COMPONENT_UNAVAILABLE": "Nothing was saved. One of the items can't be sold now. Check the items.",
+        "COMBO_PRICES_CHANGED": "Nothing was saved. The prices of the items changed after you opened this page. Check the new total, then save again.",
+        "COMBO_STATE_CHANGED": "The combo changed after you opened this page, so nothing was done. Load the latest version, then decide."
       },
       "Image": {
         "preview": "Image preview",
@@ -1438,7 +1492,7 @@
         "category": "Category the extra itself shows in",
         "categoryHint": "It doesn't limit its products. You can pick it for any product in any category.",
         "dnd": {
-          "instructions": "Press Space or Enter to pick up the extra, the up and down arrows to move it, Space or Enter to drop it, or Escape to cancel.",
+          "instructions": "Press Space or Enter to pick up the item, the up and down arrows to move it, Space or Enter to drop it, or Escape to cancel.",
           "picked": "Picked up {name} from place {position, number} of {total, number}.",
           "over": "{name} is at place {position, number} of {total, number}.",
           "dropped": "{name} was dropped at place {position, number} of {total, number}.",
@@ -1469,7 +1523,9 @@
           "extraIds": "fewer extras",
           "choice": "at least one available choice",
           "choiceName": "a valid name for {name}",
-          "choicePrice": "price of {name}"
+          "choicePrice": "price of {name}",
+          "discountPercent": "a valid discount",
+          "comboItems": "at least two items in the combo, with valid quantities"
         },
         "saveDraft": "Save as draft",
         "save": "Save changes",
@@ -1479,6 +1535,116 @@
         "discardText": "Your unsaved changes will be lost.",
         "discard": "Discard changes",
         "keepEditing": "Keep editing"
+      },
+      "addCombo": "Add combo",
+      "addDiscount": "Add discount",
+      "Discount": {
+        "title": "Discount",
+        "pageTitle": "Product discounts",
+        "pageText": "Pick a product to add, change or remove its discount.",
+        "back": "Back to menu",
+        "product": "Product",
+        "add": "Add discount",
+        "edit": "Edit discount",
+        "addFor": "Add a discount to {name}",
+        "editFor": "Edit the discount of {name}",
+        "none": "No discount",
+        "comboReason": "A combo has its own price, so it takes no discount",
+        "status": {
+          "ACTIVE": "{percent, number}% off now",
+          "UPCOMING": "{percent, number}% off, not started",
+          "EXPIRED": "{percent, number}% off, ended"
+        },
+        "from": "From {date}",
+        "until": "Until {date}",
+        "percent": "Discount (%)",
+        "hint": "A whole number from 1 to 99. The original price doesn't change.",
+        "invalid": "Enter a whole number from 1 to 99",
+        "tooBig": "This discount brings one of the prices to zero",
+        "startNow": "Start now and stay on, without the old dates",
+        "preview": "Prices after the discount",
+        "before": "Before",
+        "after": "After",
+        "price": "Price",
+        "unknownPrice": "Price unknown",
+        "comboNote": "An old discount on a combo. It can only be removed.",
+        "extrasHint": "It comes off the product or its choices, not off the extras.",
+        "addonHint": "It only counts when the extra is sold alone, not with another product.",
+        "remove": "Remove discount",
+        "willRemove": "It will be removed when you save",
+        "undo": "Undo",
+        "sheetTitle": "Discount on {name}",
+        "sheetText": "Saved right away. Customers get it after you save.",
+        "close": "Close",
+        "save": "Save discount",
+        "saved": "Discount saved",
+        "removed": "Discount removed",
+        "removeTitle": "Remove the discount?",
+        "removeText": "Customers go back to the original price right away, and its dates are cleared.",
+        "discardTitle": "Discard what you typed?",
+        "discardText": "The discount isn't saved yet.",
+        "discard": "Discard changes",
+        "keep": "Go back",
+        "reload": "Load the latest version",
+        "changed": "This product was changed after you opened it, so the discount wasn't saved. Load the latest version, then save. What you typed stays."
+      },
+      "Combo": {
+        "newTitle": "Add combo",
+        "items": "What's in the combo",
+        "itemsHint": "Products with a fixed price, or one choice of a product that has choices. Products sold by weight and other combos can't be added. Prices here include each product's own discount.",
+        "empty": "No items yet",
+        "unitPrice": "{price} each",
+        "unknownPrice": "Price unknown",
+        "quantity": "Quantity of {name}",
+        "remove": "Remove {name}",
+        "loadError": "We couldn't load some of the products.",
+        "retry": "Try again",
+        "addItem": "Add an item",
+        "order": "Order customers see",
+        "total": "Total if bought separately",
+        "saving": "Customer saves",
+        "moreThanTotal": "The combo costs {amount} more than its items. Customers won't see a saving.",
+        "pickTitle": "Pick the combo's items",
+        "pickText": "Each press adds one. What can't be added shows why.",
+        "search": "Search by name or code",
+        "listError": "We couldn't load the products.",
+        "noMatches": "No matching products",
+        "inCombo": "In the combo: {count, number}",
+        "add": "Add {name}",
+        "done": "Done",
+        "close": "Close",
+        "problems": {
+          "NOT_ALLOWED": "Can't be in a combo",
+          "ARCHIVED": "Archived",
+          "NOT_PUBLISHED": "Not published",
+          "UNAVAILABLE": "Unavailable",
+          "CATEGORY_OFF": "Its category is off",
+          "CHOICE_GONE": "This choice no longer exists",
+          "CHOICE_UNAVAILABLE": "This choice is unavailable",
+          "NO_PRICE": "Its price isn't confirmed"
+        },
+        "noCategoryTitle": "There is no combos category",
+        "noCategoryText": "Customers see combos in one category of their own. Add a category with the English name Combos on the categories page, then come back.",
+        "categoryOffTitle": "The combos category is off",
+        "categoryOffText": "Combos can't be added while it's off. Turning a category on isn't possible from the dashboard yet.",
+        "openCategories": "Open categories"
+      },
+      "ComboStop": {
+        "BLOCKED": {
+          "title": "The combo is stopped: part of it is unavailable",
+          "text": "Customers can't see or order it. Once every item is back or replaced, you decide if it returns."
+        },
+        "READY": {
+          "title": "Every item is back, and the combo is still stopped",
+          "text": "It won't return until you decide."
+        },
+        "KEPT_OFF": {
+          "title": "You or another admin kept this combo off",
+          "text": "You can start it here once all its items are available."
+        },
+        "saveFirst": "Save your changes first.",
+        "reactivate": "Reactivate combo",
+        "keepOff": "Keep it off"
       }
     },
     "Drivers": {

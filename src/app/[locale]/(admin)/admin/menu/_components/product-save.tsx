@@ -14,7 +14,7 @@ import { confirmPrices, getProblem, getRequired, hasInput } from "../_utils/prod
 import { ConfirmDialog } from "./confirm-dialog";
 
 // Loading the product again is the only way out of these
-const reloadCodes = ["PRODUCT_CHANGED", "PRODUCT_ARCHIVED", "PRODUCT_KIND_LOCKED", "CHOICES_CHANGED"];
+const reloadCodes = ["PRODUCT_CHANGED", "PRODUCT_ARCHIVED", "PRODUCT_KIND_LOCKED", "CHOICES_CHANGED", "COMBO_STATE_CHANGED"];
 
 // The save buttons, and what each of them is going to do.
 // Apart from the form, because it reads every key the admin types
@@ -24,6 +24,7 @@ export function ProductSave({
   product,
   currency,
   listHref,
+  initial,
   hasPhoto,
   isCategoryActive,
   saving,
@@ -42,7 +43,7 @@ export function ProductSave({
   const values = useWatch({ control }) as ProductInput;
   const { data, invalid } = validate(values);
   const isPublished = product?.status === "PUBLISHED";
-  const hasChanges = hasPhoto || hasInput(values, product);
+  const hasChanges = hasPhoto || hasInput(values, product, initial);
   const required = getRequired(values, invalid, isCategoryActive(values.categoryId), product);
 
   function getLabel({ field, index }: RequiredField) {

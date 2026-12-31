@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import type { NotificationsPage } from "@/shared/_types/notification.types";
 import type { NotificationAudience } from "../_types/notification.types";
+import { useComboMessage } from "./use-combo-message";
 import {
   announceNotifications,
   findNewNotifications,
@@ -18,6 +19,7 @@ export function useNotificationSound(
   notifications: NotificationsPage["notifications"] | undefined,
 ) {
   const t = useTranslations("Notifications");
+  const getComboMessage = useComboMessage();
   const knownIds = useRef<Set<string>>(null);
 
   useEffect(() => {
@@ -42,6 +44,11 @@ export function useNotificationSound(
     void announceNotifications(userId, audience, arrived);
     if (audience === "admin") {
       for (const item of arrived) {
+        if ("comboId" in item) {
+          const { title, description } = getComboMessage(item);
+          toast.warning(title, { id: item.id, description });
+          continue;
+        }
         toast.info(t("adminNewOrder.title"), {
           id: item.id,
           description: t.rich("adminNewOrder.description", {
@@ -51,7 +58,7 @@ export function useNotificationSound(
         });
       }
     }
-  }, [notifications, audience, userId, t]);
+  }, [notifications, audience, userId, t, getComboMessage]);
 }
 
 function subscribe(onChange: () => void) {

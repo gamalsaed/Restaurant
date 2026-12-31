@@ -82,9 +82,9 @@ export async function saveChoices(
 
   const kept = new Set(rows.flatMap(({ row }) => row?.id ?? []));
   const archived = archivedIds.filter((id) => !kept.has(id));
-  const turnedOff = rows.flatMap(({ row, data }) => (row?.isAvailable && !data.isAvailable ? row.id : []));
+  // Turning one off is fine, the combo stops by itself then
   const inCombo = await tx.comboItem.findFirst({
-    where: { variantId: { in: [...archived, ...turnedOff] }, combo: { status: { not: "ARCHIVED" } } },
+    where: { variantId: { in: archived }, combo: { status: { not: "ARCHIVED" } } },
     select: { id: true },
   });
   if (inCombo) throw new ConflictError("CHOICE_IN_COMBO", "A combo still has this choice");
