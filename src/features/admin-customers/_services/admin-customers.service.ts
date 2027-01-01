@@ -5,6 +5,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import { isAccountBlocked, withActiveBan, withoutActiveBan } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 import { getCustomerAddresses } from "@/shared/_services/address.service";
+import { getChanges, saveAuditEvent } from "@/shared/_services/audit.service";
+import type { AuditActor } from "@/shared/_types/admin-activity.types";
 import { ConflictError, ServiceError } from "@/shared/_utils/service-error.utils";
 import type {
   AccountChange,
@@ -19,7 +21,7 @@ import type {
   UpdateAdminCustomer,
   UpdatedCustomer,
 } from "../_types/admin-customers.types";
-import { getExpectedAccount, isAllowedFrom, isSameAccount } from "../_utils/customer.utils";
+import { getCustomerCode, getExpectedAccount, isAllowedFrom, isSameAccount } from "../_utils/customer.utils";
 
 // The one rule for who customer management covers: the customer role, and no part in deliveries.
 // An account with a driver profile is left out of every list, page and action, whatever its role
@@ -234,9 +236,9 @@ export async function getAdminCustomerOrders(
 }
 
 // Changes a customer's own profile and nothing else. Orders keep the name and phone they were placed with.
-// Check requireAdminMutation before calling it, and pass that admin's id
+// Check requireAdminMutation before calling it, and pass that admin
 export async function updateAdminCustomer(
-  adminId: string,
+  admin: AuditActor,
   customerId: string,
   { expected, name, phoneNumber }: UpdateAdminCustomer,
 ): Promise<UpdatedCustomer> {
@@ -245,17 +247,31 @@ export async function updateAdminCustomer(
       // The driver profile is in another table, so hold the row while the whole "where" is checked
       await tx.$queryRaw`SELECT "id" FROM "user" WHERE "id" = ${customerId} FOR UPDATE`;
 
-      return tx.user.updateManyAndReturn({
+      const rows = await tx.user.updateManyAndReturn({
         where: {
           id: customerId,
           ...customers,
-          NOT: { id: adminId },
+          NOT: { id: admin.id },
           name: expected.name,
           phoneNumber: expected.phoneNumber,
         },
         data: { name, phoneNumber },
-        select: { id: true, name: true, phoneNumber: true, ...accountStateSelect },
+        select: { id: true, number: true, name: true, phoneNumber: true, ...accountStateSelect },
       });
+      for (const row of rows) {
+        await saveAuditEvent(tx, admin, {
+          action: "UPDATED",
+          entity: "CUSTOMER",
+          id: row.id,
+          name: getCustomerCode(row.number),
+          // The history only says that they changed
+          changes: getChanges(
+            { profileName: expected.name, phoneNumber: expected.phoneNumber },
+            { profileName: row.name, phoneNumber: row.phoneNumber },
+          ),
+        });
+      }
+      return rows;
     },
     // Has to see what was saved while we waited for the row
     { isolationLevel: "ReadCommitted" },
@@ -275,7 +291,7 @@ export async function updateAdminCustomer(
     select: { id: true, role: true },
   });
   if (!customer) throw customerNotFound();
-  if (!canManage(customer, adminId)) {
+  if (!canManage(customer, admin.id)) {
     throw new ConflictError("CUSTOMER_NOT_EDITABLE", "This account can't be edited here");
   }
   throw new ConflictError("CUSTOMER_CHANGED", "The customer was changed by someone else");
@@ -303,10 +319,17 @@ export function getAccountData(change: AccountChange): Prisma.UserUpdateInput {
   }
 }
 
+export const accountAuditActions = {
+  suspend: "SUSPENDED",
+  reactivate: "REACTIVATED",
+  archive: "ARCHIVED",
+  restore: "RESTORED",
+} as const;
+
 // Suspends, reactivates, archives or restores a customer, and signs them out everywhere.
-// Nothing is deleted but the sessions. Check requireAdminMutation before calling it, and pass that admin's id
+// Nothing is deleted but the sessions. Check requireAdminMutation before calling it, and pass that admin
 export async function changeCustomerAccount(
-  adminId: string,
+  admin: AuditActor,
   customerId: string,
   change: AccountChange,
 ): Promise<ChangedAccount> {
@@ -318,10 +341,10 @@ export async function changeCustomerAccount(
       // Read after the lock, so nothing below can be out of date
       const customer = await tx.user.findFirst({
         where: customerWithId(customerId),
-        select: { id: true, role: true, ...accountStateSelect },
+        select: { id: true, number: true, role: true, ...accountStateSelect },
       });
       if (!customer) throw customerNotFound();
-      if (!canManage(customer, adminId)) {
+      if (!canManage(customer, admin.id)) {
         throw new ConflictError("CUSTOMER_NOT_EDITABLE", "This account can't be managed here");
       }
 
@@ -350,6 +373,14 @@ export async function changeCustomerAccount(
       await tx.session.deleteMany({ where: { userId: customerId } });
 
       const { accountStatus, version } = getAccountState(updated);
+      // Without the reason, it can say something private
+      await saveAuditEvent(tx, admin, {
+        action: accountAuditActions[change.action],
+        entity: "CUSTOMER",
+        id: customerId,
+        name: getCustomerCode(customer.number),
+        changes: getChanges({ account: current.accountStatus }, { account: accountStatus }),
+      });
       return { id: updated.id, accountStatus, version };
     },
     // Each read has to see what was saved before the lock was ours

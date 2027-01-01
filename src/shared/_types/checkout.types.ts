@@ -1,5 +1,6 @@
 import type { Product } from "@/app/[locale]/(customer)/products/_types/product.types";
 import type {
+  Coupon,
   DeliveryZone,
   Order,
   OrderAddress,
@@ -26,6 +27,8 @@ export type CheckoutProduct = Pick<
   categoryNameAr: string | null;
   // Published and available
   isAvailable: boolean;
+  // A coupon doesn't apply to combos
+  isCombo: boolean;
   variants: (Pick<
     Product["variants"][number],
     "id" | "nameAr" | "nameEn" | "price" | "priceVerified" | "isAvailable"
@@ -73,9 +76,14 @@ export type CheckoutItem = Pick<
   extras: CheckoutItemExtra[];
 };
 
+export type CouponTerms = Pick<Coupon, "type" | "value" | "maxDiscount" | "minimumOrder">;
+
 export type CheckoutPrices = {
   items: CheckoutItem[];
+  // The food before the coupon
   subtotal: string;
+  // What the coupon takes off the food, "0.00" without one
+  discount: string;
   deliveryFee: string;
   total: string;
 };
@@ -111,4 +119,6 @@ export type CheckoutOptions = {
   deliveryFee?: Prisma.Decimal;
   // The saved address has to still be at every one of these
   addressVersions?: string[];
+  // From requireCoupon, which checks if it can be used at all
+  coupon?: CouponTerms;
 };

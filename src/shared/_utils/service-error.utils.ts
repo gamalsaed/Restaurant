@@ -37,7 +37,11 @@ export type OrderConflictCode =
   // The delivery fee is not the one the customer saw
   | "DELIVERY_FEE_CHANGED"
   // The saved address was edited since the customer looked at it
-  | "DELIVERY_ADDRESS_CHANGED";
+  | "DELIVERY_ADDRESS_CHANGED"
+  // The food doesn't cost what the customer saw any more
+  | "ORDER_PRICE_CHANGED"
+  // The coupon takes off another amount than the customer saw
+  | "COUPON_DISCOUNT_CHANGED";
 
 // What a customer is told about a failed delivery quote, whatever exactly went wrong
 export type DeliveryQuoteProblem =
@@ -69,8 +73,20 @@ export type DriverManageConflictCode =
   | "DRIVER_HAS_ACTIVE_DELIVERY"
   | "DRIVER_NOT_ACTIVE";
 
+// Only from a driver saving how a delivery ended. DELIVERY_ATTEMPT_CHANGED can come from there too
+export type DeliveryOutcomeConflictCode = "DELIVERY_ALREADY_RECORDED";
+
 // Only from an admin saving the restaurant settings
 export type SettingsConflictCode = "SETTINGS_CHANGED";
+
+// Only from the owner changing a staff account
+export type StaffConflictCode = "STAFF_CHANGED" | "STAFF_OWN_ACCESS";
+
+// Only from staff managing the coupons
+export type CouponAdminConflictCode = "COUPON_CHANGED" | "COUPON_CODE_TAKEN";
+
+// Only from staff saving the home page
+export type HomeConflictCode = "HOME_CHANGED";
 
 // The request is fine, but what is saved now doesn't allow it
 export class ConflictError extends Error {
@@ -83,9 +99,13 @@ export class ConflictError extends Error {
       | DriverAccountConflictCode
       | DriverEditConflictCode
       | DriverManageConflictCode
+      | DeliveryOutcomeConflictCode
       | CategoryConflictCode
       | ProductConflictCode
-      | SettingsConflictCode,
+      | SettingsConflictCode
+      | StaffConflictCode
+      | CouponAdminConflictCode
+      | HomeConflictCode,
     message: string,
   ) {
     super(message);
@@ -109,6 +129,13 @@ const checkoutMessages = {
   INVALID_QUANTITY: "The quantity is not valid",
   INVALID_CHECKOUT_TOTAL: "The total is not valid",
   ACCOUNT_NOT_ACTIVE: "This account can't place orders",
+  // One answer for a code that doesn't exist, is off, out of its dates or used up,
+  // so nobody can find out which codes exist
+  COUPON_NOT_AVAILABLE: "This coupon can't be used",
+  COUPON_ALREADY_USED: "This account has used the coupon as often as it may",
+  COUPON_MINIMUM_NOT_REACHED: "The order is below the coupon's minimum amount",
+  COUPON_NOT_APPLICABLE: "The coupon doesn't apply to anything in this order",
+  COUPON_RATE_LIMITED: "Too many wrong coupon codes, try again later",
 };
 
 export type CheckoutErrorCode = keyof typeof checkoutMessages;
@@ -120,7 +147,7 @@ export class CheckoutError extends Error {
     public readonly code: CheckoutErrorCode,
     // The place of the item in the request, so the customer can find it
     public readonly itemIndex?: number,
-    // Only when the order is too small, so the customer knows how much is needed
+    // Only when the order is too small, for the restaurant or for the coupon, so the customer knows how much is needed
     public readonly minimumOrderAmount?: string,
   ) {
     super(checkoutMessages[code]);

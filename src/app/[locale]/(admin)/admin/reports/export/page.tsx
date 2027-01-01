@@ -26,7 +26,7 @@ export default function ExportReportPage({ searchParams }: Props) {
 }
 
 async function ExportReport({ searchParams }: Pick<Props, "searchParams">) {
-  await getAdmin();
+  await getAdmin("reports.export");
   const { timeZone } = await getRestaurantSettings();
   return <ExportPreview {...buildReportPageSchema(getToday(timeZone)).parse(await searchParams)} />;
 }

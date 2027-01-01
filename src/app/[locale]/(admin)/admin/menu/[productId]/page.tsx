@@ -25,7 +25,7 @@ export default function ProductPage({ params }: PageProps<"/[locale]/admin/menu/
 }
 
 async function Product({ productId }: { productId: string }) {
-  const { id } = await getAdmin();
+  const { id } = await getAdmin("menu.manage");
   const { currency } = await getRestaurantSettings();
   return <ProductEditor key={productId} productId={productId} userId={id} currency={currency} combosCategory={await getCombosCategory()} />;
 }

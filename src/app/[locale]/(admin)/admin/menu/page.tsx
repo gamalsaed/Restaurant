@@ -46,7 +46,7 @@ export default async function MenuPage() {
 }
 
 async function Products() {
-  const { id } = await getAdmin();
+  const { id } = await getAdmin("menu.manage");
   const { currency } = await getRestaurantSettings();
   return <ProductsManagement userId={id} currency={currency} />;
 }

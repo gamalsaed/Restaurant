@@ -8,14 +8,14 @@ import type { LinkAllResponse } from "@/shared/_types/admin-products.types";
 
 type Context = RouteContext<"/api/admin/products/[productId]/link-all">;
 
-// Protected, admins only. Offers an add-on with every product. Sending it again changes nothing
+// Protected, staff with menu.manage. Offers an add-on with every product. Sending it again changes nothing
 
 async function linkAll(request: Request, { params }: Context) {
-    await requireAdminMutation();
+    const admin = await requireAdminMutation("menu.manage");
     const { productId } = productParamsSchema.parse(await params);
     const { exceptId } = linkAllSchema.parse(await readJsonBody(request));
 
-    const body: LinkAllResponse = { success: true, data: { linked: await linkExtraToAll(productId, exceptId) } };
+    const body: LinkAllResponse = { success: true, data: { linked: await linkExtraToAll(admin, productId, exceptId) } };
     // The customer menu has this tag, products included
     revalidateTag("categories", { expire: 0 });
     return Response.json(body);

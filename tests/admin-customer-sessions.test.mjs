@@ -334,16 +334,14 @@ test("customers can't be changed around the customer pages", async () => {
     assert.deepEqual([await snapshot(customer.id), await snapshot(stopped.id)], start);
 });
 
-test("they still work for drivers and other admins", async () => {
-    for (const role of ["driver", "admin"]) {
-        const { id } = await signUp({ role });
-        assert.equal((await adminApi("ban-user", { userId: id })).status, 200, role);
-        assert.equal((await row(id)).banned, true);
-        assert.equal((await adminApi("unban-user", { userId: id })).status, 200, role);
-        assert.equal((await adminApi("update-user", { userId: id, data: { name: "New Name" } })).status, 200, role);
-        const stored = await row(id);
-        assert.deepEqual([stored.banned, stored.name], [false, "New Name"]);
-    }
+test("they still work for a driver account without a profile", async () => {
+    const { id } = await signUp({ role: "driver" });
+    assert.equal((await adminApi("ban-user", { userId: id })).status, 200);
+    assert.equal((await row(id)).banned, true);
+    assert.equal((await adminApi("unban-user", { userId: id })).status, 200);
+    assert.equal((await adminApi("update-user", { userId: id, data: { name: "New Name" } })).status, 200);
+    const stored = await row(id);
+    assert.deepEqual([stored.banned, stored.name], [false, "New Name"]);
 });
 
 test("deleting users, setting passwords and impersonating are turned off", async () => {

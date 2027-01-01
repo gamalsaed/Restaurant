@@ -34,7 +34,7 @@ export default function CustomerPage({
 }
 
 async function Customer({ customerId }: { customerId: string }) {
-  const { id } = await getAdmin();
+  const { id } = await getAdmin("customers.manage");
   const { timeZone, currency } = await getRestaurantSettings();
   return (
     <CustomerDetails

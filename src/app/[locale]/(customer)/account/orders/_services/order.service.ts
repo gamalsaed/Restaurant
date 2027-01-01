@@ -36,6 +36,8 @@ export async function getCustomerOrderByNumber(customerId: string, rawNumber: st
     paymentMethod: order.paymentMethod,
     address: order.deliveryAddress?.formattedAddress ?? null,
     total: order.total.toNumber(),
+    couponCode: order.couponCode,
+    discount: order.discount.toNumber(),
     deliveryFee: order.deliveryFee.toNumber(),
     items: order.items.map((item) => ({
       id: item.id,

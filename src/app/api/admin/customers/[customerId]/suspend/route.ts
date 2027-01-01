@@ -10,17 +10,17 @@ import { handleApiError } from "@/lib/api-error";
 
 type Context = RouteContext<"/api/admin/customers/[customerId]/suspend">;
 
-// Protected, admins only
+// Protected, staff with customers.manage
 
 async function runSuspend(request: Request, { params }: Context) {
-    const { id: adminId } = await requireAdminMutation();
+    const admin = await requireAdminMutation("customers.manage");
 
     const { customerId } = adminCustomerParamsSchema.parse(await params);
     const { reason, expected } = suspendCustomerSchema.parse(await readJsonBody(request));
 
     const body: AdminCustomerAccountResponse = {
         success: true,
-        data: await changeCustomerAccount(adminId, customerId, {
+        data: await changeCustomerAccount(admin, customerId, {
             action: "suspend",
             reason,
             expected,

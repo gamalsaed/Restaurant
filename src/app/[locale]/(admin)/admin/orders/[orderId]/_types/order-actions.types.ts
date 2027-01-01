@@ -9,6 +9,7 @@ import type { AdminOrderDetails } from "@/features/admin-orders/_types/admin-ord
 export type OrderActionsProps = {
   userId: string;
   order: AdminOrderDetails;
+  canCancel: boolean;
   backHref: string;
   onRefresh: () => void;
   isRefreshing: boolean;

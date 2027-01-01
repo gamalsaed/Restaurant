@@ -25,15 +25,15 @@ export function ProductCard(props: ProductCardProps) {
     const description = (isEnglish && product.descriptionEn) || product.descriptionAr;
 
     return (
-        <Card className="h-full gap-0 py-0">
-            <div className="relative h-29.5 md:h-41.5">
+        <Card className="relative h-full gap-0 py-0 transition-colors hover:border-primary motion-reduce:transition-none">
+            <div className="relative aspect-3/2 overflow-hidden">
                 {product.imageUrl && product.imageUrl !== brokenUrl ? (
                     <Image
                         src={product.imageUrl}
                         alt=""
                         fill
                         sizes="(min-width: 768px) 33vw, 50vw"
-                        className="object-cover"
+                        className="object-cover transition-transform duration-300 motion-safe:group-hover/card:scale-105 motion-reduce:transition-none"
                         onError={() => setBrokenUrl(product.imageUrl ?? undefined)}
                     />
                 ) : (
@@ -42,7 +42,7 @@ export function ProductCard(props: ProductCardProps) {
                     </div>
                 )}
                 {product.discountPercent !== null && (
-                    <Badge className="absolute start-2.5 top-2.5">
+                    <Badge className="absolute start-2.5 top-2.5 bg-sun text-foreground">
                         {t("discount", { percent: product.discountPercent })}
                     </Badge>
                 )}
@@ -54,31 +54,35 @@ export function ProductCard(props: ProductCardProps) {
                 )}
             </div>
 
-            <div className="flex flex-1 flex-col gap-1.5 p-2.5 md:p-3.5">
-                <h3 className="text-base leading-5.75 font-bold md:text-xl md:leading-7.25">{name}</h3>
-                <p className="text-xs leading-4 text-muted-foreground md:text-[13px] md:leading-4.75">
+            <div className="flex flex-1 flex-col gap-1 p-3 md:p-4">
+                <h3 className="text-base leading-6 font-black wrap-anywhere md:text-xl md:leading-8">{name}</h3>
+                <p className="line-clamp-2 text-xs leading-4.5 text-muted-foreground md:text-[13px] md:leading-5">
                     {description}
                 </p>
 
                 {/* mt-auto lines the buttons up when descriptions differ in length */}
-                <div className="mt-auto flex flex-wrap items-center gap-1.5 text-xs leading-4 font-bold text-secondary-foreground md:min-h-6.25 md:text-[13px]">
-                    <ProductPrice product={product} />
-                </div>
+                <div className="mt-auto flex items-end justify-between gap-2 pt-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 self-center text-[13px] leading-5 font-extrabold text-primary md:text-base md:leading-6">
+                        <ProductPrice product={product} />
+                    </div>
 
-                <Link
-                    href={`/products/${product.slug}`}
-                    // Still a real link, so a new tab gets the full page
-                    onNavigate={(event) => {
-                        event.preventDefault();
-                        openProduct(product.slug);
-                    }}
-                    aria-label={t("customizeProduct", { name })}
-                    className={cn(buttonVariants({ variant: "outline" }), "w-full min-w-0")}
-                >
-                    <span className="md:hidden">{t("customizeShort")}</span>
-                    <span className="max-md:hidden">{t("customize")}</span>
-                    <Plus aria-hidden="true" className="size-4.5" />
-                </Link>
+                    <Link
+                        href={`/products/${product.slug}`}
+                        // Still a real link, so a new tab gets the full page
+                        onNavigate={(event) => {
+                            event.preventDefault();
+                            openProduct(product.slug);
+                        }}
+                        aria-label={t("customizeProduct", { name })}
+                        // after covers the whole card, so a press anywhere on it opens the product
+                        className={cn(
+                            buttonVariants({ size: "icon" }),
+                            "rounded-full after:absolute after:inset-0",
+                        )}
+                    >
+                        <Plus aria-hidden="true" className="size-5.5" />
+                    </Link>
+                </div>
             </div>
         </Card>
     );

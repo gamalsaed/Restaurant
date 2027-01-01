@@ -22,7 +22,7 @@ export default function DiscountsPage() {
 }
 
 async function Discounts() {
-  const { id } = await getAdmin();
+  const { id } = await getAdmin("menu.manage");
   const { currency } = await getRestaurantSettings();
   return <DiscountPicker userId={id} currency={currency} />;
 }

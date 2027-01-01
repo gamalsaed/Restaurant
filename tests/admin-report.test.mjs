@@ -203,10 +203,26 @@ inTest("sales are the items of delivered orders only, without the delivery fee",
     assert.deepEqual((await read("?date=2026-07-01&period=day")).sales, { day: "7.00", week: "7.00", month: "7.00" });
 });
 
+inTest("sales are after the coupon, and the discounts have their own figure", async () => {
+    const coupon = await prisma.coupon.create({ data: { code: "REPORT", type: "FIXED", value: 12, startsOn: new Date("2026-06-01"), endsOn: new Date("2026-06-30") } });
+    const used = { couponId: coupon.id, couponCode: coupon.code, discount: 12, total: 103 };
+    await deliver("2026-06-24T10:00:00Z", 100, [["مشويات", "كفتة", 100]], used);
+    await deliver("2026-06-22T10:00:00Z", 50, [["مشويات", "كفتة", 50]]);
+    // Nothing was sold here, so nothing was given away
+    await deliver("2026-06-24T10:00:00Z", 100, [["مشويات", "كفتة", 100]], { ...used, status: "CANCELLED", deliveredAt: null });
+
+    const report = await read("?date=2026-06-24&period=week");
+    assert.deepEqual(report.sales, { day: "88.00", week: "138.00", month: "138.00" });
+    assert.deepEqual(report.discounts, { day: "12.00", week: "12.00", month: "12.00" });
+    // An order's discount isn't split between its items
+    assert.deepEqual(report.categories, [{ name: "مشويات", total: "150.00" }]);
+});
+
 inTest("no recorded delivery is not the same as zero sales", async () => {
     await addOrder(customer.id, { createdAt: new Date("2026-06-24T10:00:00Z") });
     const empty = await read("?date=2026-06-24");
     assert.equal(empty.sales, null);
+    assert.equal(empty.discounts, null);
     assert.equal(empty.failures, null);
     assert.equal(empty.drivers, null);
     assert.equal(empty.statuses.find(({ status }) => status === "PENDING").orders, 1);
@@ -441,8 +457,9 @@ inTest("the file has the same numbers as the report", async () => {
         '"title","csv.to","periods.week","2026-06-27"',
         '"csv.sales","periods.day (2026-06-24 / 2026-06-24)","csv.amount (EGP)","100.00"',
         '"csv.sales","periods.month (2026-06-01 / 2026-06-30)","csv.amount (EGP)","100.00"',
-        '"categories.title","مشويات","csv.amount (EGP)","60.00"',
-        '"categories.title","قسم, ""جديد""\nآخر","csv.amount (EGP)","40.00"',
+        '"csv.sales","periods.day (2026-06-24 / 2026-06-24)","csv.discounts (EGP)","0.00"',
+        '"categories.title","مشويات","csv.amountBeforeDiscounts (EGP)","60.00"',
+        '"categories.title","قسم, ""جديد""\nآخر","csv.amountBeforeDiscounts (EGP)","40.00"',
         '"products.title","\'=1+1","csv.orders","1"',
         // 11:30 UTC is 14:30 in Cairo
         '"recent.title","#4001","csv.deliveredAt","2026-06-24 14:30"',

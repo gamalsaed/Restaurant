@@ -33,4 +33,5 @@ export const specialSounds: Record<
 > = {
   customer: {},
   admin: { NEW_ORDER: "newOrder" },
+  driver: { DRIVER_ASSIGNED: "newOrder" },
 };

@@ -21,6 +21,7 @@ const driverOptionsRoute = await load("app/api/admin/orders/[orderId]/driver-opt
 const ordersRoute = await load("app/api/orders/route.ts");
 const deliveryOptionsRoute = await load("app/api/admin/delivery-options/route.ts");
 const adminCategoriesRoute = await load("app/api/admin/categories/route.ts");
+const categoryStatusRoute = await load("app/api/admin/categories/[categoryId]/status/route.ts");
 const adminProductsRoute = await load("app/api/admin/products/route.ts");
 const adminProductRoute = await load("app/api/admin/products/[productId]/route.ts");
 const newPublishedProductRoute = await load("app/api/admin/products/publish/route.ts");
@@ -73,6 +74,8 @@ export const driverOptions = (orderId, query = "", options) =>
 export const deliveryOptions = (options) => send(deliveryOptionsRoute, "GET", "/admin/delivery-options", options);
 export const placeOrder = (options) => send(ordersRoute, "POST", "/orders", options);
 export const adminCategories = (method, query, options) => send(adminCategoriesRoute, method, `/admin/categories${query}`, options);
+export const categoryStatus = (categoryId, options) =>
+    send(categoryStatusRoute, "PATCH", `/admin/categories/${encodeURIComponent(categoryId)}/status`, { ...options, params: { categoryId } });
 export const adminProducts = (method, query, options) => send(adminProductsRoute, method, `/admin/products${query}`, options);
 export const adminProduct = (method, productId, options) =>
     send(adminProductRoute, method, `/admin/products/${encodeURIComponent(productId)}`, { ...options, params: { productId } });

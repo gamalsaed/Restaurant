@@ -10,7 +10,7 @@ export function CartSummary({ lines, children }: CartSummaryProps) {
 
   return (
     <Card className="shrink-0 gap-3 p-4 md:p-5.5">
-      <h2 className="text-[21px] leading-7.5 font-bold">{t("summary")}</h2>
+      <h2 className="text-[21px] leading-7.5 font-black">{t("summary")}</h2>
       <dl className="flex flex-col gap-3">
         {lines.map(({ item, product, unitPrice }) => (
           <div key={item.id} className="flex justify-between gap-4">
@@ -30,9 +30,9 @@ export function CartSummary({ lines, children }: CartSummaryProps) {
           <dd>{t("deliveryPending")}</dd>
         </div>
         <Separator />
-        <div className="flex justify-between gap-4 font-bold">
+        <div className="flex justify-between gap-4 text-lg leading-7 font-black">
           <dt>{t("total")}</dt>
-          <dd role="status" className="shrink-0 text-secondary-foreground">
+          <dd role="status" className="shrink-0 text-primary">
             {t("price", { price: getCartTotal(lines) })}
           </dd>
         </div>

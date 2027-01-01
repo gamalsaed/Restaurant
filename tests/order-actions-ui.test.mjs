@@ -69,7 +69,7 @@ const attempt = (data) => ({
 const failure = (resolution = null) => attempt({ status: "FAILED", failureReason: "NO_ANSWER", failureNote: "Two tries", resolution });
 const order = (data) => ({
     id: "order-1", number: 1042, status: "PENDING", createdAt: "2026-06-27T11:26:00.000Z", updatedAt: "2026-06-27T11:26:00.000Z", deliveredAt: null,
-    customer: { name: "نور", phone: "01012345678" }, deliveryAddress: null, items: [], subtotal: "130.00", deliveryFee: "34.00", total: "164.00",
+    customer: { name: "نور", phone: "01012345678" }, deliveryAddress: null, items: [], subtotal: "130.00", couponCode: null, discount: "0.00", deliveryFee: "34.00", total: "164.00",
     paymentMethod: "CASH_ON_DELIVERY", paymentStatus: "UNPAID", driver: null, deliveryAttempts: [], events: [], ...data,
 });
 const ids = { userId: "admin-1", orderId: "order-1" };
@@ -79,7 +79,7 @@ const setOrder = (data) => client.setQueryData(detailKey, { success: true, data:
 const show = (data, { locale = "en", searchParams = "" } = {}) => {
     setOrder(data);
     return intl(locale, h(QueryClientProvider, { client }, h(NuqsTestingAdapter, { searchParams },
-        h(OrderDetails, { ...ids, timeZone: "Africa/Cairo", currency: "EGP" }))));
+        h(OrderDetails, { ...ids, timeZone: "Africa/Cairo", currency: "EGP", canCancel: true }))));
 };
 const buttons = (html) => (html.match(/<button.*?<\/button>/g) ?? []).map(getText);
 
@@ -115,6 +115,14 @@ test("each status shows only the actions that make sense", () => {
     // Saved data the API would refuse
     assert.deepEqual(onTheWay(attempt(), attempt({ id: "t2" })), []);
     assert.deepEqual(onTheWay(attempt(), attempt({ id: "t2", status: "CANCELLED" })), []);
+});
+
+test("without the permission to cancel, the other actions stay", () => {
+    const actions = (data) => getOrderActions(order(data), false);
+    assert.deepEqual(actions({ status: "PENDING" }), ["accept", "reject"]);
+    assert.deepEqual(actions({ status: "IN_PROGRESS" }), ["assign"]);
+    assert.deepEqual(actions({ status: "OUT_FOR_DELIVERY", deliveryAttempts: [attempt()] }), ["replace-driver"]);
+    assert.deepEqual(actions({ status: "FAILED_DELIVERY", deliveryAttempts: [failure()] }), ["reassign"]);
 });
 
 test("the page shows those buttons in both languages, and the way back when it's over", () => {
@@ -316,7 +324,7 @@ test("an order that is gone leaves the page", async () => {
     const { data, error } = client.getQueryState(detailKey);
     assert.deepEqual([data, error.cause, gets().length], [undefined, 404, 0]);
     assert.equal(client.getQueryState(keys.list("admin-1", filters)).isInvalidated, true);
-    const html = getText(intl("en", h(QueryClientProvider, { client }, h(NuqsTestingAdapter, {}, h(OrderDetails, { ...ids, timeZone: "UTC", currency: "EGP" })))));
+    const html = getText(intl("en", h(QueryClientProvider, { client }, h(NuqsTestingAdapter, {}, h(OrderDetails, { ...ids, timeZone: "UTC", currency: "EGP", canCancel: true })))));
     assert.ok(html.includes("Order not found") && !html.includes("Reject order") && !html.includes("01012345678"));
 });
 
@@ -357,7 +365,7 @@ test("the real API, from the button's request to the new page", async () => {
         ["accept", "PENDING", "IN_PROGRESS", "ACCEPTED", "ORDER_ACCEPTED", ["Assign driver", "Cancel order"]],
         ["reject", "PENDING", "REJECTED", "REJECTED", "ORDER_REJECTED", []],
         ["cancel", "IN_PROGRESS", "CANCELLED", "CANCELLED", "ORDER_CANCELLED", []],
-        ["close-failure", "FAILED_DELIVERY", "FAILED_DELIVERY", "FAILURE_CLOSED", null, []],
+        ["close-failure", "FAILED_DELIVERY", "FAILED_DELIVERY", "FAILURE_CLOSED", "DELIVERY_REVIEW_CLOSED", []],
     ]) {
         const { id, number } = await addOrder(customer.id, { status: from, ...(from === "FAILED_DELIVERY" && { attempts: failed }) });
         const real = { userId: admin.id, orderId: id };
@@ -370,7 +378,7 @@ test("the real API, from the button's request to the new page", async () => {
         const { data } = client.getQueryData(keys.detail(admin.id, id));
         assert.deepEqual([data.status, data.events.map(({ action, reason }) => [action, reason])], [to, [[event, reason.reason ?? null]]]);
         assert.deepEqual(client.getQueryData(keys.list(admin.id, listFilters)).data.map((row) => [row.id, row.status]), [[id, to]]);
-        const html = intl("en", h(QueryClientProvider, { client }, h(NuqsTestingAdapter, {}, h(OrderDetails, { ...real, timeZone: "UTC", currency: "EGP" }))));
+        const html = intl("en", h(QueryClientProvider, { client }, h(NuqsTestingAdapter, {}, h(OrderDetails, { ...real, timeZone: "UTC", currency: "EGP", canCancel: true }))));
         assert.deepEqual(buttons(html), left);
         assert.ok(getText(html).includes("By Maryam"));
         assert.deepEqual((await prisma.notification.findMany({ where: { event: { orderId: id } } })).map((row) => [row.type, row.recipientId]), type ? [[type, customer.id]] : []);

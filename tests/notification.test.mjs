@@ -48,8 +48,9 @@ test("only customer types are listed and counted, and the others can't be marked
         "ORDER_DELIVERED",
         "DELIVERY_FAILED",
         "ASSIGNMENT_UPDATED",
+        "DELIVERY_REVIEW_CLOSED",
     ];
-    const hidden = ["DELIVERY_REVIEW_CLOSED", "DRIVER_ASSIGNED", "ASSIGNMENT_CANCELLED"];
+    const hidden = ["DRIVER_ASSIGNED", "ASSIGNMENT_CANCELLED"];
     for (const type of shown) await addNotification(user.id, order.id, type);
     for (const type of hidden) {
         const { id } = await addNotification(user.id, order.id, type);

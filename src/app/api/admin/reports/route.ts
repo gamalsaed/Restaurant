@@ -9,10 +9,10 @@ import { getAdminReport } from "@/shared/_services/admin-report.service";
 import type { AdminReportResponse } from "@/shared/_types/admin-report.types";
 import { getQueryValues } from "@/shared/_utils/admin-report.utils";
 
-// Protected, admins only
+// Protected, staff with reports.view
 
 async function readReport({ nextUrl }: NextRequest) {
-  await requireAdmin();
+  await requireAdmin("reports.view");
 
   const settings = await getRestaurantSettings();
   const query = buildReportQuerySchema(getToday(settings.timeZone)).safeParse(

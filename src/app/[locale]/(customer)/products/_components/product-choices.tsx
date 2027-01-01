@@ -67,13 +67,14 @@ export function ProductChoices({
         }
       />
 
-      <Card className="gap-0 p-4 md:p-6">
+      {/* Visible, or the bar with the button couldn't stick to the bottom of the screen */}
+      <Card className="gap-0 overflow-visible p-4 md:p-6">
         {category && (
           <p className="text-xs leading-4.25 font-bold text-primary">
             {(isEnglish && category.nameEn) || category.nameAr}
           </p>
         )}
-        <Title className="mt-1.5 text-[28px] leading-10.25 font-bold md:text-[40px] md:leading-14.5">
+        <Title className="mt-1.5 text-[28px] leading-10.25 font-black md:text-[40px] md:leading-14.5">
           {(isEnglish && product.nameEn) || product.nameAr}
         </Title>
         <p className="mt-1.5 text-[15px] leading-5.5 text-muted-foreground">

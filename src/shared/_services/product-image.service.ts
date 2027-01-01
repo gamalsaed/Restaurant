@@ -21,7 +21,7 @@ export const isImageStorageReady = () => Boolean(getImageStorageUrl() && getStor
 // Opens the whole picture and writes a small WebP from its pixels, so a broken file never gets stored,
 // and neither does anything hidden in it, like where the photo was taken.
 // https://sharp.pixelplumbing.com/api-constructor and https://sharp.pixelplumbing.com/api-output
-export async function convertProductImage(file: Uint8Array) {
+export async function convertProductImage(file: Uint8Array, size = photoSize) {
   try {
     // Reads only the size, so a huge picture is refused before it's opened
     const { width, height } = await sharp(file, { limitInputPixels: false }).metadata();
@@ -30,8 +30,8 @@ export async function convertProductImage(file: Uint8Array) {
     const picture = sharp(file, { failOn: "warning", limitInputPixels: maxImageSide ** 2, autoOrient: true });
     let photo = new Uint8Array();
     for (const { scale, quality } of steps) {
-      const width = Math.round(photoSize.width * scale);
-      const height = Math.round(photoSize.height * scale);
+      const width = Math.round(size.width * scale);
+      const height = Math.round(size.height * scale);
       photo = new Uint8Array(
         await picture.clone().resize({ width, height, fit: "inside", withoutEnlargement: true }).webp({ quality }).toBuffer(),
       );
@@ -45,13 +45,13 @@ export async function convertProductImage(file: Uint8Array) {
 
 // Takes a photo from convertProductImage and returns its public address. Check requireAdmin before calling it.
 // https://supabase.com/docs/guides/storage/uploads/standard-uploads
-export async function uploadProductImage(photo: Uint8Array<ArrayBuffer>) {
+export async function uploadProductImage(photo: Uint8Array<ArrayBuffer>, folder = "products") {
   const publicUrl = getImageStorageUrl();
   const key = getStorageKey();
   if (!publicUrl || !key) throw new Error("Image storage is not set up");
 
-  // A new name every time, so an upload never replaces a picture another product uses
-  const name = `products/${crypto.randomUUID()}.webp`;
+  // A new name every time, so an upload never replaces a picture that is used somewhere
+  const name = `${folder}/${crypto.randomUUID()}.webp`;
   const response = await fetch(`${new URL(publicUrl).origin}/storage/v1/object/${imageBucket}/${name}`, {
     method: "POST",
     headers: { apikey: key, "content-type": "image/webp" },

@@ -275,6 +275,25 @@ test("filters work together, and the total counts only what matches", async () =
     assert.equal((await list("?page=9")).pagination.total, 13);
 });
 
+test("a published product in a category that is off is unavailable, before counting and paging", async () => {
+    const off = await addCategory("off", "واقف", "Off", { displayOrder: 5 });
+    await addProduct(sandwiches, { slug: "on", nameAr: "شغال", basePrice: 10, discountPercent: 10 });
+    for (const slug of ["a", "b", "c"]) await addProduct(off, { slug, nameAr: slug, basePrice: 10, discountPercent: 10 });
+    // Not on sale yet, so its own switch is all there is to say
+    await addProduct(off, { slug: "draft", nameAr: "مسودة", basePrice: 10, status: "DRAFT" });
+    const show = async (query) => (await names(query)).sort();
+    assert.deepEqual(await show("?availability=available"), ["a", "b", "c", "شغال", "مسودة"].sort());
+
+    await prisma.category.update({ where: { id: off.id }, data: { isActive: false } });
+    assert.deepEqual(await show("?availability=available"), ["شغال", "مسودة"].sort());
+    assert.deepEqual(await show("?availability=unavailable"), ["a", "b", "c"]);
+    assert.deepEqual(await show("?type=discounts&availability=available"), ["شغال"]);
+    const page = await list("?type=discounts&availability=unavailable&limit=2&page=2");
+    assert.deepEqual([page.data.length, page.pagination.total, page.pagination.totalPages], [1, 3, 2]);
+    // The admin's own switch stays, and the row says why
+    assert.deepEqual([page.data[0].isAvailable, page.data[0].category.isActive], [true, false]);
+});
+
 test("the type filter splits the list, and a discount is on top of the type", async () => {
     const combos = await addCategory("combos", "كومبو", "Combos", { displayOrder: 4 });
     const rice = await addProduct(sandwiches, { slug: "rice", nameAr: "رز", basePrice: 60, discountPercent: 10 });

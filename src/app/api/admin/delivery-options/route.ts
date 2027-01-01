@@ -4,10 +4,10 @@ import type { DeliveryOptionsResponse } from "@/features/admin-orders/_types/adm
 import { requireAdmin } from "@/lib/api-auth";
 import { handleApiError } from "@/lib/api-error";
 
-// Protected, admins only
+// Protected, staff with orders.view
 
 async function listOptions() {
-    await requireAdmin();
+    await requireAdmin("orders.view");
 
     const body: DeliveryOptionsResponse = { success: true, data: await getDeliveryOptions() };
     return Response.json(body);

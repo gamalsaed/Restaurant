@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { PasswordForm } from "@/shared/components/password-form";
 import { AccountShell } from "../_components/account-shell";
-import { PasswordForm } from "../_components/password-form";
 import { getUser } from "../_services/account.service";
 
 export async function generateMetadata(): Promise<Metadata> {

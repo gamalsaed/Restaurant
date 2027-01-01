@@ -56,7 +56,8 @@ export function handleApiError(error: unknown) {
 
     if (error instanceof CheckoutError) {
         const { message, code, itemIndex, minimumOrderAmount } = error;
-        return Response.json({ error: message, code, itemIndex, minimumOrderAmount }, { status: 422 });
+        const status = code === "COUPON_RATE_LIMITED" ? 429 : 422;
+        return Response.json({ error: message, code, itemIndex, minimumOrderAmount }, { status });
     }
 
     if (error instanceof DeliveryPricingError) {

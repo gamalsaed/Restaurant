@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { OrderStatus, PaymentMethod, PaymentStatus } from "@/generated/prisma/enums";
+import type { CouponPreviewResponse } from "@/shared/_types/coupon.types";
 import type { PlaceOrderResponse } from "@/shared/_types/place-order.types";
 
 const money = z.string().regex(/^\d+(\.\d+)?$/);
@@ -14,11 +15,18 @@ export const placeOrderResponseSchema: z.ZodType<PlaceOrderResponse> = z.object(
     paymentMethod: z.enum(PaymentMethod),
     paymentStatus: z.enum(PaymentStatus),
     subtotal: money,
+    couponCode: z.string().nullable(),
+    discount: money,
     deliveryFee: money,
     total: money,
     createdAt: z.iso.datetime(),
     replayed: z.boolean(),
   }),
+});
+
+export const couponPreviewResponseSchema: z.ZodType<CouponPreviewResponse> = z.object({
+  success: z.literal(true),
+  data: z.object({ couponCode: z.string().min(1), subtotal: money, discount: money }),
 });
 
 export const placeOrderErrorSchema = z.object({

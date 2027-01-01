@@ -5,12 +5,12 @@ import type { AdminReport } from "@/shared/_types/admin-report.types";
 import { ReportCards } from "./report-cards";
 import { ReportPanels } from "./report-panels";
 
-export function ReportView({ report, today }: { report: AdminReport; today: string }) {
+// What the sales can't tell, before anyone reads them
+export function ReportAlerts({ report }: { report: AdminReport }) {
   const t = useTranslations("Admin.Reports");
-  const format = useFormatter();
 
   return (
-    <div className="flex flex-col gap-4">
+    <>
       {!report.sales && (
         <Alert variant="info">
           <Info aria-hidden="true" />
@@ -24,19 +24,38 @@ export function ReportView({ report, today }: { report: AdminReport; today: stri
           <AlertTitle>{t("undated", { count: report.undatedOrders })}</AlertTitle>
         </Alert>
       )}
+    </>
+  );
+}
+
+export function ReportNote({ report }: { report: AdminReport }) {
+  const t = useTranslations("Admin.Reports");
+  const format = useFormatter();
+
+  return (
+    <p className="text-xs text-muted-foreground">
+      {t("salesNote")}{" "}
+      {t("updatedAt", {
+        time: format.dateTime(new Date(report.generatedAt), {
+          timeZone: report.timeZone,
+          hour: "numeric",
+          minute: "2-digit",
+          numberingSystem: "latn",
+        }),
+      })}
+    </p>
+  );
+}
+
+type ReportViewProps = { report: AdminReport; today: string; canOpenOrders: boolean };
+
+export function ReportView({ report, today, canOpenOrders }: ReportViewProps) {
+  return (
+    <div className="flex flex-col gap-4">
+      <ReportAlerts report={report} />
       <ReportCards report={report} today={today} />
-      <p className="text-xs text-muted-foreground">
-        {t("salesNote")}{" "}
-        {t("updatedAt", {
-          time: format.dateTime(new Date(report.generatedAt), {
-            timeZone: report.timeZone,
-            hour: "numeric",
-            minute: "2-digit",
-            numberingSystem: "latn",
-          }),
-        })}
-      </p>
-      <ReportPanels report={report} />
+      <ReportNote report={report} />
+      <ReportPanels report={report} canOpenOrders={canOpenOrders} />
     </div>
   );
 }

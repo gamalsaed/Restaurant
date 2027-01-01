@@ -10,6 +10,7 @@ import { CartContext } from "@/shared/providers/cart-provider";
 import { cn } from "cn";
 import { LanguageSwitch } from "./language-switch";
 import { NavbarAccount } from "./navbar-account";
+import { NavbarLinks } from "./navbar-links";
 import { NavbarMenu } from "./navbar-menu";
 
 export function Navbar() {
@@ -18,12 +19,12 @@ export function Navbar() {
     const { count } = useContext(CartContext);
 
     return (
-        <header className="border-b bg-card">
+        <header className="border-b bg-background">
             <nav
                 aria-label={t("label")}
                 className="flex min-h-17 items-center gap-1 px-4 sm:gap-2 md:min-h-19.5 md:gap-3.5 md:px-7.5 xl:px-14.5"
             >
-                <Link href="/" className="me-auto flex flex-col font-bold whitespace-nowrap text-primary">
+                <Link href="/" className="me-auto flex flex-col font-black whitespace-nowrap text-primary">
                     <span className="text-[22px] leading-8 md:text-[27px] md:leading-9.75 ltr:text-base sm:ltr:text-lg md:ltr:text-[23px]">
                         {t("brand")}
                     </span>
@@ -34,14 +35,11 @@ export function Navbar() {
                     )}
                 </Link>
 
-                <Link
-                    href="/menu"
-                    className={cn(buttonVariants({ variant: "ghost" }), "hidden min-w-0 text-primary lg:inline-flex")}
-                >
-                    {t("menu")}
-                </Link>
+                {/* This one and the two below read the URL, which isn't known at build time on pages like an order's details */}
+                <Suspense fallback={null}>
+                    <NavbarLinks />
+                </Suspense>
                 <NavbarAccount />
-                {/* Both read the URL, which isn't known at build time on pages like an order's details */}
                 <Suspense fallback={<Skeleton className="size-11 md:w-28" />}>
                     <LanguageSwitch />
                     <NavbarMenu />

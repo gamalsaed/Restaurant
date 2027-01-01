@@ -19,7 +19,9 @@ async function getError(response: Response) {
     response.status === 409 &&
     (code === "ORDER_NOT_SAVED" ||
       code === "DELIVERY_FEE_CHANGED" ||
-      code === "DELIVERY_ADDRESS_CHANGED")
+      code === "DELIVERY_ADDRESS_CHANGED" ||
+      code === "ORDER_PRICE_CHANGED" ||
+      code === "COUPON_DISCOUNT_CHANGED")
   ) {
     return new PlaceOrderError(code);
   }
@@ -35,6 +37,10 @@ export async function sendOrder(
     submissionKey: string;
     expectedDeliveryFee?: string;
     expectedAddressVersion?: string;
+    expectedSubtotal?: string;
+    expectedLineTotals?: string[];
+    couponCode?: string;
+    expectedDiscount?: string;
   },
 ): Promise<PlacedOrder> {
   const response = await fetch("/api/orders", {

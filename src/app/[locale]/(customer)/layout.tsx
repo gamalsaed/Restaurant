@@ -17,7 +17,7 @@ export default async function CustomerLayout({
   return (
     <AvailabilityProvider>
       {/* flex-1 pushes the footer to the bottom on short pages */}
-      <div className="flex min-h-dvh flex-col">
+      <div className="customer-theme flex min-h-dvh flex-col bg-background">
         <Navbar />
         <AvailabilityBanner />
         {/* flex-col lets a page fill the height with flex-1, like the account pages */}

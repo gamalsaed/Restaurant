@@ -8,14 +8,14 @@ import type { AdminProductResponse } from "@/shared/_types/admin-products.types"
 
 type Context = RouteContext<"/api/admin/products/[productId]/archive">;
 
-// Protected, admins only
+// Protected, staff with menu.manage
 
 async function archive(request: Request, { params }: Context) {
-    await requireAdminMutation();
+    const admin = await requireAdminMutation("menu.manage");
     const { productId } = productParamsSchema.parse(await params);
     const { updatedAt } = productVersionSchema.parse(await readJsonBody(request));
 
-    const body: AdminProductResponse = { success: true, data: await archiveProduct(productId, updatedAt) };
+    const body: AdminProductResponse = { success: true, data: await archiveProduct(admin, productId, updatedAt) };
     // The customer menu has this tag, products included
     revalidateTag("categories", { expire: 0 });
     return Response.json(body);

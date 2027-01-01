@@ -450,6 +450,81 @@ test("while sending, the form is locked and says so. With missing items it can't
     }
 });
 
+const addCoupon = (code, data) =>
+    prisma.coupon.create({ data: { code, type: "PERCENT", value: 10, startsOn: new Date("2000-01-01"), endsOn: new Date("2999-12-31"), ...data } });
+
+test("a new food price stops the order, loads the menu again and ends the key", async () => {
+    saveCart(cartOf({}));
+    let reloads = 0;
+    const seen = { expectedSubtotal: "60.00" };
+    await prisma.productVariant.update({ where: { id: menu.hawawshi.spicy }, data: { price: 70 } });
+    try {
+        await fails("ORDER_PRICE_CHANGED", seen, { reloadPrices: () => reloads++ });
+        assert.deepEqual([await orders(), readCart().length, submission(), reloads], [0, 1, null, 1]);
+        await send({ expectedSubtotal: "70.00" });
+        assert.deepEqual([await orders(), placed[0].total], [1, "90.00"]);
+    } finally {
+        await prisma.productVariant.update({ where: { id: menu.hawawshi.spicy }, data: { price: 60 } });
+    }
+});
+
+test("prices that change but add up to the same stop the order too", async () => {
+    const { regular, spicy } = menu.hawawshi;
+    const setPrices = (first, second) =>
+        prisma.$transaction([[spicy, first], [regular, second]].map(([id, price]) => prisma.productVariant.update({ where: { id }, data: { price } })));
+    saveCart(cartOf({}, { variantId: regular }));
+    let reloads = 0;
+    await setPrices(70, 50);
+    try {
+        const seen = { expectedSubtotal: "120.00", expectedLineTotals: ["60.00", "60.00"] };
+        await fails("ORDER_PRICE_CHANGED", seen, { reloadPrices: () => reloads++ });
+        assert.deepEqual([await orders(), readCart().length, submission(), reloads], [0, 2, null, 1]);
+
+        // What was seen isn't part of the order: after a lost answer the same order is found with other prices
+        answer = lostAnswer;
+        await fails("noAnswer", { ...seen, expectedLineTotals: ["70.00", "50.00"] });
+        answer = realServer;
+        await send(seen);
+        assert.deepEqual(requests.map(({ body }) => body.expectedLineTotals), [["60.00", "60.00"], ["70.00", "50.00"], ["60.00", "60.00"]]);
+        await savedOnce();
+        assert.deepEqual([placed[0].replayed, placed[0].total], [true, "140.00"]);
+    } finally {
+        await setPrices(60, 60);
+    }
+});
+
+test("a coupon goes with the order, and a changed discount has to be seen first", async () => {
+    await addCoupon("CHECKOUT10");
+    saveCart(cartOf({}));
+    const seen = { expectedSubtotal: "60.00", couponCode: "CHECKOUT10" };
+    await fails("COUPON_DISCOUNT_CHANGED", { ...seen, expectedDiscount: "9.00" });
+    assert.deepEqual([await orders(), submission()], [0, null]);
+    await send({ ...seen, expectedDiscount: "6.00" });
+    assert.deepEqual([placed[0].couponCode, placed[0].discount, placed[0].total], ["CHECKOUT10", "6.00", "74.00"]);
+});
+
+test("a lost answer with a coupon is found again, even after the coupon was turned off", async () => {
+    const coupon = await addCoupon("LOST10");
+    saveCart(cartOf({}));
+    const seen = { expectedSubtotal: "60.00", couponCode: "LOST10", expectedDiscount: "6.00" };
+    answer = lostAnswer;
+    await fails("noAnswer", seen);
+    await prisma.coupon.update({ where: { id: coupon.id }, data: { isActive: false } });
+    answer = realServer;
+    // The discount isn't known any more, but the code is still the same order
+    await send({ couponCode: "LOST10", blockedBy: "noCoupon" });
+    await savedOnce();
+    assert.deepEqual([placed[0].replayed, placed[0].discount], [true, "6.00"]);
+});
+
+test("another coupon is another order, and no coupon keeps the old fingerprint", async () => {
+    const request = buildOrderRequest(values, cartOf({}));
+    const plain = await getFingerprint(request);
+    assert.equal(await getFingerprint({ ...request, couponCode: undefined }), plain);
+    const [first, second] = await Promise.all(["AAA", "BBB"].map((couponCode) => getFingerprint({ ...request, couponCode })));
+    assert.equal(new Set([plain, first, second]).size, 3);
+});
+
 test("the form has the same limits as the server", () => {
     const schema = createCheckoutSchema((key) => key);
     const input = (changes) => ({ ...values, ...changes });

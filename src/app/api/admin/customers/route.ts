@@ -9,10 +9,10 @@ import type {
 import { requireAdmin } from "@/lib/api-auth";
 import { handleApiError } from "@/lib/api-error";
 
-// Protected, admins only
+// Protected, staff with customers.manage
 
 async function listCustomers({ nextUrl }: NextRequest) {
-    await requireAdmin();
+    await requireAdmin("customers.manage");
 
     const query = adminCustomersQuerySchema.safeParse(Object.fromEntries(nextUrl.searchParams));
     if (!query.success) {

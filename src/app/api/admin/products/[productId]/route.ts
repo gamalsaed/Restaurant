@@ -9,10 +9,10 @@ import type { AdminProductResponse } from "@/shared/_types/admin-products.types"
 
 type Context = RouteContext<"/api/admin/products/[productId]">;
 
-// Protected, admins only
+// Protected, staff with menu.manage
 
 async function showProduct({ params }: Context) {
-    await requireAdmin();
+    await requireAdmin("menu.manage");
     const { productId } = productParamsSchema.parse(await params);
 
     const body: AdminProductResponse = { success: true, data: await getAdminProduct(productId) };
@@ -20,11 +20,11 @@ async function showProduct({ params }: Context) {
 }
 
 async function editProduct(request: Request, { params }: Context) {
-    await requireAdminMutation();
+    const admin = await requireAdminMutation("menu.manage");
     const { productId } = productParamsSchema.parse(await params);
     const changes = productChangesSchema.parse(await readJsonBody(request));
 
-    const body: AdminProductResponse = { success: true, data: await updateProduct(productId, changes) };
+    const body: AdminProductResponse = { success: true, data: await updateProduct(admin, productId, changes) };
     // The customer menu has this tag, products included
     revalidateTag("categories", { expire: 0 });
     return Response.json(body);

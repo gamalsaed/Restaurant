@@ -26,4 +26,6 @@ test("a new order only sounds different for an admin, and wins over the others",
     assert.equal(pickSound("admin", list), "newOrder");
     assert.equal(pickSound("admin", [item("a")]), "standard");
     assert.equal(pickSound("customer", list), "standard");
+    assert.equal(pickSound("driver", [item("a", "ASSIGNMENT_CANCELLED"), item("b", "DRIVER_ASSIGNED")]), "newOrder");
+    assert.equal(pickSound("driver", [item("a", "ASSIGNMENT_CANCELLED")]), "standard");
 });

@@ -64,7 +64,7 @@ export function CartContent({ products, hiddenProducts }: CartContentProps) {
       <p className="text-xs leading-4.25 font-bold text-primary">
         {t("eyebrow")}
       </p>
-      <h1 className="text-[28px] leading-10.25 font-bold md:text-[40px] md:leading-14.5">
+      <h1 className="text-[28px] leading-10.25 font-black md:text-[40px] md:leading-14.5">
         {t("title")}
       </h1>
       <p className="text-[15px] leading-5.5 text-muted-foreground">
@@ -92,7 +92,7 @@ export function CartContent({ products, hiddenProducts }: CartContentProps) {
           ))}
         </ul>
 
-        <div className="flex flex-col gap-3.5">
+        <div className="flex flex-col gap-3.5 lg:sticky lg:top-6">
           <CartSummary lines={lines}>
             <OrderingNotice />
             {unavailable.length > 0 || !isOpen ? (
@@ -100,11 +100,9 @@ export function CartContent({ products, hiddenProducts }: CartContentProps) {
                 {t("checkout")}
               </Button>
             ) : (
-              <Link href="/checkout">
-                <Button className="w-full">
-                  {t("checkout")}
-                  <ArrowLeft aria-hidden="true" className="size-4.5 ltr:rotate-180" />
-                </Button>
+              <Link href="/checkout" className={buttonVariants({ size: "lg", className: "w-full font-extrabold" })}>
+                {t("checkout")}
+                <ArrowLeft aria-hidden="true" className="size-4.5 ltr:rotate-180" />
               </Link>
             )}
           </CartSummary>

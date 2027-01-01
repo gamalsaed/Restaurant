@@ -23,14 +23,17 @@ const invalidRoles = [
     "toString", "constructor", "__proto__", [], ["user", "admin"], ["admin", "driver"], ["toString"], null,
 ];
 
-test("each of the three roles gets only its own access", async () => {
+const askAsAdmin = () => guards.requireAdmin("staff.manage");
+const changeAsAdmin = () => guards.requireAdminMutation("staff.manage");
+
+test("each of the three first roles gets only its own access", async () => {
     for (const role of ["admin", "user", "driver"]) {
         const { id, cookie, bearer } = await signUp({ role });
         for (const headers of [cookie, bearer]) {
             assert.equal(await answer(headers, guards.requireUser), 200);
-            assert.equal(await answer(headers, guards.requireAdmin), role === "admin" ? 200 : 403);
+            assert.equal(await answer(headers, askAsAdmin), role === "admin" ? 200 : 403);
             assert.equal(await answer(headers, guards.requireCustomer), role === "user" ? 200 : 403);
-            assert.equal(await answer(headers, guards.requireAdminMutation), role === "admin" ? 200 : 403);
+            assert.equal(await answer(headers, changeAsAdmin), role === "admin" ? 200 : 403);
             assert.equal(await answer(headers, guards.requireCustomerMutation), role === "user" ? 200 : 403);
         }
         assert.equal((await prisma.user.findUnique({ where: { id } })).role, role);
@@ -86,18 +89,24 @@ test("an admin can't make a driver there, not even by another way of sending the
     assert.equal(await prisma.user.count({ where: { email: account.email } }), 0);
 });
 
-test("an admin still makes administrators and customers, and can switch between them", async () => {
-    for (const role of ["admin", "user", ["admin"]]) {
-        const email = `made-${[role].flat()}-${Array.isArray(role)}@example.com`;
-        const { status } = await adminApi("create-user", { email, password, name: "Made User", role });
-        assert.equal(status, 200);
-        assert.equal((await prisma.user.findUnique({ where: { email } })).role, [role].flat()[0]);
-    }
+test("the plugin still makes customers, but nobody becomes staff through it", async () => {
+    const email = "made-user@example.com";
+    assert.equal((await adminApi("create-user", { email, password, name: "Made User", role: "user" })).status, 200);
+    assert.equal((await prisma.user.findUnique({ where: { email } })).role, "user");
+
     const person = await signUp();
-    for (const role of ["admin", "user"]) {
-        assert.equal((await adminApi("set-role", { userId: person.id, role })).status, 200);
-        assert.equal((await prisma.user.findUnique({ where: { id: person.id } })).role, role);
+    const start = await roles();
+    for (const role of ["admin", ["admin"], "manager", "cashier", "menu_manager", "accountant"]) {
+        const account = { email: "made-staff@example.com", password, name: "Made Staff" };
+        for (const [path, body] of [
+            ["create-user", { ...account, role }],
+            ["create-user", { ...account, data: { role } }],
+            ["set-role", { userId: person.id, role }],
+        ]) {
+            assert.equal((await adminApi(path, body)).status, 403, `${path} ${role}`);
+        }
     }
+    assert.deepEqual(await roles(), start);
 });
 
 test("nobody but an admin can set a role", async () => {

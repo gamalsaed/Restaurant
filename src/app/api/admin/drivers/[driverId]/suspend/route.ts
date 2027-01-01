@@ -8,17 +8,17 @@ import { handleApiError } from "@/lib/api-error";
 
 type Context = RouteContext<"/api/admin/drivers/[driverId]/suspend">;
 
-// Protected, admins only
+// Protected, staff with drivers.manage
 
 async function runSuspend(request: Request, { params }: Context) {
-    await requireAdminMutation();
+    const admin = await requireAdminMutation("drivers.manage");
 
     const { driverId } = adminDriverParamsSchema.parse(await params);
     const { reason, expected } = suspendCustomerSchema.parse(await readJsonBody(request));
 
     const body: AdminDriverAccountResponse = {
         success: true,
-        data: await changeDriverAccount(driverId, { action: "suspend", reason, expected }),
+        data: await changeDriverAccount(admin, driverId, { action: "suspend", reason, expected }),
     };
     return Response.json(body);
 }

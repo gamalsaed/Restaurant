@@ -3,7 +3,7 @@ import { after, before, beforeEach, test } from "node:test";
 import { NextRequest } from "next/server.js";
 import { addCategory, addProduct } from "./fixtures.mjs";
 import {
-    addNotification, addOrder, adminProduct, adminProducts, prisma, productAction, publishNewProduct, signUp,
+    addNotification, addOrder, adminProduct, adminProducts, categoryStatus, prisma, productAction, publishNewProduct, signUp,
 } from "./helpers.mjs";
 import { load, requestHeaders, stop } from "./setup.mjs";
 
@@ -73,10 +73,14 @@ const turnChoice = async (id, isAvailable) => {
     const { variants } = await open(burger);
     return edit(burger, { variants: variants.map((row) => ({ id: row.id, nameAr: row.nameAr, isAvailable: row.id === id ? isAvailable : row.isAvailable })) });
 };
-// The app can't turn a category off yet, so this is the database. The next change to its product records it
+// Straight in the database, without the app. The next change to its product records it. switchCategory is the app's way
 const turnCategory = async (category, isActive, product) => {
     await prisma.category.update({ where: { id: category.id }, data: { isActive } });
     return product && edit(product, { nameEn: "Same" });
+};
+const switchCategory = async ({ id }, isActive) => {
+    const { updatedAt } = await prisma.category.findUnique({ where: { id } });
+    return done(categoryStatus(id, { headers: admin.bearer, body: { isActive, updatedAt: updatedAt.toISOString() } }));
 };
 const decide = (decision, eventId, headers = admin.bearer, id = combo.id) =>
     productAction("combo-stop", id, { headers, body: { eventId, decision } });
@@ -85,10 +89,11 @@ const state = async (id = combo.id) => (await prisma.product.findUnique({ where:
 const events = async (comboId = combo.id) =>
     (await prisma.comboEvent.findMany({ where: { comboId }, orderBy: { id: "asc" } })).map(({ action }) => action);
 const lastEvent = async (comboId = combo.id) => (await prisma.comboEvent.findFirst({ where: { comboId }, orderBy: { id: "desc" } })).id;
+const { getReorderItems } = await load("shared/_utils/reorder.utils.ts");
 const isSold = async (slug = "combo") => {
     const onMenu = (await getMenu()).products.some((product) => product.slug === slug);
     const [product] = await getCheckoutProducts([slug]);
-    assert.equal(product.isAvailable, onMenu);
+    assert.equal(product.isAvailable && product.categoryNameAr !== null, onMenu);
     return onMenu;
 };
 async function feed(user, query = "?include=combos", method = "GET") {
@@ -161,6 +166,96 @@ test("everything that takes an item away stops the combo", async () => {
     await turnCategory(categories.combos, false);
     await turnCategory(categories.combos, true);
     assert.equal(await state(), null);
+});
+
+test("turning a category off stops its combos once each, and turning it on only asks", async () => {
+    const both = await makeCombo("both", [line(burger, burger.a), line(burger, burger.b)]);
+    const unrelated = await makeCombo("unrelated", [line(main, 2)]);
+    const off = await makeCombo("off", [line(burger, burger.a), line(main)], { isAvailable: false });
+    await switchCategory(categories.breads, false);
+    assert.deepEqual([await state(), await state(both.id), await isSold(), await isSold("both")], ["BLOCKED", "BLOCKED", false, false]);
+    // Two items of it are missing, and that is still one alert
+    assert.deepEqual([await events(), await events(both.id)], [["STOPPED"], ["STOPPED"]]);
+    assert.equal((await prisma.comboEvent.findUnique({ where: { id: await lastEvent(both.id) } })).components.length, 2);
+    for (const user of [admin, other]) assert.deepEqual(await types(user), ["COMBO_STOPPED", "COMBO_STOPPED"]);
+    assert.equal(await prisma.notification.count(), 4);
+    for (const { id } of [unrelated, off]) assert.deepEqual([await state(id), await events(id)], [null, []]);
+
+    // The same request again
+    await switchCategory(categories.breads, false);
+    assert.equal(await prisma.comboEvent.count(), 2);
+
+    await switchCategory(categories.breads, true);
+    assert.deepEqual([await state(), await events(), await isSold()], ["READY", ["STOPPED", "READY"], false]);
+    assert.deepEqual([await state(both.id), await events(both.id)], ["READY", ["STOPPED", "READY"]]);
+    await done(decide("REACTIVATE", await lastEvent()));
+    assert.deepEqual([await isSold(), await isSold("both")], [true, false]);
+});
+
+test("a category that is back doesn't bring back an item that is off for its own reason", async () => {
+    await switchCategory(categories.breads, false);
+    await done(turnChoice(burger.a, false));
+    await switchCategory(categories.breads, true);
+    assert.deepEqual([await state(), await events()], ["BLOCKED", ["STOPPED"]]);
+    await done(turnChoice(burger.a, true));
+    assert.deepEqual([await state(), await events()], ["READY", ["STOPPED", "READY"]]);
+});
+
+test("a combo with items from two categories comes back in steps", async () => {
+    await switchCategory(categories.breads, false);
+    await switchCategory(categories.mains, false);
+    await switchCategory(categories.breads, true);
+    assert.equal(await state(), "BLOCKED");
+    await switchCategory(categories.mains, true);
+    assert.deepEqual([await state(), await events()], ["READY", ["STOPPED", "STOPPED", "PARTLY_RECOVERED", "READY"]]);
+});
+
+test("a combo that is kept off stays off when a category goes and comes back", async () => {
+    await done(turn(main, false));
+    await done(turn(main, true));
+    await done(decide("KEEP_OFF", await lastEvent()));
+    await switchCategory(categories.breads, false);
+    await switchCategory(categories.breads, true);
+    assert.deepEqual([await state(), await events()], ["KEPT_OFF", ["STOPPED", "READY", "KEPT_OFF"]]);
+});
+
+test("the combos category hides its combos, and that is not a missing item", async () => {
+    await switchCategory(categories.combos, false);
+    assert.deepEqual([await state(), await events(), await isSold(), await side()], [null, [], false, "unavailable"]);
+    const products = await getCheckoutProducts(["combo"]);
+    const [hidden] = products;
+    assert.equal(hidden.isAvailable, true);
+    assert.equal(hidden.categoryNameAr, null);
+    const cart = [{ productSlug: "combo", variantId: null, weightGrams: null, extraSlugs: [], customerNotes: null, quantity: 1 }];
+    assert.throws(() => priceCheckout(cart, products, 0, Date.now()), { code: "PRODUCT_UNAVAILABLE" });
+    const previous = {
+        productId: hidden.productId, productNameAr: hidden.nameAr, productNameEn: hidden.nameEn,
+        variantId: null, variantNameAr: null, weightGrams: null, customerNotes: null, quantity: 1, extras: [],
+    };
+    assert.deepEqual(getReorderItems([previous], products, Date.now()), {
+        items: [], unavailable: [{ nameAr: hidden.nameAr, nameEn: hidden.nameEn }],
+    });
+    // Ready and started again meanwhile, but its own category is still off
+    await done(turn(main, false));
+    await done(turn(main, true));
+    await done(decide("REACTIVATE", await lastEvent()));
+    assert.deepEqual([await state(), await isSold(), await side()], [null, false, "unavailable"]);
+    await switchCategory(categories.combos, true);
+    assert.deepEqual([await isSold(), await side()], [true, "available"]);
+});
+
+test("a category that was turned off in the database is noticed before it is turned on", async () => {
+    await turnCategory(categories.breads, false);
+    assert.equal(await state(), null);
+    await switchCategory(categories.breads, true);
+    assert.deepEqual([await state(), await events(), await isSold()], ["READY", ["STOPPED", "READY"], false]);
+});
+
+test("a refused change of a category records nothing", async () => {
+    const old = { isActive: false, updatedAt: "2020-01-01T00:00:00.000Z" };
+    await refused(categoryStatus(categories.breads.id, { headers: admin.bearer, body: old }), "CATEGORY_CHANGED");
+    assert.deepEqual([await state(), await events(), await prisma.notification.count()], [null, [], 0]);
+    assert.equal((await prisma.category.findUnique({ where: { id: categories.breads.id } })).isActive, true);
 });
 
 test("two items missing: one back is only news, both back is a question", async () => {

@@ -230,6 +230,10 @@ export type ProductImageProps = {
   // What is typed in the form, so it may be wrong
   url: string | null;
   photo?: Blob;
+  // The most it's uploaded with. The menu's own size without it
+  size?: { width: number; height: number };
+  // What to say when uploads are off and there is no address to type instead
+  offHint?: string;
   onPhotoChange: (photo?: Blob) => void;
   // Clears the typed address
   onRemove: () => void;

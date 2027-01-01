@@ -43,7 +43,7 @@ Client Component -> TanStack Query hook -> client service -> API route
 
 ```
 src/app/[locale]/(admin)/        admin area: layout, header, sidebar, _services/admin.service.ts
-src/app/[locale]/(admin)/admin/  overview page, orders/
+src/app/[locale]/(admin)/admin/  operations board, overview/, orders/
 src/app/api/                     address, admin, auth, check-email, notifications
 src/features/                    admin-orders, notifications (code used by more than one entry point)
 src/shared/                      _services, _schemas, _types, _utils, components, providers
@@ -2470,6 +2470,8 @@ On `feat/reportsAndAnalysis`, started from `ee33d15`. **Uncommitted**, waits for
 
 ### Missing delivery steps (outside this phase)
 
+**Since `978ba6b` the driver flow writes the first two rows and `COLLECTED`.** The table stays as the contract.
+
 No code in the repo writes these, so whoever builds the driver flow must, in one transaction:
 
 | Event | Must write |
@@ -3468,7 +3470,7 @@ Branch `feat/ComboDiscountAdmin`. **Not committed. The migration has not been ap
 
 - An order saves the name and price of a combo, not what was in it.
 - A change made straight in the database is recorded as a stop only with the next change to that product. The gate blocks the combo meanwhile.
-- Combos need an active category with the slug `combos`. The dashboard can add one (English name "Combos") but can't turn a category on yet.
+- Combos need an active category with the slug `combos`. The dashboard can add one (English name "Combos"), and turn it on since section 45.
 - A combo without a photo leaves an empty area on the home card. It was like that before.
 - `a picture that doesn't open` in `admin-product-options.test.mjs` can fail by chance: its random picture sometimes still opens.
 
@@ -3499,3 +3501,806 @@ Branch `feat/ComboDiscountAdmin`. **Not committed. The migration has not been ap
 - Changing the tab clears the category. "Clear filters" keeps the tab. The discounts page has no tabs.
 - A saved discount has a column of its own in every tab, and a line of its own on the phone card: the percent, and if it is on, not started or over. The price there is still the one before the discount.
 - Tests written, not run: one in `admin-products`, two in `admin-products-ui`.
+
+## 44. Delivery Phase 01 (driver panel)
+
+**Implemented on `feat/deliveryAdmin` (from `b3065c7`), nothing was run. Runtime verification is pending independent ChatGPT review.** No test, type check, lint, build, browser, request or database command was run. Nothing is staged or committed. No schema, migration, package or config change.
+
+| ID | State | What it is |
+| --- | --- | --- |
+| DLV-01A | done | Decisions below |
+| DLV-01B | implemented | `requireDriver`, `requireDriverMutation` (role, open account, a driver profile), the proxy, sign-in with an email or a username |
+| DLV-02A | implemented | `driver-orders.service.ts`: orders in hand, one order, today's counts |
+| DLV-02B | implemented | `(driver)/driver`: home, order, call, Google Maps |
+| DLV-03A | implemented | The driver's own switch, through the admin's `updateDriverAvailability` and its version |
+| DLV-03B | implemented | Account, password (the customer's form, now shared), sign out |
+| DLV-04A | implemented | `driver-outcome.service.ts`, one transaction for both outcomes |
+| DLV-04B | implemented | Delivered, only with `cashCollected: true` |
+| DLV-05A | implemented | Failed, with a reason. "Other" needs words, 500 characters at most |
+| DLV-05B | implemented | The admin's actions as they were. Closing a failure now also tells the customer |
+| DLV-06A | implemented | The driver's own history, delivered and failed |
+| DLV-06B | implemented | A driver feed, outcomes for admins, `DELIVERY_REVIEW_CLOSED` for customers |
+| DLV-07A | implemented | The admin's order page asks again every 10 seconds while the order is on its way. Customer tracking already did |
+| DLV-07B | nothing to change | The report queries read the new rows as they are |
+| DLV-08A | written, not run | List below |
+
+### API, drivers only, cookie or Bearer, `private, no-store`
+
+| Route | What |
+| --- | --- |
+| `GET /api/driver/me` | Account and availability |
+| `PATCH /api/driver/availability` | `{ isAvailable, expected: { availabilityVersion } }`. 409 `DRIVER_CHANGED`, `DRIVER_NOT_ACTIVE` |
+| `GET /api/driver/orders` | Orders in hand and today's counts |
+| `GET /api/driver/orders/[attemptId]` | The order while it is in hand, a receipt after. 404 for anything else |
+| `POST /api/driver/orders/[attemptId]/deliver` | `{ cashCollected: true }`. 409 `DELIVERY_ALREADY_RECORDED`, `DELIVERY_ATTEMPT_CHANGED` |
+| `POST /api/driver/orders/[attemptId]/fail` | `{ reason, note? }`. The same conflicts |
+| `GET /api/driver/history` | `outcome`, `page`, `limit` |
+| `GET`, `PATCH /api/driver/notifications` | `cursor`; `id` marks it as read |
+
+The bodies come without `{ success, data }`, like the notifications API. Password and sign out are Better Auth's own endpoints.
+
+### Rules
+
+- The link has the **attempt's** id, not the order's. A page from before a replacement can't end the new assignment, even when the order comes back to the same driver.
+- Lock order: the order, then the attempt. The order update already asks for the exact attempt and driver. After waiting for a lock Postgres checks the order row again but not the attempt, so the attempt update asks again and undoes everything if it lost.
+- 404 when the attempt isn't and never was this driver's, 409 when it is theirs but it ended or was taken back.
+- Availability never touches an order in hand. Busy comes from the active attempt and is never saved.
+- Delivered saves `deliveredAt` and `COLLECTED`. Failed saves neither, so it is never a sale.
+- "Today" starts at midnight in the restaurant's timezone.
+- After the delivery ends, the driver keeps the order number, the customer's name, the time, and the amount or the reason. No phone and no address.
+- A driver can't use `/update-user`. The restaurant keeps the name, phone and username.
+- A driver only opens `/driver`. Every customer and guest page sends them there, and an admin is sent from there to `/admin`.
+
+### Who is told
+
+| Event | Customer | Admins | Driver |
+| --- | --- | --- | --- |
+| Assigned | `ORDER_OUT_FOR_DELIVERY` | - | `DRIVER_ASSIGNED` |
+| Driver replaced | `ASSIGNMENT_UPDATED` | - | the old one `ASSIGNMENT_CANCELLED`, the new one `DRIVER_ASSIGNED` |
+| Delivered | `ORDER_DELIVERED` | `ORDER_DELIVERED`, if `notifyDeliveryOutcome` | - |
+| Failed | `DELIVERY_FAILED`, without the reason or the note | `DELIVERY_FAILED`, if `notifyDeliveryOutcome` | - |
+| Assigned again after a failure | `ORDER_OUT_FOR_DELIVERY` | - | `DRIVER_ASSIGNED` |
+| Failure closed | `DELIVERY_REVIEW_CLOSED`, without the reason | - | - |
+
+- An admin who is also the order's customer gets only the customer's one.
+- Admins get outcomes only from a page that asks with `include=outcomes`, so an older app doesn't get a type it can't show. The customer feed has no such switch: **an app for customers has to know `DELIVERY_REVIEW_CLOSED`**.
+
+### Moved
+
+- `order-location-map.tsx` → `src/shared/components/location-map.tsx`. The customer's `password-form.tsx` and its schema → `src/shared`.
+
+### Tests, written and not run
+
+- New: `driver-access`, `driver-orders`, `driver-outcomes`, `driver-ui`, with `driver.helpers.mjs`.
+- Added to: `admin-notifications`, `auth`, `notification-sound`, `order-details-ui`, `proxy`.
+- Expectations changed because the rule changed: closing a failure now sends a notification (`admin-order-actions`, `order-actions-ui`, `notification`), and a driver no longer opens customer pages (`proxy`).
+- PGlite has one connection, so it can't prove the row locks. Run `driver-outcomes` with `TEST_DATABASE_URL` on a throwaway Postgres.
+
+### Limits
+
+- The combo migration in section 43 still has to be applied before this code is released.
+- New orders reach the driver's page by asking every 10 seconds, only while the page is open. No push notifications.
+- The driver bell, sounds, dialogs, map and responsive sizes were never seen in a browser.
+
+### Follow-up: DLV-FIX (2026-12-31)
+
+**Found by the independent review of the work above (ChatGPT, not run here):** build, typegen, TypeScript, ESLint and diff checks passed. The full run had 1,206 passes of 1,208, and one of the two failures stopped all eight `driver-ui` cases from loading. The 16 outcome tests passed on an isolated PostgreSQL. A failed attempt, a new assignment, 115 EGP collected and 100 EGP of sales were confirmed in the browser and the API.
+
+**The changes below are written and not run. Verification pending ChatGPT review.** No production query, API, schema or package changed.
+
+| ID | State | Cause and change |
+| --- | --- | --- |
+| DLV-FIX-01 | written, not run | Only the test was wrong. Prisma's pg adapter replaces the offset of a raw `timestamptz` with `+00:00` without converting it, so Cairo's midnight was read as UTC's. The test now takes the day from `getToday`, and PostgreSQL gives its start as a number. It starts over if midnight passes meanwhile. Same three rows, same expected counts |
+| DLV-FIX-02 | written, not run | The test loader reads every file as TSX, where `<T>(` looks like JSX. Now `<T,>(` in `use-driver-queries.ts` and `driver-client.service.ts`, as in `admin-settings.service.ts`. The loader didn't change |
+| DLV-FIX-03 | written, not run | `DRIVER_ASSIGNED` said the order is with the driver now, also long after it ended. It now says it was assigned at that time, in both languages, in the list and the pop-up. One new case in `driver-ui` |
+| DLV-FIX-04 | read only, no change | No defect found in the source. Without `NEXT_PUBLIC_MAPTILER_API_KEY` at build time the fallback is what should show. That doesn't say anything about the real key |
+
+- **Raw queries:** don't return a `timestamptz` from `$queryRaw`. Return a number or a UTC `timestamp`. No query in `src` returns one today.
+- **Map, still to check with a configured build:** drawing, the key and its domain limits, the worker file. If the provider hangs without an error, the placeholder stays, because there is no time limit. The Google Maps link works without the map.
+
+## 45. Phase 02: Menu Finalization (2027-01-01)
+
+**Code Reviewed — Pending Final QA** (ChatGPT's static review, relayed by Osama). **Nothing was run:** no tests, typegen, TypeScript, lint, build or browser. On `feat/deliveryAdmin` over `978ba6b`, uncommitted. No schema, migration, package, auth or Checkout change.
+
+| ID | State | What |
+| --- | --- | --- |
+| MF-01A | written | Release order below |
+| MF-01B | written | Behavior table below |
+| MF-02A | implemented | `PATCH /api/admin/categories/[categoryId]/status` with `{ isActive, updatedAt }` |
+| MF-02B | implemented | The combos stop or recover in the same transaction, each with one event |
+| MF-03A | implemented | A turn on / turn off button in each row, with a question first |
+| MF-03B | implemented | The availability filter knows the category, the menu's lists and pickers load again |
+| MF-04A | read only, no change | No difference found between the discount and combo code and section 43 |
+| MF-04B | read only, no change | The four price examples of the brief are already in `admin-offers.test.mjs`. One finding below |
+| MF-05A | implemented | The combo card on the home page has a picture for a missing or broken photo |
+| MF-06A | written, not run | Arabic, English, labels, tests |
+| MF-06B | written | This section |
+
+### Behavior
+
+| Case | Customer | Dashboard |
+| --- | --- | --- |
+| Category off | The category, its products and its extras are gone, also from checkout and reorder. A cart keeps the item as unavailable | Published products in it are "unavailable", their own switch stays. Drafts go by their switch |
+| It has an item of a combo on sale | The combo is gone | One `STOPPED` and one alert for each admin, however many items it lost |
+| Category back on | Only what is published and available | Such combos are `READY` or partly recovered. Only an admin starts them |
+| Combo kept off, or turned off by an admin | No change | No event |
+| The combos category itself | Its combos are hidden, and come back with it | No stop and no alert, nothing is missing |
+
+### The contract
+
+- Cookie with a trusted origin, or Bearer. Answers 200 with the category, 400, 401, 403, 404, 415, and 409 `CATEGORY_CHANGED`.
+- Asking for the state it already has gives 200 and changes nothing, even with an old date, so a retry is safe. The opposite state with an old date is 409.
+- The old `PATCH /api/admin/categories?id=` still ignores `isActive`.
+- A change gives the category a newer `updatedAt`, so a name window that was open before it gets 409.
+- Locks: the products' advisory lock, then the category. Saving a product takes them in the same order.
+- `syncCombos` now writes all events, alerts and states of one change together, instead of one combo at a time.
+
+### Files
+
+- New: `src/app/api/admin/categories/[categoryId]/status/route.ts`, `categories/_components/category-status-button.tsx`.
+- Changed: `admin-categories` schema and service, `combo-stop.service.ts`, `admin-products.service.ts` (filter), the categories table, hook and client service, `combo-card.tsx`, both message files.
+- Tests: `admin-categories`, `admin-categories-ui`, `combo-stop`, `admin-products`, `admin-offers-ui`, `helpers`. In `admin-categories-ui` two old expectations changed, because each row has one more button.
+
+### Release
+
+1. The read-only query of section 43. 2. The migration `20261231180000_combo_stops`. 3. The code. Whether a real database has that migration is **unknown here**.
+
+Going back: turn on the categories that were turned off first, the older code has no button for it. Then follow section 43.
+
+### Not done, waits for Osama
+
+- **BLOCKS THE RELEASE. Price changed during checkout:** the server checks the delivery fee and the address the customer saw, but not the price of the food. If it changes while the page is open, the order is saved at the new price without a warning. Proposal: an optional `expectedSubtotal`, and 409 when it differs. Checkout is protected, so it needs its own approval. Osama made it mandatory before any release. **Implemented in section 49, pending code review and Final QA.**
+- **Photos nobody uses:** a replaced photo stays in the `images` bucket. Proposal, only after approval: list `products/*.webp` read only, compare with every `Product.imageUrl` (archived ones too), leave out files newer than 24 hours because a form can be open on them, review the list by hand, then delete. No tool was written and nothing was listed.
+
+### Final QA, all NOT RUN
+
+| ID | Check |
+| --- | --- |
+| QA-02-01 | 401 and 403, a foreign origin, a bad Bearer |
+| QA-02-02 | Old copy, double click, two admins at once |
+| QA-02-03 | A combo with two items of one category: one event, one alert for each admin |
+| QA-02-04 | Partly back, then back: `READY`, never on sale by itself |
+| QA-02-05 | Kept off and turned off by an admin stay so |
+| QA-02-06 | The combos category: hidden, no alerts |
+| QA-02-07 | Filter, total and pages, discounts too |
+| QA-02-08 | Old cart, reorder, an extra whose category is off |
+| QA-02-09 | A category change next to a reorder and a product save, on a real PostgreSQL |
+| QA-02-10 | Both languages, 360 to 1440 px, keyboard, focus after the question closes, dragging next to the new button |
+| QA-02-11 | A combo card with a missing and with a broken photo |
+
+## 46. Phase 03: Dashboard Overview (2027-01-01)
+
+**Code Reviewed — Pending Final QA (static review by ChatGPT, relayed by Osama). Nothing was run:** no tests, typegen, TypeScript, lint, build or browser. Uncommitted, in the same tree as section 45. No schema, migration, index, package, auth or Checkout change.
+
+| ID | State | What |
+| --- | --- | --- |
+| OV-01 | implemented | `/admin/overview`. `/admin` is still the board and still opens after signing in, the sidebar now calls it "Operations board" |
+| OV-02 | implemented | The figures below |
+| OV-03 | implemented | `getAdminOverview`: three more queries in the report's own transaction |
+| OV-04 | implemented | Four cards, sales by day with a table, statuses, products, drivers |
+| OV-05 | written, not run | `admin-overview.test.mjs`, `admin-overview-ui.test.mjs`, `admin-sidebar.test.mjs` |
+
+### Figures (approved by Osama)
+
+| Figure | Meaning |
+| --- | --- |
+| Sales | As in section 31: `subtotal` of `DELIVERED` orders by `deliveredAt`, no delivery fee |
+| Delivered orders | How many those are |
+| Average | Sales divided by those same orders. None: "no average", never zero |
+| Incoming orders | Created in the period, all seven statuses. The report still lists five |
+| Products, drivers | The report's own lists: top 3, and top 10 by the same order |
+
+- **Compared with** the period right before. If the chosen one isn't over, only the same days and clock time of the one before count. A shorter month before is never passed.
+- **No percentage** when the previous figure is zero, when it has no average, or when the first record is later than the start of the previous period.
+- **Sales by day:** one day alone shows its week. A day that hasn't come yet says so, it isn't a zero.
+- A status links to the orders page for one day only, that page has no filter for a week or a month.
+
+### Files
+
+- New: `admin/overview/` (`page`, `error`, `overview-view`, `overview-cards`, `sales-chart`, `overview.utils`).
+- Changed: `admin-report` service, types and utils. Reports components: `ReportFilters` takes a path, and the alerts, the note and two panels are components of their own, same markup. Sidebar, breadcrumb, both message files.
+- Unchanged on purpose: `GET /api/admin/reports` and the CSV. The overview has no API of its own.
+
+### Open
+
+- **Release blocker, not touched here:** the food price that changes during checkout, section 45.
+- **Coupons (Phase 06):** decide whether sales and the average are before or after a coupon. Today they are `subtotal`, so a discount saved in another column would not lower them.
+- `admin-app.pdf` couldn't be shown here, so the page follows the reports page and not a drawing.
+
+### Final QA, all NOT RUN
+
+| ID | Check |
+| --- | --- |
+| QA-03-01 | Not signed in, a driver and a customer can't open the page |
+| QA-03-02 | Same figures on the overview, the report and the CSV for a day, a week and a month |
+| QA-03-03 | Period edges, a month after a shorter one, both Cairo clock changes, on a real PostgreSQL |
+| QA-03-04 | Failed then delivered: one sale, two attempts. Undated orders only in the warning |
+| QA-03-05 | No records, an empty period, a previous zero |
+| QA-03-06 | Both languages, 360 to 1440 px, the chart in both directions, 31 days on a phone |
+| QA-03-07 | Keyboard and screen reader: filters, status links, the table |
+| QA-03-08 | The board: same address, dragging, after signing in, old links |
+| QA-03-09 | How long the page takes with many orders |
+
+Next: section 47.
+
+## 47. Phase 04: Staff roles and permissions (2027-01-01)
+
+**Code Reviewed — Pending Final QA (static review by ChatGPT, relayed by Osama). Nothing was run:** no tests, typegen, TypeScript, lint, build, browser, Prisma CLI or database. Uncommitted, in the same tree as sections 45 and 46. **The migration is only a file, it wasn't applied anywhere.**
+
+| ID | State | What |
+| --- | --- | --- |
+| RB-01 | done | Every admin page, API, notification and Better Auth admin endpoint. The full API list is in `admin-staff.test.mjs` |
+| RB-02 | approved by Osama | Four new roles, the table below |
+| RB-03 | implemented | `requireAdmin("…")`, `requireAdminMutation("…")` and `getAdmin("…")`, all from one map in `src/lib/permissions.ts` |
+| RB-04 | implemented | `/admin/staff`, `GET`/`POST /api/admin/staff`, `PATCH /api/admin/staff/[staffId]` |
+| RB-05 | written, not run | `admin-staff.test.mjs`, `admin-staff-ui.test.mjs`, `staff-roles-migration.test.mjs`, and changes in ten older files |
+
+### Roles
+
+`admin` is the owner now. An account still has exactly one role.
+
+| Permission | admin | manager | cashier | menu_manager | accountant |
+| --- | --- | --- | --- | --- | --- |
+| `orders.view`, `orders.process` | yes | yes | yes | | |
+| `orders.cancel` (cancel, close a failure) | yes | yes | | | |
+| `customers.manage`, `drivers.manage`, `settings.manage` | yes | yes | | | |
+| `menu.manage` | yes | yes | | yes | |
+| `reports.view`, `reports.export` | yes | yes | | | yes |
+| `staff.manage` | yes | | | | |
+
+- No permission named, or an unknown one, is refused, also for the owner. Audit, coupons and home content get theirs in their own phases.
+- First page: `/admin` for the first three, `/admin/menu`, `/admin/overview`. Staff who open a page that isn't theirs go there.
+
+### Rules
+
+- **Owner:** nobody changes their own role or suspends themselves. Each staff change locks both accounts and checks the owner again, so two owners can't stop each other.
+- **Better Auth admin plugin:** it can't change a staff account, make one or give a staff role, not even for an owner. Before, any admin could promote a customer or ban another admin there. Accounts of customers and drivers work as before.
+- **New staff:** no password is set and nothing is sent. They use "forgot password", so the site's email must work. A used email is refused, a customer or driver is never turned into staff.
+- A new role, a suspension and a reactivation end that person's sessions.
+- **Notifications:** orders and delivery outcomes go to `orders.view`, combos to `menu.manage`. The feed, the count and marking as read follow the role of now.
+- **Protected files changed, as approved:** `auth.ts`, `api-auth.ts`, `permissions.ts`, `proxy.ts`, the sign-in redirect, the header and sidebar, and only who gets the notification in `place-order.service.ts` and `driver-outcome.service.ts`.
+
+### Test expectations changed on purpose
+
+`single-role`, `admin-customer-sessions` and `admin-driver-accounts` expected the plugin to make, change and ban administrators. They now expect 403.
+
+### Rollout
+
+1. List every `admin` account first (id and email). **Each one becomes an owner.** Stop the ones that shouldn't be.
+2. Apply `20270101000000_staff_roles`. It only widens `user_role_check`, no account changes, and the old code works with it.
+3. Deploy the code. Until the migration is applied, adding staff fails.
+4. **Rollback:** the code only. The old code refuses the new roles. Keep the constraint while such accounts exist.
+5. **No owner can sign in:** "forgot password" first. If no active owner is left, a person with database access sets `role = 'admin'`, `banned = false` and `archivedAt = NULL` on one known staff account, and writes down who and when.
+
+### Open
+
+- **Release blocker, not touched here:** the food price that changes during checkout, section 45.
+- The cashier can't mark a product as sold out: that is part of editing the product.
+- An old `admin` account that also has a driver profile can't be made a driver again from the app.
+- An owner can still list accounts and end sessions through the plugin's own endpoints. No page uses them.
+- Better Auth's rules were read in the installed 1.7.31 source, not on its docs site.
+
+### Final QA, all NOT RUN
+
+| ID | Check |
+| --- | --- |
+| QA-04-01 | All test files, on the in-memory database and the two-owners test on a real PostgreSQL |
+| QA-04-02 | The migration on a copy with real accounts, before and after |
+| QA-04-03 | Sign in as each role, by cookie and Bearer: first page, menu, direct links, APIs |
+| QA-04-04 | Change a role and suspend while that person has a page open |
+| QA-04-05 | A new member from adding to the first sign-in, with a real email on staging |
+| QA-04-06 | Order, delivery and combo notifications for each role, sound included |
+| QA-04-07 | The staff page in both languages, 360 to 1440 px, keyboard and screen reader |
+| QA-04-08 | Customers, drivers, checkout and delivery work as before |
+
+Next: section 48.
+
+## 48. Phase 05: Activity log (2027-01-01)
+
+**Code Reviewed — Pending Final QA (static review by ChatGPT, relayed by Osama). Nothing was run:** no tests, typegen, TypeScript, lint, build, browser, Prisma CLI or database. Uncommitted, in the same tree as sections 45 to 47. **The migration is only a file, it wasn't applied anywhere, and the Prisma client wasn't generated.**
+
+| ID | State | What |
+| --- | --- | --- |
+| AL-01 | done | Order and combo events already had an actor. Menu, settings and account changes had none |
+| AL-02 | done | One new table, `AuditEvent`, only for what had none. `OrderEvent` and `ComboEvent` are read as they are |
+| AL-03 | done | Each change and its event are saved in one transaction |
+| AL-04 | done | `/admin/activity` and `GET /api/admin/activity`, read only, with filters and older pages |
+| AL-05 | written, NOT RUN | `admin-activity`, `admin-activity-ui` and `audit-migration` tests. `admin-staff` and `admin-sidebar` know the new page |
+
+### Where
+
+- Writer: `src/shared/_services/audit.service.ts`. The only fields that can be saved or shown: `src/shared/_schemas/admin-activity.schema.ts`. Coupons and home content add their fields there, and their entities in a migration of their own.
+- Reader: `src/shared/_services/admin-activity.service.ts`. Page: `src/app/[locale]/(admin)/admin/activity/`.
+- The services of products, extras, categories, settings, staff, drivers and customers now get the signed-in account from their routes. Requests and answers didn't change.
+
+### Rules
+
+- **Who sees it:** `activity.view`, only the owner. Nothing in the app edits or deletes the history, and nothing removes old rows.
+- **Actor:** the account, plus its name and role as they were then. A combo that stopped or became ready by itself is "automatic". Another event without an account is "deleted account".
+- **Nothing changed, nothing saved:** also for the same request sent again. One save is one event, with all its fields.
+- **From and to:** prices, choice prices, discount, status, availability, category, combo items, minimum order, delivery prices, hours, switches, roles.
+- **Only "changed", no value:** descriptions, images, extras, order, the restaurant's phone, email and address, and names and phones of people.
+- **Never saved:** passwords, tokens, request bodies, sessions, customer addresses, suspension reasons. Customers and drivers are only `CUS-001` and `DRV-001`.
+- "Price changed" finds every save with a price in it, but not the first price of a new product.
+- Days are the restaurant's, summer time included.
+
+### Different from the plan
+
+- No index on entity and `entityId`: no page asks for the history of one thing yet.
+
+### Rollout
+
+1. Apply `20270101000000_staff_roles`, then `20270101120000_audit_events`, **before the code**. Without the table every save in the menu, settings and accounts fails.
+2. It adds an index to `OrderEvent` and `ComboEvent`. New order events wait while it is made, so choose a quiet time.
+3. `prisma generate` runs on install. Deploy the code.
+4. **Rollback:** the code only. The old code works with the new table, but saves nothing in it. Keep the table.
+
+### Open
+
+- **Release blocker, not touched here:** the food price that changes during checkout, section 45.
+- Changes from before this release have no details, and weren't guessed from today's data.
+- Not in the history: signing in and out, exporting a report, an uploaded image that wasn't saved on a product, a driver's own availability switch, and what an owner does directly through Better Auth's plugin endpoints.
+- Order and combo events don't save the role, and show the account's name of now.
+- Product names are shown in Arabic on the English page too.
+- The table grows forever. Removing old rows needs a decision first.
+
+### Final QA, all NOT RUN
+
+| ID | Check |
+| --- | --- |
+| QA-05-01 | All test files, on the in-memory database |
+| QA-05-02 | The migration on a copy, how long the two indexes take, then the old code with the new table |
+| QA-05-03 | Two staff editing one product at once, and a failed save, on a real PostgreSQL |
+| QA-05-04 | Change a price, a discount, a role, the settings and a customer, then find each by staff, day, action and type |
+| QA-05-05 | Search the table for a phone, an email, an address and a suspension reason: nothing |
+| QA-05-06 | Every other role by page, API, cookie and Bearer |
+| QA-05-07 | Days around midnight and around both clock changes |
+| QA-05-08 | The query plan with a real number of order events, first page and an old one |
+| QA-05-09 | The page in both languages, 360 to 1440 px, keyboard and screen reader |
+| QA-05-10 | Menu, settings, staff, driver and customer pages save as before |
+
+Next: section 49.
+
+## 49. Phase 06: Coupons (2027-01-01)
+
+**Code Reviewed — Pending Final QA (static review by ChatGPT, relayed by Osama). Nothing was run:** no tests, typegen, TypeScript, lint, build, browser, Prisma CLI or database. Uncommitted, in the same tree as sections 45 to 48. **The migration is only a file, it wasn't applied anywhere, and the Prisma client wasn't generated.**
+
+| ID | State | What |
+| --- | --- | --- |
+| CP-01 | done | Rules approved by Osama, listed below |
+| CP-02 | done | `Coupon` table, and `couponId`, `couponCode`, `discount` on `Order` |
+| CP-03 | done | `/admin/coupons`: add, edit, turn on and off. No delete |
+| CP-04 | done | The server works out the discount, for the preview and for the order, in one function |
+| CP-05 | done | Coupon field at checkout, and the discount in every place an order's amounts are shown |
+| CP-06 | done | Reports and overview are after coupons, with the discounts as a figure of their own |
+| Release blocker of section 45 | done | A food price that changed during checkout is a 409, never charged silently |
+| Tests | written, NOT RUN | `coupons`, `coupons-ui`, `coupons-migration`, and new cases or expectations in 14 older files |
+
+### Where
+
+- Price: `src/shared/_utils/checkout-pricing.utils.ts`. Who may use a coupon: `src/shared/_services/coupon.service.ts`. Order: `place-order.service.ts`.
+- Staff: `src/shared/_services/admin-coupons.service.ts`, `/api/admin/coupons`, `src/app/[locale]/(admin)/admin/coupons/`.
+- Customer: `POST /api/checkout/coupon` (cookie or Bearer), `use-coupon.ts` and `coupon-card.tsx` in the checkout folder.
+- Migration: `20270101180000_coupons`.
+
+### Rules
+
+- **Code:** 3 to 20 English letters or digits. Small letters and Arabic digits are the same code. It never changes after it is added.
+- **Discount:** 1 to 100%, with an optional maximum, or whole pounds. Rounded to a whole pound, never more than the items it applies to.
+- **Applies to** normal items with their extras. Not to combos, items on sale or delivery. Nothing to take off is a refusal, so no use is lost.
+- **Minimums:** the restaurant's and the coupon's are compared with all the food before the discount.
+- **Period:** whole days at the restaurant, both included. **Limits:** in total and for each customer, both optional.
+- **A use is the order itself.** Rejected and cancelled orders don't count. A failed delivery does, after it's closed too.
+- **Last use:** the coupon's row is locked while the order is saved, so two customers can't both get it.
+- **Who:** `coupons.manage`, the owner and the manager. Every change is in the activity log.
+- **Private codes:** no list for customers. Unknown, off, out of its days and used up all get the same answer. Ten wrong codes in ten minutes stop that customer's tries.
+
+### API for other clients
+
+- `POST /api/orders` takes `expectedSubtotal`, `expectedLineTotals` (section 52), `couponCode` and `expectedDiscount`, all optional. They are only compared. A coupon without the right `expectedDiscount` is a 409.
+- New 409 codes: `ORDER_PRICE_CHANGED`, `COUPON_DISCOUNT_CHANGED`. New 422 codes: `COUPON_NOT_AVAILABLE`, `COUPON_ALREADY_USED`, `COUPON_MINIMUM_NOT_REACHED`, `COUPON_NOT_APPLICABLE`. 429: `COUPON_RATE_LIMITED`.
+- Order answers have two more fields, `couponCode` and `discount`. `subtotal` is still the food before the discount.
+- A client that doesn't send `expectedSubtotal` works as before, so **it isn't protected from a price change**.
+
+### Reports
+
+Sales, the average and the daily chart are after coupons. Sales by category are before them and say so, because an order's discount isn't split between its items. So the categories can add up to more than the sales. Old orders have a discount of 0, so old figures don't change.
+
+### Release
+
+1. Apply `20270101120000_audit_events`, then `20270101180000_coupons`, **before the code**. The new code reads the new columns for every order.
+2. It adds an index and a check to `Order`. New orders wait while they are made, so choose a quiet time.
+3. `prisma generate` runs on install. Deploy the code.
+4. **Rollback:** the code only. It ignores coupons. Keep the columns. Totals stay right, but the older code hides the discount row and its sales are before the discount.
+
+### Open
+
+- The limit on wrong codes is in the memory of one server. With several servers each counts alone.
+- An add-on in the combos category counts as a combo, so it takes no coupon when it is ordered on its own.
+- Left for later with Osama's approval: coupons for some categories or products, a field in the cart, free delivery, points and referrals.
+- The two older items of section 45 that wait for Osama, unused photos included, weren't touched.
+
+### Final QA, all NOT RUN
+
+| ID | Check |
+| --- | --- |
+| QA-06-01 | All test files, on the in-memory database |
+| QA-06-02 | TypeScript, lint and build after `prisma generate` |
+| QA-06-03 | The migration on a copy, how long `Order` is locked, then the old code with the new columns |
+| QA-06-04 | Two customers and one last use at the same moment, on a real PostgreSQL |
+| QA-06-05 | An edit or a stop of the coupon while an order with it is being saved |
+| QA-06-06 | The five agreed examples, from the coupon field to the order, the driver's cash and the report |
+| QA-06-07 | Change a price while checkout is open: a message, the new total, then the order goes through |
+| QA-06-08 | Lost answer with a coupon, then send again: one order and one use |
+| QA-06-09 | Reject, cancel and fail an order, and count the uses each time |
+| QA-06-10 | First and last day around midnight in the restaurant's timezone |
+| QA-06-11 | Every other role by page, API, cookie and Bearer |
+| QA-06-12 | Orders from before the migration: account, admin, driver, reports and the file |
+| QA-06-13 | Checkout and `/admin/coupons` in both languages, 360 to 1440 px, keyboard and screen reader |
+
+Next: section 50.
+
+## 50. Phase 07: Home page and content (2027-01-01)
+
+**Code Reviewed — Pending Final QA (static review by ChatGPT, relayed by Osama). Nothing was run:** no tests, typegen, TypeScript, lint, build, browser, Prisma CLI or database, and no picture was uploaded. Uncommitted, in the same tree as sections 45 to 49. **The migration is only a file, it wasn't applied anywhere, and the Prisma client wasn't generated.**
+
+| ID | State | What |
+| --- | --- | --- |
+| HM-01 | done | Hero: texts, picture and where its button goes, or back to the built-in one |
+| HM-02 | done | Up to three banners, on or off. Plain cards, no carousel |
+| HM-03 | done | Pictures go through the menu's upload checks, into `home/` of the same bucket, up to 1920 px |
+| HM-04 | done | Order and visibility of the five sections under the hero |
+| HM-05 | done | One save, a preview in both languages, stale saves refused, and the contract below |
+| Tests | written, NOT RUN | `home-content`, `home-content-ui`, `home-content-migration`, and new cases in `admin-staff` and `admin-activity-ui` |
+
+### Where
+
+- Shared: `src/shared/_schemas/home-content.schema.ts`, `_types/home-content.types.ts`, `_utils/home-content.utils.ts`, and `src/shared/components/home/` for what customers and the preview both show. The hero moved there from the customer home.
+- Staff: `src/shared/_services/admin-home.service.ts`, `/api/admin/home`, `/api/admin/home/images`, `src/app/[locale]/(admin)/admin/home/`.
+- Customer: `home.service.ts` and `page.tsx` of the home page.
+- The upload code of the products route moved to `src/lib/image-upload.ts`, both routes use it. The product form's picture and order lists are reused.
+- Migration: `20270102000000_home_content`.
+
+### Rules
+
+- **Who:** `home.manage`, the owner and the manager. The activity log says which part changed, not its texts.
+- **Publishing:** a save shows right away, there are no drafts or dates. A new banner starts off.
+- **Texts:** Arabic and English are both required. Plain text only.
+- **Links:** the menu, a category, or a product or combo. Never an address.
+- **Not on sale:** when customers can't open the choice, the banner is hidden and the hero's button goes to the menu. Both come back by themselves.
+- **Always there:** the hero is first, and the link to the full menu can't be hidden.
+- **Off means off:** hidden banners and sections never leave the server. There is no public API for this content.
+- **Coupons:** nothing links a banner to a coupon. A code typed in a banner is public, and the banner has to be turned off by hand when the coupon ends.
+
+### Content contract, for the redesign
+
+One row, `HomeContent` with the id `home`. `content` is checked by `homeContentSchema` on every read and save. If it doesn't fit, customers get the built-in page, so **a change to the schema must still accept what is saved, or migrate it.**
+
+- `hero`: null for the built-in one, or `{ eyebrow, title, description, image, target }`. A null `image` keeps the built-in picture.
+- `banners`: `{ id, isActive, title, text, image, target }`, three at most, in order.
+- `sections`: `{ name, isVisible }` for `banners`, `combos`, `discounts`, `categories` and `featured`, all five, in order.
+- Every text is `{ ar, en }`. A picture is `{ url, alt }`. A target is `MENU`, or `CATEGORY` or `PRODUCT` with a `slug`.
+- Most letters: small line 80, title 60 in up to two lines, description 200, banner title 60, banner text 120, picture description 150.
+
+### API for staff
+
+- `GET /api/admin/home`: `content`, `version` (null before the first save) and the `targets` to choose from.
+- `PATCH /api/admin/home`: `{ content, expected: { version } }`. 400 invalid, 404 a target that doesn't exist, 409 `HOME_CHANGED`.
+- `POST /api/admin/home/images`: the picture itself. The same answers as the products route.
+
+### Release
+
+1. Apply `20270102000000_home_content` after `20270101180000_coupons` and **before the code**. The home page reads the table.
+2. `prisma generate` runs on install. Deploy the code. Until the first save the page is as it was.
+3. **Rollback:** the code only. Keep the table and the `HOME` value. The older activity log doesn't know `HOME`, so check that page after a rollback (QA-07-03).
+
+### Open
+
+- A browser that already has the page can show the old one for up to five minutes.
+- Pictures nobody uses any more stay in the bucket, a replaced one and one from a save that failed.
+- A product on the home page that sells out can still be shown for about a minute, like the menu. Checkout reads the database, so it can't be ordered.
+
+### Final QA, all NOT RUN
+
+| ID | Check |
+| --- | --- |
+| QA-07-01 | All test files, on the in-memory database |
+| QA-07-02 | TypeScript, lint and build after `prisma generate` |
+| QA-07-03 | The migration on a copy, then the old code with the new table and a `HOME` event |
+| QA-07-04 | Before the first save, the home page is the same as before this phase |
+| QA-07-05 | Edit each part, save, and see it on the home page in both languages |
+| QA-07-06 | Two people editing: the second gets a message and keeps what was typed |
+| QA-07-07 | Stop, archive and bring back a banner's product and category |
+| QA-07-08 | A real upload on a test bucket: a large photo, a bad file, uploads off, and a retry after a failed save |
+| QA-07-09 | A deleted picture: the hero shows the built-in one, a banner shows the placeholder |
+| QA-07-10 | Every other role by page, API, cookie and Bearer |
+| QA-07-11 | Hide every section, and the longest texts allowed |
+| QA-07-12 | `/admin/home` and the home page in both languages, 360 to 1440 px, keyboard, dragging and screen reader |
+| QA-07-13 | The product form's picture still works, its code is shared now |
+
+Next: section 51.
+
+## 51. Phase 08: Customer redesign (2027-01-01)
+
+**Implemented — Pending code review and Final QA. Nothing was run:** no tests, typegen, TypeScript, lint, build or browser. **Nobody has seen these pages on a screen yet.** Sizes, wrapping and both directions were only read in the code. Uncommitted, in the same tree as sections 45 to 50. No schema, migration, API, package or font was added.
+
+| ID | State | What |
+| --- | --- | --- |
+| UX-03 | done | Colors, navbar, footer, home page, menu by category, cart bar on phones |
+| UX-04 | done | Product card, product window, cart |
+| UX-05 | done | Sign-in pages, account, orders. Confirmation and tracking got the colors and headings only |
+| UX-06 | written, NOT RUN | `customer-redesign` 12 cases, `customer-navbar` 4, `customer-theme` 4. The sizes and languages are in the list below |
+
+### Screen by screen
+
+| Screen | Change |
+| --- | --- |
+| All customer and sign-in pages | `.customer-theme` in `globals.css`: cream background, one red, yellow only as decoration or under dark text. Admin and driver keep their colors |
+| Navbar, footer | Home, menu, and orders when signed in, with the current one marked. Phone, address and hours come from the restaurant's settings |
+| Home | Framed hero, heavier titles, round categories, dark red combo card. Order and visibility are still the owner's (section 50) |
+| Menu | Featured first, then every category. The category buttons stay on top while scrolling, in as many rows as they need from 768 px. A new category scrolls to a mark right above them, so the list starts under them without a fixed number |
+| Product card | One link covers the card and opens the choices. It never adds to the cart by itself |
+| Product window | Total, quantity and button stay at the bottom while the choices scroll |
+| Cart | Icons with the words, a bigger total. A bar with the count and total on the phone's home and menu |
+| Checkout | **Looks only:** heading weight, the size and color of the total, a bigger button, the dialog's colors |
+| Sign-in, sign-up, password | A real `h1`, links that aren't buttons inside links, and `hero.jpg` instead of a 3.2 MB drawing |
+| Account | The links are one row that scrolls sideways on phones. Orders show the shared status badge |
+| `/admin/home` preview | The customer colors, so it matches the page |
+
+### Rules
+
+- **A window opens outside its page,** so every new customer window needs the `customer-theme` class too. `customer-theme.test.mjs` looks for it in every window outside the admin and driver folders.
+- **Contact details:** `getContact()`, cached for up to five minutes. Anything missing is hidden. **Until the settings have a phone, an address and hours, customers don't see them.** The old sample details are gone.
+- WhatsApp shows only for an Egyptian mobile number.
+- A featured dish is on the menu twice, under "featured" and in its own category.
+
+### Assumptions and differences
+
+- Approved with the plan: no "most ordered" section, because nothing saves that.
+- The sign-in drawing stays in `public/images/auth/hero.svg`, unused.
+- The address search list and the error page still use the general colors.
+- **Known limit:** with many categories the buttons can take several rows of a small laptop's or tablet's screen, and they can cover a button that gets the focus while going back with Shift+Tab. Not changed, QA-08-14 looks at both.
+
+### Untouched
+
+Checkout calculations, coupons, address, sending and recovery of an order, auth logic, APIs, admin header and sidebar, driver.
+
+### Going back
+
+The code only. Nothing is saved differently. The look before this phase is in no commit, a copy is in `Downloads/restaurant-before-phase-08` on Osama's computer. It now has every older file this phase changed. Four were missing and were added later: the notifications pop-up, the reorder dialog, the availability banner and the admin preview. Each was rebuilt by undoing the recorded change and matched a second source byte for byte (the last commit for three, the script that created it for the preview). Nothing in the copy was overwritten.
+
+Next: section 52.
+
+## 52. Phase 09: Final QA handoff (2027-01-01)
+
+**Original handoff. See section 53 for the latest isolated results.** Earlier results from ChatGPT (section 44) are from before phases 02 to 08, so they don't count here. ChatGPT or Codex runs this after Osama says so.
+
+### Before starting
+
+1. Code review of section 51.
+2. Osama commits, so there is one frozen revision to test. **All of phases 02 to 08 is uncommitted today.**
+3. List what each real database has applied (`_prisma_migrations`, read only). It is **unknown here**.
+
+### What a case needs
+
+| Code | Means |
+| --- | --- |
+| P1 | The in-memory test database, `TEST_DATABASE_URL` not set |
+| P2 | A throwaway PostgreSQL with all migrations, several connections |
+| P3 | The built app on P2, with test accounts for each role |
+| P4 | P2 filled with a copy of older data without real customers, at the migration before |
+| P5 | A test storage bucket |
+| P6 | A test mailbox |
+| P7 | A build with an approved map key |
+
+Evidence: **E1** full test or command output, **E2** rows read from the database, **E3** screenshots or a recording, **E4** requests and answers, **E5** timings. **Owner of every case: ChatGPT/Codex, through Osama.** "All cases" wait for the three steps above, the blocker column is only what comes on top of that.
+
+### Matrix
+
+| ID | Phase | Needs | Scenario | Expected | Evidence | Owner | Status | Blocker |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| QA-02-01 | 02 | P3 | Category on and off: no session, wrong role, foreign origin, bad Bearer | 401 or 403, nothing saved | E4 | ChatGPT/Codex | NOT RUN | - |
+| QA-02-02 | 02 | P3 | Old copy, double click, two admins at once | One change. The opposite state with an old date is 409 | E4, E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-02-03 | 02 | P2 | A combo with two items of one category that is turned off | One event, one alert for each admin | E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-02-04 | 02 | P2 | Its items come back partly, then all | `READY`, never on sale by itself | E2, E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-02-05 | 02 | P2 | Combos kept off, or turned off by an admin, then the category comes back | They stay off | E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-02-06 | 02 | P3 | Turn off the combos category | Combos are hidden, no alerts | E2, E3 | ChatGPT/Codex | PASS (53) | - |
+| QA-02-07 | 02 | P3 | Filter, total and pages with a category off, discounts too | The same products in the list, the total and the pages | E3, E4 | ChatGPT/Codex | NOT RUN | - |
+| QA-02-08 | 02 | P3 | Old cart, reorder, an extra whose category is off | Shown as unavailable, can't be ordered | E3, E4 | ChatGPT/Codex | NOT RUN | - |
+| QA-02-09 | 02 | P2 | A category change next to a reorder and a product save: `postgres-concurrency` | No deadlock, no lost change. 11 cases pass and **none is skipped** | E1, E2 | ChatGPT/Codex | PASS (53) | - |
+| QA-02-10 | 02 | P3 | Both languages, 360 to 1440 px, keyboard, focus after the question, dragging | Usable, focus returns to the button | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-02-11 | 02 | P3 | A combo card with a missing and with a broken photo | A placeholder, the card keeps its shape | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-03-01 | 03 | P3 | Dashboard: not signed in, driver, customer | Nobody of them opens it | E4 | ChatGPT/Codex | NOT RUN | - |
+| QA-03-02 | 03 | P3 | Overview, report and CSV for a day, a week and a month | The same figures | E3, E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-03-03 | 03 | P2 | Period edges, a month after a shorter one, both Cairo clock changes | Each order in its own Cairo day, once | E1, E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-03-04 | 03 | P3 | An order that failed, then was delivered. Undated orders | One sale and two attempts. Undated only in the warning | E2, E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-03-05 | 03 | P3 | No records, an empty period, a previous zero | Clear empty text, no broken percent | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-03-06 | 03 | P3 | Both languages, 360 to 1440 px, 31 days on a phone | The chart reads in both directions, nothing is cut | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-03-07 | 03 | P3 | Keyboard and screen reader: filters, status links, table | All reachable and named | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-03-08 | 03 | P3 | The board: address, dragging, after signing in, old links | Works as before | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-03-09 | 03 | P2 | Load time with many orders | Within the agreed limit | E5 | ChatGPT/Codex | NOT RUN | No agreed limit |
+| QA-04-01 | 04 | P1, P2 | All test files, and the two-owners test on PostgreSQL | Pass, one owner always stays | E1 | ChatGPT/Codex | NOT RUN | - |
+| QA-04-02 | 04 | P4 | The roles migration, before and after | No account changes, old code still works | E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-04-03 | 04 | P3 | Sign in as each role, by cookie and Bearer: first page, menu, links, APIs | Only what the role allows | E4, E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-04-04 | 04 | P3 | Change a role and suspend while that person has a page open | Their sessions end | E4 | ChatGPT/Codex | NOT RUN | - |
+| QA-04-05 | 04 | P3, P6 | A new member from adding to the first sign-in | They set a password by email and get in | E3 | ChatGPT/Codex | NOT RUN | Test mailbox |
+| QA-04-06 | 04 | P3 | Order, delivery and combo alerts for each role, with sound | Only the roles that should get them | E3, E4 | ChatGPT/Codex | NOT RUN | - |
+| QA-04-07 | 04 | P3 | The staff page in both languages, 360 to 1440 px, keyboard, screen reader | Usable, nothing cut | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-04-08 | 04 | P3 | Customers, drivers, checkout and delivery | Work as before | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-05-01 | 05 | P1 | All test files | Pass | E1 | ChatGPT/Codex | PASS (53) | - |
+| QA-05-02 | 05 | P4 | The log migration, the time of its indexes, then the old code | Short enough lock, old code works | E5, E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-05-03 | 05 | P2 | Two staff edit one product, and a save that fails | One event for each saved change, none for the failed one | E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-05-04 | 05 | P3 | Change a price, discount, role, settings and customer, then search for each | Found by staff, day, action and type | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-05-05 | 05 | P2 | Search the table for a phone, email, address and suspension reason | Nothing | E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-05-06 | 05 | P3 | The log as every other role: page, API, cookie, Bearer | Refused | E4 | ChatGPT/Codex | NOT RUN | - |
+| QA-05-07 | 05 | P2 | Days around midnight and both clock changes | Each event in its Cairo day | E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-05-08 | 05 | P2 | The query plan with many events, first page and an old one | Uses the indexes | E5, E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-05-09 | 05 | P3 | The log in both languages, 360 to 1440 px, keyboard, screen reader | Usable, nothing cut | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-05-10 | 05 | P3 | Save in menu, settings, staff, driver and customer pages | Works as before | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-06-01 | 06 | P1 | All test files | Pass | E1 | ChatGPT/Codex | PASS (53) | - |
+| QA-06-02 | 06 | P1 | TypeScript, lint and build after `prisma generate` | No errors | E1 | ChatGPT/Codex | PASS (53) | - |
+| QA-06-03 | 06 | P4 | The coupon migration, how long `Order` is locked, then the old code | Short enough lock, old code works | E5, E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-06-04 | 06 | P2 | Two customers and one last use at the same moment: `postgres-concurrency` | One gets it, the other a clear message. **Not skipped** | E1, E2 | ChatGPT/Codex | PASS (53) | - |
+| QA-06-05 | 06 | P2 | Edit or stop a coupon while an order with it is saved | The old or the new terms, never a mix | E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-06-06 | 06 | P3 | The five agreed examples, from the field to the driver's cash and the report | The same amount everywhere | E3, E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-06-07 | 06 | P3 | Change a price while checkout is open | A message and the new total, then the order goes through | E3, E4 | ChatGPT/Codex | PASS (53) | Passed in isolated QA |
+| QA-06-08 | 06 | P3 | Lost answer with a coupon, then send again | One order, one use | E2, E4 | ChatGPT/Codex | NOT RUN | - |
+| QA-06-09 | 06 | P2 | Reject, cancel and fail an order with a coupon | Uses are counted by the rules of section 49 | E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-06-10 | 06 | P2 | First and last day, around midnight | By the restaurant's timezone | E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-06-11 | 06 | P3 | Coupons as every other role: page, API, cookie, Bearer | Refused | E4 | ChatGPT/Codex | NOT RUN | - |
+| QA-06-12 | 06 | P4 | Orders from before the migration, in every page and the file | The same totals, discount 0 | E2, E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-06-13 | 06 | P3 | Checkout and `/admin/coupons`, both languages, 360 to 1440 px, keyboard, screen reader | Usable, nothing cut | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-07-01 | 07 | P1 | All test files | Pass | E1 | ChatGPT/Codex | PASS (53) | - |
+| QA-07-02 | 07 | P1 | TypeScript, lint and build after `prisma generate` | No errors | E1 | ChatGPT/Codex | PASS (53) | - |
+| QA-07-03 | 07 | P4 | The home migration, then the old code with the table and a `HOME` event | Old code works, or the log page's problem is written down | E2, E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-07-04 | 07 | P3 | The home page before the first save | The built-in content and order. Its look is now section 51's | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-07-05 | 07 | P3 | Edit each part and save | On the home page in both languages | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-07-06 | 07 | P3 | Two people edit the home page | The second gets a message and keeps the text | E3, E4 | ChatGPT/Codex | NOT RUN | - |
+| QA-07-07 | 07 | P3 | Stop, archive and bring back a banner's target | Hidden, then back by itself | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-07-08 | 07 | P3, P5 | Large photo, bad file, uploads off, retry after a failed save | Saved once, or a clear message | E3, E4 | ChatGPT/Codex | NOT RUN | Test bucket |
+| QA-07-09 | 07 | P3 | A deleted picture | The hero shows the built-in one, a banner the placeholder | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-07-10 | 07 | P3 | Home content as every other role: page, API, cookie, Bearer | Refused | E4 | ChatGPT/Codex | NOT RUN | - |
+| QA-07-11 | 07 | P3 | Every section hidden, and the longest texts | The page holds, the menu link stays | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-07-12 | 07 | P3 | `/admin/home` and the home page, both languages, 360 to 1440 px, keyboard, dragging | Usable, nothing cut | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-07-13 | 07 | P3, P5 | The product form's picture | Works as before | E3 | ChatGPT/Codex | NOT RUN | Test bucket |
+| QA-DLV-01 | Delivery | P1 | `driver-ui` and `driver-orders`, the two that failed | All their cases load and pass | E1 | ChatGPT/Codex | NOT RUN | - |
+| QA-DLV-02 | Delivery | P1, P2 | Cairo's midnight with the database session in UTC, then in Cairo | The same day and counts in all four | E1 | ChatGPT/Codex | NOT RUN | - |
+| QA-DLV-03 | Delivery | P2 | The 16 outcome cases again | Pass | E1 | ChatGPT/Codex | NOT RUN | - |
+| QA-DLV-04 | Delivery | P3 | Old assignment messages, read and unread, both languages | Say it was assigned then, not that it is with the driver now | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-DLV-05 | Delivery | P3, P7 | The map with a key, without one, and with a slow provider | Map, or the placeholder. The directions link always works | E3 | ChatGPT/Codex | NOT RUN | Approved map key |
+| QA-DLV-06 | Delivery | P2 | Delivered at the moment the driver is replaced, and two results at once | One result, no lost history | E1, E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-DLV-07 | Delivery | P3 | A driver opens another driver's order, and an old link of their own | 404, then 409 or the receipt without phone and address | E4 | ChatGPT/Codex | NOT RUN | - |
+| QA-08-01 | 08 | P1 | All test files, `customer-redesign` included | Pass | E1 | ChatGPT/Codex | PASS (53) | - |
+| QA-08-02 | 08 | P1 | Typegen, TypeScript, lint and build | No errors | E1 | ChatGPT/Codex | PASS (53) | - |
+| QA-08-03 | 08 | P3 | Every customer and sign-in page at 360, 390, 414, 768, 1024 and 1440 px, both languages | As the approved design, nothing cut or overlapping | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-08-04 | 08 | P3 | The product window with many choices, on a phone and a short screen | The bar stays at the bottom and hides no choice or focus | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-08-05 | 08 | P3 | Open a product by card, direct link, back, new tab | As before, focus returns to the card | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-08-06 | 08 | P3 | The menu: every category, a search, changing category after scrolling | The list starts at its top, the buttons cover no title | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-08-07 | 08 | P3 | The cart bar: empty, one item, an unavailable item, a discount that ends | The same total as the cart, gone when nothing can be ordered | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-08-08 | 08 | P3 | Settings full, half empty, then changed | Missing details are hidden, a change shows within five minutes | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-08-09 | 08 | P3 | Every window of the customer site | The customer colors, readable | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-08-10 | 08 | P3 | Checkout from start to end, with and without a coupon | Same amounts, messages and recovery as before | E3, E4 | ChatGPT/Codex | NOT RUN | - |
+| QA-08-11 | 08 | P3 | Long names, no photos, reduced motion, 200% zoom | Nothing breaks, nothing moves with reduced motion | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-08-12 | 08 | P3 | Keyboard, screen reader and contrast on home, menu, product, cart, account | One name for each link, visible focus, enough contrast | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-08-13 | 08 | P3 | Admin and driver pages, and the home preview | The same look as before. The preview has the customer colors | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-08-14 | 08 | P3 | The menu with enough categories for two and three rows, at 768, 1024 and 1440 px: scroll down, change category, then go back up with Shift+Tab | The title is right under the buttons. Note how much of the screen they take and if they hide the focus | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-08-15 | 08 | P1 | The product bar, in `customer-redesign` | Total, quantity and button for an open, closed and sold-out product | E1 | ChatGPT/Codex | PASS (53) | - |
+| QA-08-16 | 08 | P1 | `customer-navbar` | The right links for a guest and a customer, one current page | E1 | ChatGPT/Codex | PASS (53) | - |
+| QA-08-17 | 08 | P3 | The navbar while signing in, signing out and after a session ends, phone and desktop | The links change, no flash of the wrong ones | E3 | ChatGPT/Codex | NOT RUN | - |
+| QA-08-18 | 08 | P1 | `customer-theme` | Every customer window has the class, no staff window does | E1 | ChatGPT/Codex | PASS (53) | - |
+| QA-08-19 | 08 | P1 | Prices that change and give the same subtotal, in `coupons` and `checkout-ui` | 409 `ORDER_PRICE_CHANGED`, no order. The same order sent again is found | E1 | ChatGPT/Codex | PASS (53) | - |
+| QA-08-20 | 08 | P3 | Two items in the cart, checkout open, then move 10 pounds from one price to the other and send | The message and both new prices, then the order goes through with them. The request has one amount for each item, in the cart's order | E3, E4 | ChatGPT/Codex | PASS (53) | Passed in isolated QA |
+| QA-09-01 | All | P1 | The whole suite, and again alone for anything that fails | First failures are kept in the report. Watch settings teardown, checkout timing, Prisma connection waits, and the random picture in `admin-product-options` | E1 | ChatGPT/Codex | PASS (53) | - |
+| QA-09-02 | All | P1 | Typegen, TypeScript, lint, `git diff --check`, build, and the built app starts | No errors | E1 | ChatGPT/Codex | PASS (53) | - |
+| QA-09-03 | All | P2, P4 | All nine migrations on an empty and on an older database | Apply, no data lost | E1, E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-09-04 | All | P4 | Backup, restore, then roll the code back | Data is whole, the old code works within the limits below | E2, E5 | ChatGPT/Codex | NOT RUN | - |
+| QA-09-05 | All | P3 | Menu, choices, coupon, address, fee, order, accept, assign, replace, fail, retry, deliver | One order, right cash, sale, CSV, alerts and log | E3, E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-09-06 | All | P3 | Cancel, reject, close a failure, history, reorder, double send | One outcome, clear messages | E3, E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-09-07 | All | P2 | Two dispatchers, a role taken away during a save, repeated requests | One legitimate result | E1, E2 | ChatGPT/Codex | NOT RUN | - |
+| QA-09-08 | All | P3 | Blocked users, ids of others, ended sessions, by cookie and Bearer | Refused, nothing of others is shown, no secrets in the logs | E4 | ChatGPT/Codex | NOT RUN | - |
+| QA-09-09 | All | P3, P6 | Password reset | Works once, the old link doesn't | E3 | ChatGPT/Codex | NOT RUN | Test mailbox |
+| QA-09-10 | All | P3 | Page speed, number of queries, pictures, cache and polling | Within the agreed limits | E5 | ChatGPT/Codex | NOT RUN | No agreed limit |
+| QA-09-11 | All | P3 | Look for sample data, pending prices and stock photos | A list for Osama. Test fixtures stay | E3 | ChatGPT/Codex | NOT RUN | - |
+
+### Migrations and deploy order
+
+| # | Migration | Watch for |
+| --- | --- | --- |
+| 1 | `20261222232847_init` | |
+| 2 | `20261227091427_add_offers` | |
+| 3 | `20261231000000_single_role` | |
+| 4 | `20261231120000_restaurant_settings` | |
+| 5 | `20261231180000_combo_stops` | First the read-only query of section 43. The menu fails without it |
+| 6 | `20270101000000_staff_roles` | First list the `admin` accounts, **each becomes an owner** |
+| 7 | `20270101120000_audit_events` | Indexes on `OrderEvent` and `ComboEvent`, new events wait. Staff saves fail without it |
+| 8 | `20270101180000_coupons` | An index and a check on `Order`, new orders wait. Orders fail without it |
+| 9 | `20270102000000_home_content` | The home page fails without it |
+
+1. Back up the database and restore the backup somewhere else, to know it works. Write down the deployed revision.
+2. The two read-only checks of 5 and 6.
+3. At a quiet time, `npx prisma migrate deploy`, then the code. `prisma generate` runs on install.
+4. Fill in the phone, address and hours in the settings, or the site hides them.
+5. Smoke check without a real order: home, menu, sign-in, staff, driver.
+
+**Rollback:** the code only, and keep the new tables and columns. Before it: turn off stopped combos (section 43) and categories that were turned off (section 45). Older code hides the coupon row, refuses the new roles and doesn't know `HOME` in the activity log. Restoring the backup loses every order since, so it is the last choice and Osama's decision.
+
+### Environment variables, names only
+
+- Needed: `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`.
+- Email (new staff and passwords): `RESEND_API_KEY`, `RESEND_FROM`.
+- Uploads: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`.
+- Delivery by distance: `OPENROUTESERVICE_API_KEY`. Maps, at build time: `NEXT_PUBLIC_MAPTILER_API_KEY`.
+- Tests only, a throwaway database: `TEST_DATABASE_URL`.
+
+### Older clients
+
+- A client that doesn't send `expectedSubtotal` still orders, without protection from a price change. With it but without `expectedLineTotals`, only a new subtotal is noticed.
+- With delivery by distance, a client must send `expectedDeliveryFee` and `expectedAddressVersion`.
+- A customer app has to know `DELIVERY_REVIEW_CLOSED`. Order answers have two more fields, `couponCode` and `discount`.
+- The new 409, 422 and 429 codes are in section 49.
+
+### Open, needs a decision
+
+| What | Who |
+| --- | --- |
+| Photos nobody uses: the clean-up of section 45 isn't approved | Osama |
+| The activity log grows forever: how long to keep it | Osama |
+| Rate limits are in one server's memory: fine for one server only | Osama, with the hosting |
+| Limits for speed: none was ever agreed, QA-09-10 needs numbers | Osama |
+| Dish photos are stock pictures (credits in `public/images/products/CREDITS.md`) and some prices are still pending | Osama |
+
+The food price that changes during checkout was the release blocker of section 45. It is written (section 49) and **stays a blocker until QA-06-07 passes.**
+
+### Prices that change and give the same subtotal
+
+**Implemented after Osama's approval — Pending code review and Final QA. NOT RUN.**
+
+- **The problem:** checkout only compared the food's subtotal. Salad 50 and rice 60 could become 60 and 50, and the order was saved with prices the customer didn't see. They paid the right amount, but the receipt and the sales of each product were different.
+- **Now:** the customer app also sends `expectedLineTotals`, what each item costs on the screen, in the order of `items`. `requireSeenPrices` compares them with the real ones. A different amount, or not one for each item, is the same `ORDER_PRICE_CHANGED` (409), message and reload as a new subtotal. The message now says "review the new prices", because the total can be the same.
+- **Not touched:** how anything is calculated, the fingerprint of an order, the check of the coupon and the fee. An order that was already saved still comes back before any price check. No migration.
+- **Older clients:** it is optional, they work as before without this protection.
+- **Still not noticed:** a change inside one item that gives the same amount, like the dish 5 more and its add-on 5 less.
+- **Files:** the place-order schema, types, route and service, `checkout-form.tsx`, `checkout.types.ts`, `use-place-order.ts`, `place-order-client.service.ts`, and a case each in `coupons` and `checkout-ui`. That the form fills the amounts needs a browser, QA-08-20.
+- **Going back:** the code only. The older server refuses the new field with a 400, so after going back a checkout page that is still open has to be reloaded. Going forward, a page that was open from before keeps working. The files from before are in `Downloads/restaurant-before-line-totals` on Osama's computer.
+
+### Tests added after the handoff, NOT RUN
+
+| File | Cases | What |
+| --- | --- | --- |
+| `postgres-concurrency` | 11 | The last use of a coupon, and categories next to product saves and reordering |
+| `customer-redesign` | 5 more | The bar with the total and button, and the mark the menu scrolls to |
+| `customer-navbar` | 4 | Links, current page, guest, loading and signed in |
+| `customer-theme` | 4 | The class on every window, and never on the staff's |
+
+**`postgres-concurrency` is skipped in `npm test`,** because the in-memory database can't make two requests wait. A skip proves nothing. Run it alone on a new, empty PostgreSQL on this computer, with the commands of `delivery-concurrency` above and this file's name. Nothing else should use that server meanwhile: the test counts who is waiting for a lock.
+
+Dragging, sticking while scrolling, focus and sizes still need a real browser, there is no DOM library in the project.
+
+### After QA
+
+The reviewer reports per case with evidence, and gives separate advice on commit, push, merge, migration and deploy. None of them is approved by this section. A failure comes back as a finding, with its own plan and approval before a fix.
+
+## 53. Phase 09 corrective pass and isolated verification (2027-01-01)
+
+The owner authorized implementation and verification together. The snapshot was the working tree on feat/deliveryAdmin at 978ba6b. All 1,057 copied project files matched before this report was added. No project .env, live database, deployment, staging or Git history changes.
+
+### Changes and decisions
+
+- FIX-01: tests/combo-stop.test.mjs now checks effective sale eligibility, the retained switch, checkout rejection and unavailable reorder items for a hidden category. No catalog contract change.
+- FIX-02: tests/coupons.test.mjs uses supported whole-pound prices. At 10%, 62 gives a discount of 6 and total 56, while 65 gives 7 and 58. No pricing change.
+- FIX-03/04: tests/admin-activity.test.mjs isolates a suspended customer and checks revoked sessions separately. tests/orders-filters-ui.test.mjs exercises orders.view for allowed and denied roles.
+- FIX-05/06: tests/coupons-ui.test.mjs checks button markup, independent of Arabic error words. tests/restaurant-settings-form.test.mjs unmounts, cancels pending queries, drains queued notifications and restores globals.
+- FIX-07: tests/checkout-ui.test.mjs unchanged. The earlier lost-response failure did not reproduce in the focused, repeat or complete run. No proven root cause. If it recurs, capture response status/code, timing and request order without customer data before changing the retry logic.
+- FIX-08: GET handlers under src/app/api/driver/{me,orders,history} and src/app/api/admin/activity await connection() before privateResponse. The build no longer logged prerender interruptions as API failures.
+- FIX-09: the admin coupon form utility uses a type for numeric fields. tests/admin-categories.test.mjs and tests/coupons-ui.test.mjs preserve the field checks without unused bindings.
+- FIX-10: this report and the section 52 matrix. Older NOT RUN notes describe the original handoff.
+
+### Evidence for section 52
+
+- The earlier baseline had 7 failures. The first corrective run passed 210 of 212. A disabled CSS variant matched a button assertion and React Query notified after window teardown. Both were fixed. Both files then passed 34/34. The activity access case passed alone. Checkout UI, settings form and coupon UI passed 71/71 together on repeat.
+- Full Node test suite with concurrency 3: 1,394 reported, 1,383 passed, 0 failed, 0 cancelled, 11 skipped. Previously the failed settings file itself was counted in addition to its cases. No test removed. All 11 skipped cases passed separately on PostgreSQL 17.12. On independent fresh databases postgres-concurrency passed 11/11, delivery-concurrency 11/11 and driver-outcomes 16/16. All nine migration SQL files ran on empty local databases. No claim about an existing database.
+- Prisma generation, Next route typegen, TypeScript, ESLint on src/tests/prisma (zero warnings), git diff --check and production build passed. Git reported line-ending notices. The built server started. The four changed GET routes returned 401 anonymously, 403 to the wrong role and 200 to authorized staff or drivers with both cookie and Bearer. Cache-Control was private, no-store.
+- Chrome and the admin API on synthetic data: QA-06-07 in English (51 + 52 to 61 + 52) and QA-08-20 in Arabic (51 + 52 to 61 + 42). Both returned 409 ORDER_PRICE_CHANGED with a visible localized message, zero new orders before confirmation, the refreshed line totals in the next request and 201 with exactly one new order after confirmation. Repeated with tracing. Direct SQL price edits bypass invalidation and caused repeated 409 in the earlier QA environment.
+- QA-02-06: hiding and restoring the combo category removed and restored its menu link without a combo event or switch change. Disabling a component category produced BLOCKED, restoring it produced READY. The combo stayed hidden pending an admin decision. An initial probe using a raw database timestamp received 409. The UI contract using the version returned by the categories API passed.
+- Follow up: traced runtime warnings for concurrent pg client queries via Prisma and 11 close listeners on ServerResponse in the Next runtime during authenticated flows. No failed request attributed to either. No proof of a memory leak. Recheck under load before release. No warning suppression.
+- Ready for a reviewed commit and feature-branch push with the new files included. Merge and deployment require separate approval and the remaining manual and environment checks. No live migration verified or applied.

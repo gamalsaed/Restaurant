@@ -7,10 +7,10 @@ import { handleApiError } from "@/lib/api-error";
 
 type Context = RouteContext<"/api/admin/orders/[orderId]">;
 
-// Protected, admins only
+// Protected, staff with orders.view
 
 async function getOrder({ params }: Context) {
-    await requireAdmin();
+    await requireAdmin("orders.view");
 
     const { orderId } = adminOrderParamsSchema.parse(await params);
     const body: AdminOrderDetailsResponse = {

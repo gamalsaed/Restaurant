@@ -46,7 +46,7 @@ export default async function AdminPage() {
 }
 
 async function Board() {
-  const { id } = await getAdmin();
+  const { id } = await getAdmin("orders.view");
   const { timeZone, currency } = await getRestaurantSettings();
   return <OperationsBoard userId={id} timeZone={timeZone} currency={currency} />;
 }

@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -35,8 +35,8 @@ export default function LoginForm() {
                     {t("customerAccount")}
                 </span>
 
-                <CardTitle className="text-3xl font-bold md:text-5xl">
-                    {t("signIn.title")}
+                <CardTitle className="text-[28px] leading-10.25 font-black md:text-[40px] md:leading-14.5">
+                    <h1>{t("signIn.title")}</h1>
                 </CardTitle>
 
                 <CardDescription className="text-base md:text-lg">
@@ -47,22 +47,24 @@ export default function LoginForm() {
             <CardContent className="p-0">
                 <form noValidate className="flex flex-col gap-5" onSubmit={handleSubmit(onSubmit)}>
                     <div className="flex flex-col gap-2">
-                        <Label htmlFor="email" className="text-base">
-                            {t("signIn.email")}
+                        <Label htmlFor="identifier" className="text-base">
+                            {t("signIn.identifier")}
                         </Label>
 
                         <Input
                             inputSize="lg"
-                            id="email"
-                            {...register("email")}
-                            isError={!!errors.email}
-                            aria-describedby={errors.email?.message ? "email-error" : undefined}
-                            type="email"
+                            id="identifier"
+                            {...register("identifier")}
+                            isError={!!errors.identifier}
+                            aria-describedby={errors.identifier?.message ? "identifier-error" : undefined}
+                            type="text"
                             autoComplete="username"
+                            autoCapitalize="none"
+                            spellCheck={false}
                             placeholder="name@example.com"
                             dir="ltr"
                         />
-                        <ErrorField id="email-error" error={errors.email} />
+                        <ErrorField id="identifier-error" error={errors.identifier} />
                     </div>
 
                     <div className="flex flex-col gap-2">
@@ -93,21 +95,18 @@ export default function LoginForm() {
             </CardContent>
 
             <div className="flex flex-wrap items-center gap-2 md:gap-6">
-                <Link href="/forget-password">
-                    <Button type="button" variant="link">
-                        {t("signIn.forgotPassword")}
-                    </Button>
+                <Link href="/forget-password" className={buttonVariants({ variant: "link", className: "self-start" })}>
+                    {t("signIn.forgotPassword")}
                 </Link>
-                <Link href="/sign-up" >
-                    <Button type="button" variant="link">
-                        {t("signIn.createAccount")}
-                    </Button>
+                <Link href="/sign-up" className={buttonVariants({ variant: "link", className: "self-start" })}>
+                    {t("signIn.createAccount")}
                 </Link>
             </div>
 
-            <p className="text-sm text-muted-foreground md:text-base">
-                {t("browseHint")}
-            </p>
+            <div className="flex flex-col gap-1 text-sm text-muted-foreground md:text-base">
+                <p>{t("browseHint")}</p>
+                <p>{t("signIn.driverHint")}</p>
+            </div>
         </Card>
     );
 }

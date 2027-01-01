@@ -8,10 +8,10 @@ import { handleApiError } from "@/lib/api-error";
 
 type Context = RouteContext<"/api/admin/orders/[orderId]/reassign">;
 
-// Protected, admins only
+// Protected, staff with orders.process
 
 async function runReassignDriver(request: Request, { params }: Context) {
-    const { id: adminId } = await requireAdminMutation();
+    const { id: adminId } = await requireAdminMutation("orders.process");
 
     const { orderId } = adminOrderParamsSchema.parse(await params);
     const { driverId, expectedAttemptId } = reassignDriverSchema.parse(await readJsonBody(request));

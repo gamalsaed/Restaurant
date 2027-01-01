@@ -10,10 +10,10 @@ import { handleApiError } from "@/lib/api-error";
 
 type Context = RouteContext<"/api/admin/customers/[customerId]/orders">;
 
-// Protected, admins only
+// Protected, staff with customers.manage
 
 async function listOrders({ nextUrl }: NextRequest, { params }: Context) {
-    await requireAdmin();
+    await requireAdmin("customers.manage");
 
     const { customerId } = adminCustomerParamsSchema.parse(await params);
     const query = adminCustomerOrdersQuerySchema.parse(Object.fromEntries(nextUrl.searchParams));

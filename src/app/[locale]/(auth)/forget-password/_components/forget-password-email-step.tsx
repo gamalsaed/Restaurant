@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -68,8 +68,8 @@ export default function ForgetPasswordEmailStep() {
                     {t("customerAccount")}
                 </span>
 
-                <CardTitle className="text-3xl font-bold md:text-5xl">
-                    {t("forgetPassword.title")}
+                <CardTitle className="text-[28px] leading-10.25 font-black md:text-[40px] md:leading-14.5">
+                    <h1>{t("forgetPassword.title")}</h1>
                 </CardTitle>
 
                 <CardDescription className="text-base md:text-lg">
@@ -109,10 +109,8 @@ export default function ForgetPasswordEmailStep() {
                 )}
             </CardContent>
 
-            <Link href="/sign-in">
-                <Button type="button" variant="link">
-                    {t("forgetPassword.backToSignIn")}
-                </Button>
+            <Link href="/sign-in" className={buttonVariants({ variant: "link", className: "self-start" })}>
+                {t("forgetPassword.backToSignIn")}
             </Link>
 
             <p className="text-sm text-muted-foreground md:text-base">

@@ -1,11 +1,19 @@
+import { cn } from "cn";
 import type { HomeSectionProps } from "../_types/home.types";
 
-export function HomeSection({ title, children }: HomeSectionProps) {
+export function HomeSection({ title, action, isCentered, children }: HomeSectionProps) {
     return (
         <section>
-            <h2 className="mb-3 text-[22px] leading-8 font-bold md:mb-4 md:text-[27px] md:leading-9.75">
-                {title}
-            </h2>
+            <div
+                className={cn(
+                    "mb-3 flex items-center justify-between gap-x-4 md:mb-5",
+                    isCentered &&
+                        "before:h-0.75 before:flex-1 before:rounded-full before:bg-sun after:h-0.75 after:flex-1 after:rounded-full after:bg-sun",
+                )}
+            >
+                <h2 className="min-w-0 text-2xl leading-9 font-black md:text-[32px] md:leading-11.5">{title}</h2>
+                {action}
+            </div>
             {children}
         </section>
     );

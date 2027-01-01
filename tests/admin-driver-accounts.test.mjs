@@ -537,29 +537,18 @@ test("the admin plugin can't make half a driver", async () => {
     await assertForbidden(() => adminApi("create-user", body));
 });
 
-test("administrators and customers keep what the admin plugin did for them", async () => {
-    const person = await signUp();
-    assert.equal((await adminApi("set-role", { userId: person.id, role: "admin" })).status, 200);
+// The staff page's own rules are in admin-staff.test.mjs
+test("the admin plugin makes customers, and never touches an administrator", async () => {
     const made = { email: "made-user@example.com", password, name: "Made User", role: "user" };
     assert.equal((await adminApi("create-user", made)).status, 200);
 
-    // An admin with an old driver profile has no driver page to be managed from
+    // Also one with an old driver profile, with or without a delivery in hand
     const both = await addDriver({ role: "admin" });
-    assert.equal((await adminApi("ban-user", { userId: both.id })).status, 200);
-    assert.equal((await adminApi("unban-user", { userId: both.id })).status, 200);
-    assert.equal((await adminApi("update-user", { userId: both.id, data: { name: "New Name" } })).status, 200);
-    // But their profile can't be left without the driver role
-    await assertForbidden(() => adminApi("set-role", { userId: both.id, role: "admin" }));
-    assert.equal((await adminApi("set-role", { userId: both.id, role: "driver" })).status, 200);
-});
-
-test("a delivery in hand also protects an admin with an old driver profile", async () => {
     const holder = await addDriver({ role: "admin" });
     await addOnTheWay(holder.id);
-    for (const headers of [admin.cookie, admin.bearer]) {
-        await assertForbidden(() => adminApi("ban-user", { userId: holder.id }, headers));
-        await assertForbidden(() => adminApi("update-user", { userId: holder.id, data: { banned: true } }, headers));
+    for (const { id } of [both, holder]) {
+        for (const headers of [admin.cookie, admin.bearer]) {
+            for (const [path, body] of managedPaths(id)) await assertForbidden(() => adminApi(path, body, headers));
+        }
     }
-    // What doesn't stop them working is still allowed
-    assert.equal((await adminApi("update-user", { userId: holder.id, data: { name: "Still Working" } })).status, 200);
 });

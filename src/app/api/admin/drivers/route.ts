@@ -15,10 +15,10 @@ import { requireAdmin, requireAdminMutation } from "@/lib/api-auth";
 import { readJsonBody } from "@/lib/api-body";
 import { handleApiError } from "@/lib/api-error";
 
-// Protected, admins only
+// Protected, staff with drivers.manage
 
 async function listDrivers({ nextUrl }: NextRequest) {
-    await requireAdmin();
+    await requireAdmin("drivers.manage");
 
     const query = adminDriversQuerySchema.safeParse(Object.fromEntries(nextUrl.searchParams));
     if (!query.success) {
@@ -32,7 +32,7 @@ async function listDrivers({ nextUrl }: NextRequest) {
 }
 
 async function addDriver(request: NextRequest) {
-    await requireAdminMutation();
+    const admin = await requireAdminMutation("drivers.manage");
 
     const driver = createDriverSchema.safeParse(await readJsonBody(request));
     if (!driver.success) {
@@ -41,7 +41,7 @@ async function addDriver(request: NextRequest) {
         return Response.json(body, { status: 400 });
     }
 
-    const body: CreateDriverResponse = { success: true, data: await createDriver(driver.data) };
+    const body: CreateDriverResponse = { success: true, data: await createDriver(admin, driver.data) };
     return Response.json(body, { status: 201 });
 }
 

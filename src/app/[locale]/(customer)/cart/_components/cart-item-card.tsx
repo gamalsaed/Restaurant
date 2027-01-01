@@ -1,3 +1,4 @@
+import { Pencil, Trash2, UtensilsCrossed } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
 import { useContext } from "react";
@@ -42,11 +43,11 @@ export function CartItemCard({ item, product, unitPrice, editsOnPage }: CartItem
 
   return (
     <Card className="shrink-0 gap-4 p-4 md:gap-3.5 md:p-6">
-      <h2 className="text-[22px] leading-8 font-bold">{name}</h2>
+      <h2 className="text-xl leading-7.5 font-black wrap-anywhere md:text-[22px] md:leading-8">{name}</h2>
 
       <div className="flex items-center gap-3.5">
-        <div className="relative h-16 w-19 shrink-0 overflow-hidden rounded-md bg-muted md:h-22 md:w-27.5">
-          {imageUrl && (
+        <div className="relative flex h-19 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-muted-foreground md:h-22 md:w-27.5">
+          {imageUrl ? (
             <Image
               src={imageUrl}
               alt=""
@@ -54,6 +55,8 @@ export function CartItemCard({ item, product, unitPrice, editsOnPage }: CartItem
               sizes="110px"
               className="object-cover"
             />
+          ) : (
+            <UtensilsCrossed aria-hidden="true" className="size-6" />
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-0.5 text-[13px] leading-5">
@@ -75,19 +78,21 @@ export function CartItemCard({ item, product, unitPrice, editsOnPage }: CartItem
               <Badge variant="error">{t("unavailable.badge")}</Badge>
             </>
           ) : (
-            <p className="font-bold text-secondary-foreground">
+            <p className="text-[15px] leading-5.5 font-extrabold text-primary">
               {t("unitPrice", { price: unitPrice })}
             </p>
           )}
         </div>
       </div>
 
-      <div className="flex items-center justify-end gap-3.5">
+      <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-3 border-t pt-3.5">
         <Button
-          variant="link"
+          variant="ghost"
+          className="min-w-0 px-3"
           aria-label={t("removeProduct", { name })}
           onClick={() => removeItem(item.id)}
         >
+          <Trash2 aria-hidden="true" />
           {t("remove")}
         </Button>
         {unitPrice !== null && (
@@ -100,8 +105,9 @@ export function CartItemCard({ item, product, unitPrice, editsOnPage }: CartItem
                 openProduct(item.productSlug, getItemKey(item));
               }}
               aria-label={t("editProduct", { name })}
-              className={cn(buttonVariants({ variant: "link" }))}
+              className={cn(buttonVariants({ variant: "ghost" }), "me-auto min-w-0 px-3")}
             >
+              <Pencil aria-hidden="true" />
               {t("edit")}
             </Link>
             <QuantityInput

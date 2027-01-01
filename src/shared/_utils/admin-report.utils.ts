@@ -1,4 +1,4 @@
-import type { ReportPeriod, ReportRange } from "../_types/admin-report.types";
+import type { ReportPeriod, ReportQuery, ReportRange } from "../_types/admin-report.types";
 
 // Calendar days only, so the timezone and summer time can't move them
 export function getReportRanges(date: string): Record<ReportPeriod, ReportRange> {
@@ -15,6 +15,22 @@ export function getReportRanges(date: string): Record<ReportPeriod, ReportRange>
     // Day 0 is the last day of the month before
     month: { from: toDate(month - 1, 1), to: toDate(month, 0) },
   };
+}
+
+// The period right before. It always ends where the chosen one starts
+export const getPreviousRange = ({ date, period }: ReportQuery): ReportRange => {
+  const { from } = getReportRanges(date)[period];
+  const dayBefore = new Date(Date.parse(from) - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return getReportRanges(dayBefore)[period];
+};
+
+// Every day of the range, also the ones without sales
+export function getDays({ from, to }: ReportRange) {
+  const days: string[] = [];
+  for (let time = Date.parse(from); time <= Date.parse(to); time += 24 * 60 * 60 * 1000) {
+    days.push(new Date(time).toISOString().slice(0, 10));
+  }
+  return days;
 }
 
 // Object.fromEntries would quietly keep only the last of two values. An array fails the validation

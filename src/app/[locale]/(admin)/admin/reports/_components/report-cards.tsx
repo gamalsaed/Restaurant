@@ -6,8 +6,8 @@ import { useReportFormat } from "../_hooks/use-report-format";
 
 export function ReportCards({ report, today }: { report: AdminReport; today: string }) {
   const t = useTranslations("Admin.Reports");
-  const { formatAmount, formatRange } = useReportFormat();
-  const { sales, ranges, currency } = report;
+  const { formatAmount, formatPrice, formatRange } = useReportFormat();
+  const { sales, discounts, ranges, currency } = report;
 
   return (
     <div className="grid gap-4 md:grid-cols-3">
@@ -37,6 +37,9 @@ export function ReportCards({ report, today }: { report: AdminReport; today: str
                   </p>
                   <p className="text-[0.8125rem] font-bold text-primary">
                     {t("cards.caption", { currency })}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {t("cards.discounts", { amount: formatPrice(discounts?.[period] ?? "0", currency) })}
                   </p>
                 </>
               ) : (

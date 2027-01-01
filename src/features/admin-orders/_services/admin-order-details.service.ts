@@ -19,6 +19,8 @@ const orderSelect = {
   customerName: true,
   customerPhone: true,
   subtotal: true,
+  couponCode: true,
+  discount: true,
   deliveryFee: true,
   total: true,
   paymentMethod: true,
@@ -130,6 +132,7 @@ function toOrderDetails({
       extras: item.extras.map((extra) => ({ ...extra, unitPrice: extra.unitPrice.toFixed(2) })),
     })),
     subtotal: order.subtotal.toFixed(2),
+    discount: order.discount.toFixed(2),
     deliveryFee: order.deliveryFee.toFixed(2),
     total: order.total.toFixed(2),
     driver: shownAttempt && {

@@ -61,6 +61,8 @@ export type CartSummaryProps = {
   children: ReactNode;
 };
 
+export type CartBarProps = { products: Product[] };
+
 export type CartSheetProps = {
   products: Product[];
   open: boolean;

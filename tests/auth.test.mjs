@@ -183,6 +183,16 @@ test("banned and archived accounts can't sign in or use their open session on au
     assert.equal((await authApi("GET", "/admin/list-users", { headers: admin.bearer })).status, 403);
 });
 
+test("a driver can't change their own details, a customer still can", async () => {
+    for (const [role, status, name] of [["driver", 403, "Test User"], ["user", 200, "Changed"]]) {
+        const { cookie, bearer, id } = await signUp({ role });
+        for (const headers of [cookie, bearer]) {
+            assert.equal((await authApi("POST", "/update-user", { headers, body: { name: "Changed" } })).status, status, role);
+        }
+        assert.equal((await prisma.user.findUnique({ where: { id } })).name, name);
+    }
+});
+
 test("an expired temporary ban no longer blocks", async () => {
     const { email, bearer, id } = await signUp({ banned: true, banExpires: new Date(Date.now() - 1000) });
     assert.equal((await address("GET", "", { headers: bearer })).status, 200);

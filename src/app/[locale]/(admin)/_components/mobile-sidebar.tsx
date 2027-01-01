@@ -8,7 +8,7 @@ import { useDirection } from "@/components/ui/direction";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { AdminSidebar } from "./admin-sidebar";
 
-export function MobileSidebar() {
+export function MobileSidebar({ role }: { role?: string }) {
   const t = useTranslations("Admin.Sidebar");
   const direction = useDirection();
   const [open, setOpen] = useState(false);
@@ -26,7 +26,7 @@ export function MobileSidebar() {
         className="border-0! bg-sidebar data-[side=left]:w-72 data-[side=right]:w-72"
       >
         <SheetTitle className="sr-only">{t("section")}</SheetTitle>
-        <AdminSidebar onNavigate={() => setOpen(false)} />
+        <AdminSidebar role={role} onNavigate={() => setOpen(false)} />
         <SheetClose
           render={
             <Button

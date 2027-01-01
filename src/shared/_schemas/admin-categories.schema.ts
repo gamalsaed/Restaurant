@@ -25,16 +25,21 @@ export function buildCategorySchema(messages: CategoryMessages = {}) {
 
 export const categorySchema = buildCategorySchema();
 
-export const categoryChangesSchema = categorySchema.extend({
-  // From the copy the admin opened, so an old copy can't replace newer changes
-  updatedAt: z.iso
-    .datetime()
-    .transform((value) => new Date(value))
-    // PostgreSQL can't read the year 0
-    .refine((date) => date.getTime() > 0),
-});
+// From the copy the admin opened, so an old copy can't replace newer changes
+const updatedAt = z.iso
+  .datetime()
+  .transform((value) => new Date(value))
+  // PostgreSQL can't read the year 0
+  .refine((date) => date.getTime() > 0);
+
+export const categoryChangesSchema = categorySchema.extend({ updatedAt });
+
+// On its own, so saving the names can never hide a category
+export const categoryStatusSchema = z.object({ isActive: z.boolean(), updatedAt });
 
 export const categoryIdSchema = z.string().trim().min(1).max(100).regex(/^\P{Cc}*$/u);
+
+export const categoryParamsSchema = z.object({ categoryId: categoryIdSchema });
 
 // Every category once, from the first to the last
 const orderSchema = z
@@ -55,3 +60,4 @@ export type CategoryInput = z.input<typeof categorySchema>;
 export type CategoryData = z.output<typeof categorySchema>;
 export type CategoriesOrder = z.output<typeof categoriesOrderSchema>;
 export type CategoryChanges = z.output<typeof categoryChangesSchema>;
+export type CategoryStatus = z.output<typeof categoryStatusSchema>;

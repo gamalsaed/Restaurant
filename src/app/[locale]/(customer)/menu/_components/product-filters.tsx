@@ -15,6 +15,7 @@ export function ProductFilters({
     onCategoryChange,
     search,
     onSearchChange,
+    topRef,
 }: ProductFiltersProps) {
     const t = useTranslations("MenuPage");
     const isEnglish = useLocale() === "en";
@@ -32,7 +33,7 @@ export function ProductFilters({
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
                 <div>
                     <p className="text-xs leading-4.25 font-bold text-primary">{t("eyebrow")}</p>
-                    <h1 className="mt-1 text-[28px] leading-10.25 font-bold md:text-[40px] md:leading-14.5">
+                    <h1 className="mt-1 text-[28px] leading-10.25 font-black md:text-[40px] md:leading-14.5">
                         {t("title")}
                     </h1>
                     <p className="mt-1 text-[15px] leading-5.5 text-muted-foreground">
@@ -66,11 +67,15 @@ export function ProductFilters({
                 </InputGroup>
             </div>
 
-            {/* On mobile the row scrolls sideways up to the screen edges */}
+            {/* The buttons move with the screen, this stays in its place. Scrolling to it shows the buttons with
+                the list right under them, however many rows they take */}
+            <div ref={topRef} className="mt-3 md:mt-5" />
+
+            {/* Stays on top while scrolling. On mobile the row scrolls sideways up to the screen edges */}
             <div
                 role="group"
                 aria-label={t("categories")}
-                className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:mt-7 md:flex-wrap md:gap-2.5 md:overflow-visible md:px-0"
+                className="sticky top-0 z-10 -mx-4 flex gap-2 overflow-x-auto bg-background px-4 py-2.5 [scrollbar-width:none] md:-mx-7 md:flex-wrap md:gap-2.5 md:overflow-visible md:px-7 xl:-mx-14 xl:px-14"
             >
                 {options.map((option) => {
                     const isActive = option.slug === category;

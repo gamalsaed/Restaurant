@@ -24,7 +24,7 @@ import { checkDiscount } from "@/app/[locale]/(customer)/products/_utils/product
 import type { ProductFormProps } from "@/app/[locale]/(customer)/products/_types/product.types";
 
 const pillClass =
-  "relative h-11 cursor-pointer rounded-lg border border-border bg-card px-4 text-sm has-focus-visible:border-ring has-focus-visible:inset-ring-1 has-focus-visible:inset-ring-ring has-data-checked:border-error-surface has-data-checked:bg-error-surface has-data-checked:text-secondary-foreground";
+  "relative min-h-11 cursor-pointer rounded-lg border border-input bg-card px-4 text-sm font-bold transition-colors hover:border-primary has-focus-visible:border-ring has-focus-visible:inset-ring-2 has-focus-visible:inset-ring-ring has-data-checked:border-primary has-data-checked:bg-cream has-data-checked:text-secondary-foreground motion-reduce:transition-none";
 
 export function ProductForm({
   product: menuProduct,
@@ -103,7 +103,7 @@ export function ProductForm({
             {options.map((option) => (
               <Label
                 key={option.id}
-                className={`group/pill ${pillClass} has-data-disabled:cursor-not-allowed has-data-disabled:border-disabled has-data-disabled:bg-disabled has-data-disabled:text-muted-foreground`}
+                className={`group/pill ${pillClass} has-data-disabled:cursor-not-allowed has-data-disabled:border-border has-data-disabled:bg-disabled has-data-disabled:text-muted-foreground`}
               >
                 {/* Invisible but covers the pill, so it still works with the keyboard */}
                 <RadioGroupItem
@@ -160,7 +160,7 @@ export function ProductForm({
       </div>
 
       {total === null ? (
-        <div className="flex flex-col gap-3.5">
+        <div className="flex flex-col gap-3.5 pb-[env(safe-area-inset-bottom)]">
           {/* Always on the page, so it isn't announced as an urgent alert */}
           <Alert role="note">
             <TriangleAlert aria-hidden="true" className="text-primary" />
@@ -173,24 +173,7 @@ export function ProductForm({
           )}
         </div>
       ) : (
-        <div className="flex flex-col gap-4 border-t pt-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-x-2">
-              <p
-                role="status"
-                className="text-base font-bold text-secondary-foreground"
-              >
-                {t("total", { total })}
-              </p>
-              {oldUnitPrice !== null && (
-                <OldPrice price={oldUnitPrice * quantity} />
-              )}
-            </div>
-            <QuantityInput
-              quantity={quantity}
-              onQuantityChange={setQuantity}
-            />
-          </div>
+        <>
           {isUnavailable && (
             <Alert role="note" id={`${id}-unavailable`}>
               <TriangleAlert aria-hidden="true" className="text-primary" />
@@ -198,18 +181,30 @@ export function ProductForm({
             </Alert>
           )}
           <OrderingNotice />
-          <Button
-            className="w-full"
-            disabled={isUnavailable || status !== "open"}
-            aria-describedby={isUnavailable ? `${id}-unavailable` : undefined}
-            onClick={saveToCart}
-          >
-            {status === "open"
-              ? t(editedItem ? "saveChanges" : "addToCart")
-              : tAvailability(`button.${status}`)}
-            <ShoppingBag aria-hidden="true" className="size-4.5" />
-          </Button>
-        </div>
+          {/* Stays on screen while the choices scroll. The minus margins take it to the edges of the card */}
+          <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-col gap-3 rounded-b-xl border-t bg-card px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:-mx-6 md:-mb-6 md:px-6">
+            <div className="flex flex-wrap items-center gap-x-2">
+              <p role="status" className="text-lg leading-7 font-black text-primary">
+                {t("total", { total })}
+              </p>
+              {oldUnitPrice !== null && <OldPrice price={oldUnitPrice * quantity} />}
+            </div>
+            <div className="flex items-center gap-3">
+              <QuantityInput quantity={quantity} onQuantityChange={setQuantity} />
+              <Button
+                className="h-auto min-h-11 min-w-0 flex-1 font-extrabold whitespace-normal"
+                disabled={isUnavailable || status !== "open"}
+                aria-describedby={isUnavailable ? `${id}-unavailable` : undefined}
+                onClick={saveToCart}
+              >
+                {status === "open"
+                  ? t(editedItem ? "saveChanges" : "addToCart")
+                  : tAvailability(`button.${status}`)}
+                <ShoppingBag aria-hidden="true" className="size-4.5 max-sm:hidden" />
+              </Button>
+            </div>
+          </div>
+        </>
       )}
     </div>
   );

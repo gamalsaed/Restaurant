@@ -79,17 +79,17 @@ function OverlayFromLink({ products, categories }: ProductOverlayProps) {
       >
         <DialogContent
           showCloseButton={false}
-          className="start-0 top-auto bottom-0 flex max-h-[90dvh] max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-2xl rounded-b-none p-0 motion-reduce:animate-none sm:max-w-none md:start-1/2 md:top-1/2 md:bottom-auto md:max-h-[calc(100dvh-2rem)] md:max-w-[min(62.375rem,calc(100%-2rem))] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl rtl:translate-x-0 md:rtl:translate-x-1/2"
+          className="customer-theme start-0 top-auto bottom-0 flex max-h-[90dvh] max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-2xl rounded-b-none p-0 motion-reduce:animate-none sm:max-w-none md:start-1/2 md:top-1/2 md:bottom-auto md:max-h-[calc(100dvh-2rem)] md:max-w-[min(62.375rem,calc(100%-2rem))] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl rtl:translate-x-0 md:rtl:translate-x-1/2"
         >
           <DialogHeader className="shrink-0 flex-row items-center justify-between p-3 pb-2 md:p-4 md:pb-2">
-            <DialogTitle className="text-xl leading-7.5">{t("customizeTitle")}</DialogTitle>
+            <DialogTitle className="text-xl leading-7.5 font-black">{t("customizeTitle")}</DialogTitle>
             <DialogClose render={<Button variant="outline" className="min-w-0" />}>
               {t("close")}
               <X aria-hidden="true" />
             </DialogClose>
           </DialogHeader>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-4 md:pb-4">
+          <div className="min-h-0 flex-1 overflow-y-auto scroll-pb-36 overscroll-contain px-3 md:px-4">
             {shown && (
               <ProductChoices
                 key={`${shown.product.slug} ${shown.editedItem?.id}`}

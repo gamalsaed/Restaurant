@@ -17,10 +17,10 @@ import { handleApiError } from "@/lib/api-error";
 
 type Context = RouteContext<"/api/admin/drivers/[driverId]">;
 
-// Protected, admins only
+// Protected, staff with drivers.manage
 
 async function getDriver({ params }: Context) {
-    await requireAdmin();
+    await requireAdmin("drivers.manage");
 
     const { driverId } = adminDriverParamsSchema.parse(await params);
     const body: AdminDriverResponse = { success: true, data: await getAdminDriver(driverId) };
@@ -28,13 +28,13 @@ async function getDriver({ params }: Context) {
 }
 
 async function editDriver(request: Request, { params }: Context) {
-    await requireAdminMutation();
+    const admin = await requireAdminMutation("drivers.manage");
 
     const { driverId } = adminDriverParamsSchema.parse(await params);
     const changes = updateDriverSchema.parse(await readJsonBody(request));
     const body: AdminDriverUpdateResponse = {
         success: true,
-        data: await updateAdminDriver(driverId, changes),
+        data: await updateAdminDriver(admin, driverId, changes),
     };
     return Response.json(body);
 }

@@ -41,7 +41,7 @@ export function ReorderDialog({
   return (
     <AlertDialog open onOpenChange={(isOpen) => !isOpen && onCancel()}>
       {/* A long order scrolls inside the dialog on small phones */}
-      <AlertDialogContent className="max-h-[85dvh] overflow-y-auto">
+      <AlertDialogContent className="customer-theme max-h-[85dvh] overflow-y-auto">
         <AlertDialogHeader>
           <AlertDialogTitle>{t("confirmTitle")}</AlertDialogTitle>
           <AlertDialogDescription>{t("confirmDescription")}</AlertDialogDescription>

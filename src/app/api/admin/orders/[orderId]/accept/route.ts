@@ -8,10 +8,10 @@ import { handleApiError } from "@/lib/api-error";
 
 type Context = RouteContext<"/api/admin/orders/[orderId]/accept">;
 
-// Protected, admins only
+// Protected, staff with orders.process
 
 async function runAcceptOrder(request: Request, { params }: Context) {
-    const { id: adminId } = await requireAdminMutation();
+    const { id: adminId } = await requireAdminMutation("orders.process");
 
     const { orderId } = adminOrderParamsSchema.parse(await params);
     acceptOrderSchema.parse(await readJsonBody(request));

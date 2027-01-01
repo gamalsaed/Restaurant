@@ -71,6 +71,28 @@ test("admin notifications are private, link by order id, and never mix with the 
     assert.equal(page.notifications[0].isRead, true);
 });
 
+test("delivery outcomes only reach an admin page that asks, and never one's own order", async () => {
+    const admin = await signUp({ role: "admin" });
+    const order = await addOrder((await signUp()).id);
+    const own = await addNotification(admin.id, (await addOrder(admin.id)).id, "DELIVERY_FAILED");
+    const delivered = await addNotification(admin.id, order.id, "ORDER_DELIVERED");
+    const failed = await addNotification(admin.id, order.id, "DELIVERY_FAILED");
+    for (const query of ["", "?include=combos", "?include=other"]) {
+        assert.deepEqual((await call(admin.cookie, "GET", query)).data, { notifications: [], unreadCount: 0, nextCursor: null });
+    }
+    for (const query of ["?include=outcomes", "?include=combos,outcomes"]) {
+        const { data } = await call(admin.cookie, "GET", query);
+        assert.equal(data.unreadCount, 2);
+        assert.deepEqual(
+            data.notifications.map(({ id, type, orderId }) => [id, type, orderId]).sort(),
+            [[delivered.id, "ORDER_DELIVERED", order.id], [failed.id, "DELIVERY_FAILED", order.id]].sort(),
+        );
+    }
+    assert.equal((await mark(admin.cookie, own.id)).status, 404);
+    assert.equal((await mark(admin.cookie, failed.id)).status, 200);
+    assert.equal((await call(admin.cookie, "GET", "?include=outcomes")).data.unreadCount, 1);
+});
+
 test("cursor pagination and unread count cover the whole admin feed", async () => {
     const admin = await signUp({ role: "admin" });
     const customer = await signUp();

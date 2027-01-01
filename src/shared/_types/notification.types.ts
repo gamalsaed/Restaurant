@@ -12,6 +12,7 @@ export type CustomerNotificationType = Extract<
   | "ORDER_DELIVERED"
   | "DELIVERY_FAILED"
   | "ASSIGNMENT_UPDATED"
+  | "DELIVERY_REVIEW_CLOSED"
 >;
 
 export type CustomerNotification = {
@@ -22,8 +23,17 @@ export type CustomerNotification = {
 };
 
 export type AdminNotification = CustomerNotification & {
-  type: "NEW_ORDER";
+  // Outcomes are only sent to an admin page that asks for them, like combos
+  type: "NEW_ORDER" | "ORDER_DELIVERED" | "DELIVERY_FAILED";
   orderId: string;
+};
+
+export type DriverNotification = {
+  id: string;
+  type: Extract<NotificationType, "DRIVER_ASSIGNED" | "ASSIGNMENT_CANCELLED">;
+  orderNumber: number;
+  createdAt: string;
+  isRead: boolean;
 };
 
 export type ComboNotification = {
@@ -47,7 +57,12 @@ export type ComboNotification = {
 
 export type NotificationsPage = {
   // Combos are only sent to an admin page that asks for them
-  notifications: (CustomerNotification | AdminNotification | ComboNotification)[];
+  notifications: (
+    | CustomerNotification
+    | AdminNotification
+    | DriverNotification
+    | ComboNotification
+  )[];
   // Counts all of them, not only this page
   unreadCount: number;
   // Null on the last page

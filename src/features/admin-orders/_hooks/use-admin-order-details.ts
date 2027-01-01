@@ -20,6 +20,11 @@ export const adminOrderDetailsOptions = ({ userId = "", orderId }: UseAdminOrder
     staleTime: 10 * 1000,
     gcTime: 5 * 60 * 1000,
     refetchOnWindowFocus: true,
+    // Only while the driver has it, that is when it can end without this admin doing anything
+    refetchInterval: ({ state }) =>
+      state.data?.data.status === "OUT_FOR_DELIVERY" && !(Number(state.error?.cause) < 500)
+        ? 10 * 1000
+        : false,
     retry: shouldRetry,
   });
 

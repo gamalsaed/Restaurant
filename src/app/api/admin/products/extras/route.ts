@@ -4,10 +4,10 @@ import { handleApiError } from "@/lib/api-error";
 import { getLinkableExtras } from "@/shared/_services/admin-product-options.service";
 import type { ProductExtrasResponse } from "@/shared/_types/admin-products.types";
 
-// Protected, admins only. The add-ons a product can offer
+// Protected, staff with menu.manage. The add-ons a product can offer
 
 async function listExtras() {
-    await requireAdmin();
+    await requireAdmin("menu.manage");
     const body: ProductExtrasResponse = { success: true, data: await getLinkableExtras() };
     return Response.json(body);
 }

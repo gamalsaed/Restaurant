@@ -8,10 +8,10 @@ import { adminProductsQuerySchema, newProductSchema } from "@/shared/_schemas/ad
 import { createProduct, getAdminProducts } from "@/shared/_services/admin-products.service";
 import type { AdminProductResponse, AdminProductsResponse } from "@/shared/_types/admin-products.types";
 
-// Protected, admins only
+// Protected, staff with menu.manage
 
 async function listProducts({ nextUrl }: NextRequest) {
-    await requireAdmin();
+    await requireAdmin("menu.manage");
 
     const query = adminProductsQuerySchema.safeParse(Object.fromEntries(nextUrl.searchParams));
     if (!query.success) {
@@ -24,10 +24,10 @@ async function listProducts({ nextUrl }: NextRequest) {
 }
 
 async function addProduct(request: NextRequest) {
-    await requireAdminMutation();
+    const admin = await requireAdminMutation("menu.manage");
     const data = newProductSchema.parse(await readJsonBody(request));
 
-    const body: AdminProductResponse = { success: true, data: await createProduct(data) };
+    const body: AdminProductResponse = { success: true, data: await createProduct(admin, data) };
     // The customer menu has this tag, products included
     revalidateTag("categories", { expire: 0 });
     return Response.json(body, { status: 201 });

@@ -17,24 +17,24 @@ import { requireAdmin, requireAdminMutation } from "@/lib/api-auth";
 import { readJsonBody } from "@/lib/api-body";
 import { handleApiError } from "@/lib/api-error";
 
-// Protected, admins only
+// Protected, staff with settings.manage
 
 async function getSettings() {
-    await requireAdmin();
+    await requireAdmin("settings.manage");
 
     const body: AdminSettingsResponse = { success: true, data: await getAdminSettings() };
     return Response.json(body);
 }
 
 async function editSettings(request: Request) {
-    await requireAdminMutation();
+    const admin = await requireAdminMutation("settings.manage");
     const sent = await readJsonBody(request);
 
     try {
         const update = updateSettingsSchema.parse(sent);
         const body: AdminSettingsUpdateResponse = {
             success: true,
-            data: await updateAdminSettings(update),
+            data: await updateAdminSettings(admin, update),
         };
         return Response.json(body);
     } catch (error) {

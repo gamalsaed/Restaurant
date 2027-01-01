@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NotificationsList } from "@/features/notifications/_components/notifications-list";
+import { notificationPermissions } from "@/lib/permissions";
 import { getAdmin } from "../../_services/admin.service";
 
 export default async function AdminNotificationsPage() {
@@ -17,6 +18,6 @@ export default async function AdminNotificationsPage() {
 }
 
 async function AdminFeed() {
-  const { id } = await getAdmin();
+  const { id } = await getAdmin(...notificationPermissions);
   return <NotificationsList key={id} userId={id} audience="admin" />;
 }

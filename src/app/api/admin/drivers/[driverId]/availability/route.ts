@@ -10,17 +10,17 @@ import { handleApiError } from "@/lib/api-error";
 
 type Context = RouteContext<"/api/admin/drivers/[driverId]/availability">;
 
-// Protected, admins only
+// Protected, staff with drivers.manage
 
 async function changeAvailability(request: Request, { params }: Context) {
-    await requireAdminMutation();
+    const admin = await requireAdminMutation("drivers.manage");
 
     const { driverId } = adminDriverParamsSchema.parse(await params);
     const data = driverAvailabilitySchema.parse(await readJsonBody(request));
 
     const body: AdminDriverAvailabilityResponse = {
         success: true,
-        data: await updateDriverAvailability(driverId, data),
+        data: await updateDriverAvailability(admin, driverId, data),
     };
     return Response.json(body);
 }

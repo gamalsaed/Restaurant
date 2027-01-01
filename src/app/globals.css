@@ -44,6 +44,7 @@
   --color-burnt-orange: var(--burnt-orange);
   --color-cream: var(--cream);
   --color-sand: var(--sand);
+  --color-sun: var(--sun);
   --color-error-surface: var(--error-surface);
   --color-success: var(--success);
   --color-success-surface: var(--success-surface);
@@ -99,6 +100,8 @@
   --burnt-orange: #BC511D;
   --cream: #F5E2C5;
   --sand: #D8A574;
+  /* Too light for text on a light background, only for shapes and under dark text */
+  --sun: #FFC233;
   --error-surface: #FBEAE7;
   --success: #176245;
   --success-surface: #E5F3EB;
@@ -141,6 +144,20 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+}
+
+/* The customer site and sign-in. Windows open outside their page, so each customer window needs this class too */
+.customer-theme {
+  --background: #FFF6E5;
+  --primary: #C8171B;
+  --destructive: #C8171B;
+  --secondary: #FFE9B8;
+  --accent: #FFE9B8;
+  --cream: #FFE9B8;
+  --muted: #F8EBD3;
+  --border: #EADBC4;
+  --input: #9C8270;
+  --radius: 0.75rem;
 }
 
 @layer base {

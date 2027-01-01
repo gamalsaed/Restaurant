@@ -10,7 +10,7 @@ import { useReportFormat } from "../_hooks/use-report-format";
 type Row = { key: string; label: ReactNode; value: ReactNode };
 
 // No rows means the system has no such data at all, an empty list means there was none in this period
-function Panel({
+export function Panel({
   title,
   description,
   rows,
@@ -50,13 +50,72 @@ function Panel({
   );
 }
 
-export function ReportPanels({ report }: { report: AdminReport }) {
+// The overview shows these two as well
+export function ProductsPanel({ report }: { report: AdminReport }) {
+  const t = useTranslations("Admin.Reports");
+  const isEnglish = useLocale() === "en";
+
+  return (
+    <Panel
+      title={t("products.title")}
+      description={t("products.description")}
+      rows={
+        report.sales
+          ? report.products.map(({ id, nameAr, nameEn, orders }) => ({
+              key: id ?? `name:${nameAr}`,
+              label: (isEnglish && nameEn) || nameAr,
+              value: t("orders", { count: orders }),
+            }))
+          : null
+      }
+    />
+  );
+}
+
+export function DriversPanel({ report: { drivers } }: { report: AdminReport }) {
+  const t = useTranslations("Admin.Reports");
+  const { formatNumber } = useReportFormat();
+
+  return (
+    <Panel
+      title={t("drivers.title")}
+      description={
+        drivers && drivers.total > drivers.list.length
+          ? t("drivers.top", { shown: drivers.list.length, total: drivers.total })
+          : t("drivers.description")
+      }
+      rows={
+        drivers?.list.map(({ id, name, number, completed, failed }) => ({
+          key: id,
+          label: t("drivers.name", { name, number }),
+          value: (
+            <span className="flex flex-wrap justify-end gap-x-3">
+              <span className="text-success">
+                {t("drivers.completed")} {formatNumber(completed)}
+              </span>
+              <span className="text-destructive">
+                {t("drivers.failed")} {formatNumber(failed)}
+              </span>
+            </span>
+          ),
+        })) ?? null
+      }
+    />
+  );
+}
+
+type ReportPanelsProps = {
+  report: AdminReport;
+  // The orders page isn't for everyone who reads reports
+  canOpenOrders: boolean;
+};
+
+export function ReportPanels({ report, canOpenOrders }: ReportPanelsProps) {
   const t = useTranslations("Admin.Reports");
   const tStatus = useTranslations("OrderStatus");
-  const isEnglish = useLocale() === "en";
   const format = useFormatter();
-  const { formatNumber, formatPrice } = useReportFormat();
-  const { currency, timeZone, drivers } = report;
+  const { formatPrice } = useReportFormat();
+  const { currency, timeZone } = report;
 
   const hasSales = report.sales !== null;
   const formatOrders = (count: number) => t("orders", { count });
@@ -77,19 +136,7 @@ export function ReportPanels({ report }: { report: AdminReport }) {
               : null
           }
         />
-        <Panel
-          title={t("products.title")}
-          description={t("products.description")}
-          rows={
-            hasSales
-              ? report.products.map(({ id, nameAr, nameEn, orders }) => ({
-                  key: id ?? `name:${nameAr}`,
-                  label: (isEnglish && nameEn) || nameAr,
-                  value: formatOrders(orders),
-                }))
-              : null
-          }
-        />
+        <ProductsPanel report={report} />
         <Panel
           title={t("recent.title")}
           description={t("recent.description")}
@@ -116,12 +163,14 @@ export function ReportPanels({ report }: { report: AdminReport }) {
           }
         >
           {/* No date here: that filter is about when an order was created, not delivered */}
-          <Link
-            href="/admin/orders?status=DELIVERED"
-            className={cn(buttonVariants({ variant: "outline" }), "mt-3 w-full")}
-          >
-            {t("recent.open")}
-          </Link>
+          {canOpenOrders && (
+            <Link
+              href="/admin/orders?status=DELIVERED"
+              className={cn(buttonVariants({ variant: "outline" }), "mt-3 w-full")}
+            >
+              {t("recent.open")}
+            </Link>
+          )}
         </Panel>
       </div>
       <div className="flex min-w-0 flex-col gap-4">
@@ -145,30 +194,7 @@ export function ReportPanels({ report }: { report: AdminReport }) {
             })) ?? null
           }
         />
-        <Panel
-          title={t("drivers.title")}
-          description={
-            drivers && drivers.total > drivers.list.length
-              ? t("drivers.top", { shown: drivers.list.length, total: drivers.total })
-              : t("drivers.description")
-          }
-          rows={
-            drivers?.list.map(({ id, name, number, completed, failed }) => ({
-              key: id,
-              label: t("drivers.name", { name, number }),
-              value: (
-                <span className="flex flex-wrap justify-end gap-x-3">
-                  <span className="text-success">
-                    {t("drivers.completed")} {formatNumber(completed)}
-                  </span>
-                  <span className="text-destructive">
-                    {t("drivers.failed")} {formatNumber(failed)}
-                  </span>
-                </span>
-              ),
-            })) ?? null
-          }
-        />
+        <DriversPanel report={report} />
       </div>
     </div>
   );

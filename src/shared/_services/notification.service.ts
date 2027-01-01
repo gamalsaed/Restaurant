@@ -2,9 +2,16 @@ import "server-only";
 
 import { z } from "zod";
 import { type ComboAction, Prisma } from "@/generated/prisma/client";
+import { can, type Role } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 import type { MissingComponent } from "../_types/admin-products.types";
-import type { ComboNotification, CustomerNotificationType, NotificationsPage } from "../_types/notification.types";
+import type {
+  AdminNotification,
+  ComboNotification,
+  CustomerNotificationType,
+  DriverNotification,
+  NotificationsPage,
+} from "../_types/notification.types";
 import { isSameComponent } from "../_utils/combo.utils";
 import { ServiceError } from "../_utils/service-error.utils";
 
@@ -19,6 +26,7 @@ const customerTypes: CustomerNotificationType[] = [
   "ORDER_DELIVERED",
   "DELIVERY_FAILED",
   "ASSIGNMENT_UPDATED",
+  "DELIVERY_REVIEW_CLOSED",
 ];
 
 // customerId must come from requireCustomer, never from the request.
@@ -72,10 +80,27 @@ const newOrders = (adminId: string) =>
     event: { action: "CREATED", order: { customerId: { not: adminId } } },
   }) satisfies Prisma.NotificationWhereInput;
 
-const forAdmin = (adminId: string, withCombos: boolean) =>
+// How a delivery ended. The customer of the order gets the same types
+const deliveryOutcomes = (adminId: string) =>
   ({
-    recipientId: adminId,
-    OR: [newOrders(adminId), ...(withCombos ? [{ comboEventId: { not: null } }] : [])],
+    type: { in: ["ORDER_DELIVERED", "DELIVERY_FAILED"] },
+    event: { order: { customerId: { not: adminId } } },
+  }) satisfies Prisma.NotificationWhereInput;
+
+// From requireAdmin, never from the request
+type Admin = { id: string; role: Role };
+
+// What the page knows how to show. An app from before one of these doesn't get it or count it
+type AdminFeed = { withCombos: boolean; withOutcomes: boolean };
+
+// By what the role may see now, so older ones are hidden after a change of role. Prisma finds nothing for an empty OR
+const forAdmin = ({ id, role }: Admin, { withCombos, withOutcomes }: AdminFeed) =>
+  ({
+    recipientId: id,
+    OR: [
+      ...(can(role, "orders.view") ? [newOrders(id), ...(withOutcomes ? [deliveryOutcomes(id)] : [])] : []),
+      ...(withCombos && can(role, "menu.manage") ? [{ comboEventId: { not: null } }] : []),
+    ],
   }) satisfies Prisma.NotificationWhereInput;
 
 const savedComponentsSchema = z.array(
@@ -130,12 +155,11 @@ function getRecovery(event: SavedEvent, before: unknown): ComboNotification["rec
 }
 
 export async function getAdminNotifications(
-  adminId: string,
+  admin: Admin,
   cursor: string | null,
-  // An app from before combo alerts can't show them, so it doesn't get them or count them
-  withCombos = false,
+  feed: AdminFeed,
 ): Promise<NotificationsPage> {
-  const where = forAdmin(adminId, withCombos);
+  const where = forAdmin(admin, feed);
   if (cursor && !(await prisma.notification.count({ where: { ...where, id: cursor } }))) {
     throw new ServiceError("not-found", "Notification not found");
   }
@@ -181,7 +205,15 @@ export async function getAdminNotifications(
     notifications: page.flatMap(({ id, type, readAt, event, comboEvent }): NotificationsPage["notifications"] => {
       const isRead = readAt !== null;
       if (event) {
-        return [{ id, type: "NEW_ORDER" as const, orderId: event.orderId, orderNumber: event.order.number, isRead }];
+        return [
+          {
+            id,
+            type: type as AdminNotification["type"],
+            orderId: event.orderId,
+            orderNumber: event.order.number,
+            isRead,
+          },
+        ];
       }
       if (!comboEvent) return [];
       const { status, comboStop, comboEvents, id: comboId, nameAr, nameEn } = comboEvent.combo;
@@ -206,12 +238,70 @@ export async function getAdminNotifications(
   };
 }
 
+// driverId must come from requireDriver. Only what the restaurant gave them or took back
+const forDriver = (driverId: string) =>
+  ({
+    recipientId: driverId,
+    type: { in: ["DRIVER_ASSIGNED", "ASSIGNMENT_CANCELLED"] },
+    eventId: { not: null },
+  }) satisfies Prisma.NotificationWhereInput;
+
+export async function getDriverNotifications(
+  driverId: string,
+  cursor: string | null,
+): Promise<NotificationsPage> {
+  const where = forDriver(driverId);
+  if (cursor && !(await prisma.notification.count({ where: { ...where, id: cursor } }))) {
+    throw new ServiceError("not-found", "Notification not found");
+  }
+
+  const [rows, unreadCount] = await Promise.all([
+    prisma.notification.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: pageSize + 1,
+      ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+      select: {
+        id: true,
+        type: true,
+        createdAt: true,
+        readAt: true,
+        event: { select: { order: { select: { number: true } } } },
+      },
+    }),
+    prisma.notification.count({ where: { ...where, readAt: null } }),
+  ]);
+
+  const page = rows.slice(0, pageSize);
+  return {
+    notifications: page.flatMap(({ id, type, createdAt, readAt, event }): DriverNotification[] =>
+      event
+        ? [
+            {
+              id,
+              type: type as DriverNotification["type"],
+              orderNumber: event.order.number,
+              createdAt: createdAt.toISOString(),
+              isRead: readAt !== null,
+            },
+          ]
+        : [],
+    ),
+    unreadCount,
+    nextCursor: rows.length > pageSize ? page[page.length - 1].id : null,
+  };
+}
+
+export function markDriverNotificationRead(driverId: string, id: string) {
+  return markRead({ ...forDriver(driverId), id });
+}
+
 export function markNotificationRead(customerId: string, id: string) {
   return markRead({ ...ownedBy(customerId), id });
 }
 
-export function markAdminNotificationRead(adminId: string, id: string) {
-  return markRead({ ...forAdmin(adminId, true), id });
+export function markAdminNotificationRead(admin: Admin, id: string) {
+  return markRead({ ...forAdmin(admin, { withCombos: true, withOutcomes: true }), id });
 }
 
 async function markRead(where: Prisma.NotificationWhereInput) {

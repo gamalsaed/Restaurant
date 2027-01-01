@@ -100,7 +100,11 @@ export type AdminOrderDetails = {
   customer: { name: string; phone: string };
   deliveryAddress: AdminOrderAddress | null;
   items: AdminOrderItem[];
+  // The food before the coupon
   subtotal: string;
+  couponCode: string | null;
+  // "0.00" without a coupon
+  discount: string;
   deliveryFee: string;
   total: string;
   paymentMethod: PaymentMethod;

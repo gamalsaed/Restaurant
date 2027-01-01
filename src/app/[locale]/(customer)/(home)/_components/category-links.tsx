@@ -1,36 +1,31 @@
 import { getLocale } from "next-intl/server";
-import Image from "next/image";
 import { getMenu } from "@/app/[locale]/(customer)/products/_services/product.service";
 import { Link } from "@/i18n/navigation";
+import { HomeImage } from "@/shared/components/home/home-image";
 
 export async function CategoryLinks() {
     const isEnglish = (await getLocale()) === "en";
     const { products, categories } = await getMenu();
 
     return (
-        <ul className="grid grid-cols-4 gap-x-2.5 gap-y-4 lg:grid-cols-8 lg:gap-4">
+        <ul className="flex flex-wrap justify-center gap-3 md:gap-5">
             {categories.map(({ slug, nameAr, nameEn }) => {
                 // Categories have no photo of their own, so use the first dish
                 const imageUrl = products.find((product) => product.category.slug === slug)?.imageUrl;
 
                 return (
-                    <li key={slug}>
+                    <li key={slug} className="w-[calc((100%-1.5rem)/3)] max-w-40 sm:w-32 lg:w-38">
                         <Link
                             href={`/menu?category=${slug}`}
-                            className="group flex flex-col items-center gap-2 rounded-lg text-center text-xs font-bold outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+                            className="group flex flex-col items-center gap-2 rounded-lg text-center text-sm font-extrabold outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 md:text-base"
                         >
-                            <span className="relative aspect-square w-full overflow-hidden rounded-lg border bg-muted group-hover:border-primary">
-                                {imageUrl && (
-                                    <Image
-                                        src={imageUrl}
-                                        alt=""
-                                        fill
-                                        sizes="(min-width: 1024px) 12vw, 25vw"
-                                        className="object-cover"
-                                    />
-                                )}
+                            <span className="relative block aspect-square w-full overflow-hidden rounded-full border-4 border-sun transition-colors group-hover:border-primary motion-reduce:transition-none">
+                                <HomeImage
+                                    image={imageUrl ? { url: imageUrl, alt: "" } : undefined}
+                                    sizes="(min-width: 640px) 160px, 33vw"
+                                />
                             </span>
-                            {(isEnglish && nameEn) || nameAr}
+                            <span className="max-w-full wrap-anywhere">{(isEnglish && nameEn) || nameAr}</span>
                         </Link>
                     </li>
                 );

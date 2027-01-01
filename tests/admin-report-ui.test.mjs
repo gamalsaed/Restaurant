@@ -34,6 +34,7 @@ const report = {
     currency: "EGP",
     generatedAt: "2026-06-24T11:30:00.000Z",
     sales: { day: "100.00", week: "1250.50", month: "20000.00" },
+    discounts: { day: "0.00", week: "49.50", month: "300.00" },
     undatedOrders: 0,
     categories: [{ name: "مشويات", total: "1000.00" }, { name: null, total: "250.50" }],
     products: [{ id: "p1", nameAr: "كفتة", nameEn: "Kofta", orders: 2 }, { id: null, nameAr: "محذوف", nameEn: null, orders: 1 }],
@@ -42,7 +43,8 @@ const report = {
     failures: [{ reason: "NO_ANSWER", orders: 3 }, { reason: "WRONG_ADDRESS", orders: 0 }, { reason: "OTHER", orders: 1 }],
     drivers: { total: 1, list: [{ id: "d1", number: 7, name: "كريم حسن", completed: 12, failed: 2 }] },
 };
-const view = (data, locale, day = today) => render(h(ReportView, { report: { ...report, ...data }, today: day }), locale);
+const view = (data, locale, day = today, canOpenOrders = true) =>
+    render(h(ReportView, { report: { ...report, ...data }, today: day, canOpenOrders }), locale);
 
 test("the page shows every figure in both languages", () => {
     const ar = getText(view());
@@ -50,7 +52,7 @@ test("the page shows every figure in both languages", () => {
         "مبيعات اليوم 100 ج.م · مكتمل فقط", "مبيعات الأسبوع 1,250.50", "مبيعات الشهر 20,000",
         "مشويات 1,000 ج.م", "باقي الأقسام 250.50 ج.م", "كفتة طلبان", "محذوف طلب واحد", "#2001", "115 ج.م",
         "تم التسليم لا طلبات", "تعذر التسليم 4 طلبات", "العميل لا يرد 3 طلبات", "كريم حسن (رقم 7) مكتمل 12 تعذر 2",
-        "وليست النقدية المحصّلة",
+        "وليست النقدية المحصّلة", "خصومات الكوبونات: 49.50 ج.م", "قبل خصم الكوبونات",
     ]) assert.ok(ar.includes(text), text);
 
     const en = getText(view({}, "en"));
@@ -66,6 +68,8 @@ test("the page shows every figure in both languages", () => {
 
 test("the orders link filters by status only", () => {
     assert.ok(view().includes('href="/admin/orders?status=DELIVERED"'));
+    // The accountant can't open them
+    assert.ok(!view({}, "ar", today, false).includes("/admin/orders"));
 });
 
 test("an older day isn't called today", () => {
@@ -75,7 +79,7 @@ test("an older day isn't called today", () => {
 });
 
 test("missing data, zero sales and an empty period look different", () => {
-    const missing = getText(view({ sales: null, categories: [], products: [], recentOrders: [], failures: null, drivers: null }));
+    const missing = getText(view({ sales: null, discounts: null, categories: [], products: [], recentOrders: [], failures: null, drivers: null }));
     assert.ok(missing.includes("بيانات التسليم غير متاحة بعد") && missing.includes("مبيعات اليوم غير متاح بعد"));
     assert.equal(missing.split("غير متاح بعد").length - 1, 8);
 

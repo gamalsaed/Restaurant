@@ -11,7 +11,7 @@ import { getAdminReport } from "@/shared/_services/admin-report.service";
 import type { AdminReport } from "@/shared/_types/admin-report.types";
 import { getQueryValues, toCsv } from "@/shared/_utils/admin-report.utils";
 
-// Protected, admins only
+// Protected, staff with reports.export
 
 type Locale = (typeof routing.locales)[number];
 
@@ -41,6 +41,12 @@ async function getRows(report: AdminReport, locale: Locale) {
       amount,
       report.sales?.[name] ?? missing,
     ]),
+    ...(["day", "week", "month"] as const).map((name) => [
+      t("csv.sales"),
+      `${t(`periods.${name}`)} (${ranges[name].from} / ${ranges[name].to})`,
+      `${t("csv.discounts")} (${currency})`,
+      report.discounts?.[name] ?? missing,
+    ]),
   ];
   if (report.undatedOrders) {
     rows.push([t("csv.sales"), t("csv.undated"), orders, `${report.undatedOrders}`]);
@@ -57,7 +63,11 @@ async function getRows(report: AdminReport, locale: Locale) {
   addSection(
     t("categories.title"),
     hasSales,
-    report.categories.map(({ name, total }) => [name ?? t("categories.rest"), amount, total]),
+    report.categories.map(({ name, total }) => [
+      name ?? t("categories.rest"),
+      `${t("csv.amountBeforeDiscounts")} (${currency})`,
+      total,
+    ]),
   );
   addSection(
     t("products.title"),
@@ -101,7 +111,7 @@ async function getRows(report: AdminReport, locale: Locale) {
 }
 
 async function exportReport({ nextUrl }: NextRequest) {
-  await requireAdmin();
+  await requireAdmin("reports.export");
 
   const settings = await getRestaurantSettings();
   const { locale, ...query } = buildReportQuerySchema(getToday(settings.timeZone))

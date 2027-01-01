@@ -68,7 +68,7 @@ export function SavedOrderCards({
   return (
     <div className={`flex min-w-0 flex-col gap-4 ${moreLabel ? "" : "lg:w-99 lg:shrink-0"}`}>
       <Card className="gap-3 p-4 md:p-5.5">
-        <h2 className="text-[21px] leading-7.5 font-bold">{tSummary("title")}</h2>
+        <h2 className="text-[21px] leading-7.5 font-black">{tSummary("title")}</h2>
         <dl className="flex flex-col gap-3">
           {order.items.map((item) => {
             const name = (isEnglish && item.productNameEn) || item.productNameAr;
@@ -93,6 +93,16 @@ export function SavedOrderCards({
             );
           })}
           {!moreLabel && subtotalRow}
+          {order.couponCode && (
+            <div className="flex justify-between gap-4">
+              <dt className="min-w-0 text-muted-foreground">
+                {tSummary("discount")} <bdi>{order.couponCode}</bdi>
+              </dt>
+              <dd className="shrink-0 font-bold text-success">
+                <bdi>{tSummary("minusPrice", { price: Number(order.discount) })}</bdi>
+              </dd>
+            </div>
+          )}
           <div className="flex justify-between gap-4">
             <dt className="text-muted-foreground">{tSummary("delivery")}</dt>
             <dd className="shrink-0 font-bold">{price(order.deliveryFee)}</dd>

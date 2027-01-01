@@ -17,10 +17,10 @@ import { handleApiError } from "@/lib/api-error";
 
 type Context = RouteContext<"/api/admin/customers/[customerId]">;
 
-// Protected, admins only
+// Protected, staff with customers.manage
 
 async function getCustomer({ params }: Context) {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin("customers.manage");
 
     const { customerId } = adminCustomerParamsSchema.parse(await params);
     const body: AdminCustomerResponse = {
@@ -31,13 +31,13 @@ async function getCustomer({ params }: Context) {
 }
 
 async function editCustomer(request: Request, { params }: Context) {
-    const admin = await requireAdminMutation();
+    const admin = await requireAdminMutation("customers.manage");
     const { customerId } = adminCustomerParamsSchema.parse(await params);
     const changes = updateAdminCustomerSchema.parse(await readJsonBody(request));
 
     const body: AdminCustomerUpdateResponse = {
         success: true,
-        data: await updateAdminCustomer(admin.id, customerId, changes),
+        data: await updateAdminCustomer(admin, customerId, changes),
     };
     return Response.json(body);
 }

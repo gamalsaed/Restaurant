@@ -115,6 +115,16 @@ async function OrderDetails({ number }: OrderDetailsProps) {
               </div>
             );
           })}
+          {order.couponCode && (
+            <div className="flex justify-between gap-4">
+              <dt className="min-w-0 text-muted-foreground">
+                {t("discount")} <bdi>{order.couponCode}</bdi>
+              </dt>
+              <dd className="shrink-0 font-bold text-success">
+                <bdi>{t("minusPrice", { price: order.discount })}</bdi>
+              </dd>
+            </div>
+          )}
           <div className="flex justify-between gap-4">
             <dt className="text-muted-foreground">{t("delivery")}</dt>
             <dd className="shrink-0 font-bold">{t("price", { price: order.deliveryFee })}</dd>

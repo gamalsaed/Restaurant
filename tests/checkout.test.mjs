@@ -360,6 +360,7 @@ test("a full checkout has everything the order saves", async () => {
     const { items, ...order } = result;
     assert.deepEqual(order, {
         subtotal: "325.00",
+        discount: "0.00",
         deliveryFee: "20.50",
         total: "345.50",
         customerId: customer.id,

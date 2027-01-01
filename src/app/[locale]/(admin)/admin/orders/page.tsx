@@ -40,7 +40,7 @@ export default async function OrdersPage() {
 }
 
 async function Orders() {
-  const { id } = await getAdmin();
+  const { id } = await getAdmin("orders.view");
   const { timeZone, currency } = await getRestaurantSettings();
   return <OrdersManagement userId={id} timeZone={timeZone} currency={currency} />;
 }

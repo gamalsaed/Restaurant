@@ -11,7 +11,8 @@ export type AccountProblemProps = {
   namespace:
     | "Admin.Customers.Details.Problems"
     | "Admin.Drivers.Details.Problems"
-    | "Admin.Settings.Problems";
+    | "Admin.Settings.Problems"
+    | "Admin.Home.Problems";
   // From the API. undefined when the network failed
   status: unknown;
   onRetry: () => void;

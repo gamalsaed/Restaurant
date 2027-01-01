@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-clinet";
 import { ErrorBox } from "@/shared/components/error-box";
 import { ErrorField } from "@/shared/components/error-field";
-import { createPasswordSchema, type PasswordSchemaType } from "../_schemas/account.schema";
+import { createPasswordSchema, type PasswordSchemaType } from "../_schemas/password.schema";
 
 const fields = [
   { name: "currentPassword", autoComplete: "current-password" },
