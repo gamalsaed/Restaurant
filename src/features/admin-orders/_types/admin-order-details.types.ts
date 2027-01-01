@@ -7,6 +7,7 @@ import type {
   PaymentMethod,
   PaymentStatus,
 } from "@/generated/prisma/enums";
+import type { DeliveryTripSummary } from "./admin-delivery-trips.types";
 import type { AdminOrderDriver } from "./admin-orders.types";
 
 // Types only, so client components can import this file.
@@ -115,6 +116,13 @@ export type AdminOrderDetails = {
   driver: (AdminOrderDetailsDriver & { attemptStatus: DeliveryAttemptStatus }) | null;
   // Oldest first
   deliveryAttempts: AdminOrderDeliveryAttempt[];
+  // The attempt a driver has now, null when nobody does
+  activeDelivery: {
+    attemptId: string;
+    driverId: string;
+    // null for a delivery made without a trip
+    trip: DeliveryTripSummary | null;
+  } | null;
   events: AdminOrderEvent[];
 };
 

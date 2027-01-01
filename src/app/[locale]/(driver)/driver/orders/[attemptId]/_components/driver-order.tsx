@@ -28,7 +28,7 @@ export function DriverOrder({ userId, attemptId, ...format }: DriverPageProps & 
       {data.status === "ASSIGNED" ? (
         <ActiveOrder order={data} userId={userId} {...format} />
       ) : (
-        <DeliveryReceiptView receipt={data} {...format} />
+        <DeliveryReceiptView receipt={data} userId={userId} {...format} />
       )}
     </>
   );

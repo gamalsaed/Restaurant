@@ -4,6 +4,7 @@ import type {
   AdminCustomer,
   AdminCustomerAccountResponse,
 } from "@/features/admin-customers/_types/admin-customers.types";
+import type { DeliveryTripSummary } from "@/features/admin-orders/_types/admin-delivery-trips.types";
 import type { DriverAvailability } from "@/features/admin-orders/_types/admin-order-drivers.types";
 import type { Pagination } from "@/features/admin-orders/_types/admin-orders.types";
 import type {
@@ -114,6 +115,8 @@ export type AdminDriver = AdminDriverListItem & {
   suspension: AdminCustomer["suspension"];
   // Every one, whatever history page is open
   activeAssignments: AdminDriverAssignment[];
+  // The trip that hasn't ended, whatever the switch says. null when there is none
+  openTrip: (DeliveryTripSummary & { createdAt: string; dispatchedAt: string | null }) | null;
   // The account's updatedAt as an ISO date. Edits and account actions send it back, so they can't
   // act on an old copy
   version: string;

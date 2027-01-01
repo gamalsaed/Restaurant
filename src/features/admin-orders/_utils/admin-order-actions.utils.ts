@@ -1,6 +1,7 @@
 import type {
   ConflictCode,
   DriverConflictCode,
+  TripConflictCode,
 } from "@/shared/_utils/service-error.utils";
 import type {
   AdminOrderActionResult,
@@ -19,18 +20,25 @@ export const isDriverResult = (
 ): result is AssignedDriverResult =>
   result.action === "ASSIGNED" || result.action === "REASSIGNED";
 
+// Every 409 an order action can answer with
+type ActionConflictCode =
+  | ConflictCode
+  | DriverConflictCode
+  // From moving every order of a trip to another driver
+  | Extract<TripConflictCode, "TRIP_CHANGED">;
+
 // cause is the HTTP status, the same as in the other requests. undefined when no answer came back
 export class OrderActionError extends Error {
   constructor(
     status: number | undefined,
-    public readonly code?: ConflictCode | DriverConflictCode,
+    public readonly code?: ActionConflictCode,
   ) {
     super("Order action failed", { cause: status });
     this.name = "OrderActionError";
   }
 }
 
-const conflictMessages: Record<ConflictCode | DriverConflictCode, true> = {
+const conflictMessages: Record<ActionConflictCode, true> = {
   INVALID_ORDER_TRANSITION: true,
   ORDER_STATE_CONFLICT: true,
   DELIVERY_FAILURE_NOT_FOUND: true,
@@ -40,11 +48,11 @@ const conflictMessages: Record<ConflictCode | DriverConflictCode, true> = {
   DRIVER_UNAVAILABLE: true,
   DRIVER_BUSY: true,
   DRIVER_ALREADY_ASSIGNED: true,
+  TRIP_CHANGED: true,
 };
 
 export type OrderActionProblem =
-  | ConflictCode
-  | DriverConflictCode
+  | ActionConflictCode
   | "driverMissing"
   | "invalid"
   | "failed"

@@ -31,6 +31,13 @@ export type DriverConflictCode =
   | "DELIVERY_ATTEMPT_CHANGED"
   | "DRIVER_ALREADY_ASSIGNED";
 
+// Only from sending a delivery trip out
+export type TripConflictCode =
+  // Already on the way, finished or cancelled
+  | "TRIP_NOT_PREPARING"
+  // The orders in it are not the ones the admin looked at
+  | "TRIP_CHANGED";
+
 // The database was busy and nothing was saved. The same order can be sent again
 export type OrderConflictCode =
   | "ORDER_NOT_SAVED"
@@ -94,6 +101,7 @@ export class ConflictError extends Error {
     public readonly code:
       | ConflictCode
       | DriverConflictCode
+      | TripConflictCode
       | OrderConflictCode
       | CustomerConflictCode
       | DriverAccountConflictCode

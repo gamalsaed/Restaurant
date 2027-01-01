@@ -340,7 +340,7 @@ test("the address isn't repeated, and a missing one is never made up", () => {
 test("the activity keeps the server's order and doesn't guess a driver", () => {
     const actions = Object.values(OrderAction);
     const events = actions.map((action, i) => event(action, {
-        createdAt: `2026-06-${i < 9 ? 27 : 28}T11:0${i}:00.000Z`, actor: i % 2 ? admin : null, reason: action === "REJECTED" ? "Out of stock" : null,
+        createdAt: `2026-06-${i < 9 ? 27 : 28}T11:${String(i).padStart(2, "0")}:00.000Z`, actor: i % 2 ? admin : null, reason: action === "REJECTED" ? "Out of stock" : null,
     }));
     const data = { events, driver: { ...driver, attemptStatus: "ASSIGNED" } };
     for (const locale of ["ar", "en"]) {

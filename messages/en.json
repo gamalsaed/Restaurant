@@ -920,8 +920,10 @@
       "subtitle": "By status · last 24 hours",
       "tableView": "Table view",
       "noticeTitle": "The status changes only after you confirm",
-      "noticeDescription": "Drag a card to the next column that lights up, or open the order. Accepting, assigning a driver and the delivery result move the order, following the operating rules.",
+      "noticeDescription": "Drag a card to the next column that lights up, or open the order. Accepting, starting a delivery trip and the delivery result move the order. Assigning a driver keeps it in preparation until the trip starts.",
       "count": "{count, plural, one {# order} other {# orders}}",
+      "driver": "Driver:",
+      "waiting": "Waiting for departure",
       "review": "Review",
       "emptyColumn": "No orders",
       "empty": "No orders in the last 24 hours",
@@ -941,6 +943,7 @@
         "drop": {
           "accept": "Drop here to accept the order",
           "assign": "Drop here to assign a driver",
+          "go": "Drop here to start the delivery trip",
           "reassign": "Drop here to reassign a driver"
         },
         "instructions": "To drag this order, press Space. Use the left and right arrows to choose a column, then Space or Enter to drop it, or Escape to cancel. Enter opens the order.",
@@ -986,6 +989,96 @@
       }
     },
     "Orders": {
+      "Trip": {
+        "title": "Delivery trip",
+        "waiting": "Waiting for departure",
+        "phone": "Driver phone",
+        "orderCount": "Trip orders",
+        "withdraw": "Withdraw assignment"
+      },
+      "Withdraw": {
+        "title": "Withdraw assignment",
+        "subject": "Order <ltr>#{number}</ltr> · Driver: <bdi>{name}</bdi>",
+        "warning": "This order will be removed from the driver's trip and will remain in preparation until another driver is assigned.",
+        "lastOrder": "It looks like the last order in the trip. A trip left empty is cancelled.",
+        "placeholder": "Why is this order being withdrawn?",
+        "confirm": "Confirm withdrawal",
+        "cancel": "Cancel",
+        "close": "Close",
+        "saving": "Withdrawing the order, please wait…",
+        "done": "Order <ltr>#{number}</ltr> was withdrawn",
+        "tripCancelled": "The trip had no other orders, so it was cancelled.",
+        "remaining": "{count, plural, one {# order remains in the trip} other {# orders remain in the trip}}",
+        "problems": {
+          "TRIP_NOT_PREPARING": "The trip has already started or was cancelled, so the order can't be withdrawn.",
+          "INVALID_ORDER_TRANSITION": "The order isn't in preparation anymore, so it can't be withdrawn.",
+          "ORDER_STATE_CONFLICT": "The order was changed at the same time. Check it before trying again.",
+          "DELIVERY_ATTEMPT_CHANGED": "This assignment has changed. Check the order.",
+          "noAccess": "You can't do this anymore. Sign in again and check your access.",
+          "missing": "This order no longer exists.",
+          "invalid": "The reason couldn't be accepted. Change it and try again.",
+          "failed": "The order wasn't withdrawn. Try again.",
+          "unknown": "We couldn't confirm that the order was withdrawn. Check the order before you try again."
+        }
+      },
+      "Replace": {
+        "title": "Confirm driver change",
+        "current": "Current driver",
+        "next": "New driver",
+        "scope": "What to move",
+        "thisOrder": "This order only (<ltr>#{number}</ltr>)",
+        "allOrders": "All remaining orders ({count, number})",
+        "moving": "{count, plural, one {# order will move} other {# orders will move}}",
+        "ordersList": "Orders that will move",
+        "cash": "Remaining cash to collect",
+        "noteTitle": "The change happens right away",
+        "note": "The orders stay out for delivery and go to the new driver, who doesn't need to press Go.",
+        "loading": "Loading the trip…",
+        "loadError": "We couldn't load the trip. Please try again.",
+        "retry": "Try again",
+        "changed": "The orders in the trip changed. Review them again before you confirm.",
+        "review": "Show the latest orders",
+        "gone": "This order is no longer in the driver's trip, so nothing can be moved from here.",
+        "back": "Choose another driver",
+        "cancel": "Cancel"
+      },
+      "Dispatch": {
+        "go": "Go",
+        "goLabel": "Go, start {name}'s trip",
+        "title": "Start delivery trip",
+        "description": "Review the orders before the driver leaves.",
+        "driver": "Driver: <bdi>{name}</bdi> · <ltr>{code}</ltr>",
+        "orders": "Assigned orders: {count, number}",
+        "ordersList": "Orders in this trip",
+        "order": "Order <ltr>#{number}</ltr>",
+        "noAddress": "No delivery address saved",
+        "cash": "To collect: {amount}",
+        "totalCash": "Total cash to collect",
+        "confirm": "Confirm departure",
+        "cancel": "Cancel",
+        "close": "Close",
+        "review": "Show the latest trip",
+        "retry": "Try again",
+        "loading": "Loading the trip…",
+        "loadError": "We couldn't load the trip. Please try again.",
+        "sending": "Starting the trip, please wait…",
+        "done": "The delivery trip started",
+        "doneNote": "{count, plural, one {# order is on its way} other {# orders are on their way}}",
+        "problems": {
+          "orderLeft": "This order is no longer in the trip, so nothing was started. Check the order again.",
+          "TRIP_EMPTY": "This trip has no orders, so it can't start.",
+          "TRIP_CHANGED": "The orders in the trip changed. Review them again before it starts.",
+          "TRIP_NOT_PREPARING": "The trip has already started or can't be sent anymore.",
+          "DRIVER_UNAVAILABLE": "The driver is unavailable now, so the trip can't start.",
+          "DRIVER_NOT_ELIGIBLE": "This account can't take deliveries anymore, so the trip can't start.",
+          "DRIVER_BUSY": "The driver has a delivery outside this trip. It has to end first.",
+          "ORDER_STATE_CONFLICT": "An order in the trip was changed. Check the trip before it starts.",
+          "noAccess": "You can't do this anymore. Sign in again and check your access.",
+          "missing": "This trip no longer exists.",
+          "failed": "The trip didn't start. Check it and try again.",
+          "unknown": "We couldn't confirm that the trip started. Check the trip before you try again."
+        }
+      },
       "Manual": {
         "variant": "Variant",
         "title": "New manual order",
@@ -1168,7 +1261,8 @@
             "ASSIGNED": "Has the order now",
             "DELIVERED": "Delivered the order",
             "FAILED": "Their delivery failed",
-            "CANCELLED": "Assignment cancelled"
+            "CANCELLED": "Assignment cancelled",
+            "WAITING": "In their trip, waiting to leave"
           }
         },
         "Location": {
@@ -1190,6 +1284,7 @@
             "REJECTED": "Order rejected",
             "CANCELLED": "Order cancelled",
             "ASSIGNED": "Driver assigned",
+            "DISPATCHED": "Out for delivery",
             "DELIVERED": "Order delivered",
             "DELIVERY_FAILED": "Delivery failed",
             "REASSIGNED": "Driver reassigned",
@@ -1270,8 +1365,10 @@
               "title": "Assign a delivery driver",
               "confirm": "Confirm assignment",
               "done": "Driver assigned",
-              "doneNote": "The order is on its way to the customer",
-              "savedDriver": "{name} has the order now · Saved in the activity log."
+              "doneNote": "The order was added to the driver's trip",
+              "savedDriver": "Added to {name}'s trip. It stays in preparation until the trip starts.",
+              "noteTitle": "The order doesn't leave yet",
+              "note": "The order will be added to the driver's trip and will remain in preparation until departure."
             },
             "reassign": {
               "button": "Reassign driver",
@@ -1282,6 +1379,9 @@
               "savedDriver": "{name} has the order now. The first failure stays in the order's history."
             },
             "replace-driver": {
+              "review": "Review change",
+              "doneNoteOrders": "The orders are still on their way",
+              "savedOrders": "{count, plural, one {# order is} other {# orders are}} with {name} now · Saved in the activity log.",
               "button": "Change driver",
               "title": "Change the driver",
               "placeholder": "For example: the driver's vehicle broke down",
@@ -1313,6 +1413,7 @@
             "DRIVER_BUSY": "The driver has another order now. Choose another one.",
             "driverMissing": "We can't find this driver anymore. Choose another one.",
             "invalidDriver": "We couldn't accept this choice. Choose the driver again and retry.",
+            "TRIP_CHANGED": "The orders in the driver's trip changed, so nothing was moved. Review them and try again.",
             "DRIVER_ALREADY_ASSIGNED": "This driver already has the order. Choose another one."
           },
           "drivers": {
@@ -1321,7 +1422,8 @@
             "clearSearch": "Clear search",
             "availability": {
               "AVAILABLE": "Available",
-              "BUSY": "Busy",
+              "PREPARING": "Preparing",
+              "BUSY": "On the way",
               "UNAVAILABLE": "Unavailable"
             },
             "activeOrders": "{count, plural, =0 {No active orders} one {# active order} other {# active orders}}",
@@ -1861,6 +1963,25 @@
         }
       },
       "Details": {
+        "Trip": {
+          "title": "Current delivery trip",
+          "none": "This driver has no open delivery trip.",
+          "status": "Trip status",
+          "preparing": "Preparing",
+          "onTheWay": "On the way",
+          "orders": "Orders in the trip",
+          "remainingOrders": "Remaining orders",
+          "createdAt": "Preparing since",
+          "dispatchedAt": "Departed",
+          "ordersList": "Orders in the current trip",
+          "totalCash": "Total expected cash",
+          "remainingCash": "Remaining expected cash",
+          "withdraw": "Withdraw assignment",
+          "withdrawLabel": "Withdraw assignment of order #{number}",
+          "loading": "Loading the trip's orders…",
+          "loadError": "We couldn't load the trip's orders.",
+          "retry": "Try again"
+        },
         "title": "Driver details",
         "profile": "Driver profile",
         "subtitle": "Delivery driver · <ltr>{code}</ltr>",
@@ -1891,7 +2012,7 @@
           "error": "We couldn't load the delivery history.",
           "attempt": "Attempt {number}",
           "status": {
-            "ASSIGNED": "Out for delivery",
+            "ASSIGNED": "Assigned",
             "DELIVERED": "Delivered",
             "FAILED": "Failed delivery",
             "CANCELLED": "Assignment withdrawn"
@@ -2491,6 +2612,7 @@
         "ORDER_REJECTED": "Order rejected",
         "ORDER_CANCELLED": "Order cancelled",
         "ORDER_ASSIGNED": "Driver assigned to order",
+        "ORDER_DISPATCHED": "Order sent out with driver",
         "ORDER_DRIVER_CHANGED": "Order's driver changed",
         "ORDER_DELIVERED": "Order delivered",
         "ORDER_DELIVERY_FAILED": "Order delivery failed",
@@ -2517,6 +2639,7 @@
         "ORDER_REJECTED": "Order rejected",
         "ORDER_CANCELLED": "Order cancelled",
         "ORDER_ASSIGNED": "Driver assigned to order",
+        "ORDER_DISPATCHED": "Order sent out with driver",
         "ORDER_DRIVER_CHANGED": "Order's driver changed",
         "ORDER_DELIVERED": "Order delivered",
         "ORDER_DELIVERY_FAILED": "Order delivery failed",
@@ -3078,6 +3201,24 @@
       "account": "Account"
     },
     "home": {
+      "call": "Call",
+      "map": "Map",
+      "payment": {
+        "UNPAID": "Cash on delivery",
+        "COLLECTED": "Already paid"
+      },
+      "trip": {
+        "title": "Current trip",
+        "waiting": "Waiting for departure",
+        "onTheWay": "On the way",
+        "preparing": "{count, plural, one {You have 1 assigned order.} other {You have {count} assigned orders.}} Waiting for the restaurant to dispatch your trip.",
+        "dispatchedAt": "Departure time",
+        "total": "Total orders",
+        "remaining": "Remaining",
+        "delivered": "Delivered",
+        "failed": "Failed",
+        "remainingCash": "Remaining cash to collect"
+      },
       "shift": "Delivery shift",
       "hello": "Hello, {name}",
       "change": "Change",
@@ -3095,7 +3236,8 @@
       "outdated": "We couldn't refresh this. What you see may be old.",
       "empty": {
         "title": "No assigned orders right now",
-        "description": "New orders assigned to you will show here. You can check your past ones in the history.",
+        "available": "You are available for new deliveries.",
+        "unavailable": "You are unavailable, so you won't get new orders.",
         "history": "View delivery history"
       }
     },
@@ -3199,6 +3341,7 @@
       "attemptChanged": "This order is no longer with you, so nothing was saved."
     },
     "receipt": {
+      "next": "Back to your deliveries ({count} left)",
       "order": "Order number",
       "collected": "Amount collected",
       "reason": "Reason",
@@ -3242,11 +3385,13 @@
       "data": "If your name or phone number changes, contact the restaurant's manager."
     },
     "availability": {
+      "offWhileWorking": "Unavailable for new orders",
       "title": "Availability",
       "description": "Choose if you're ready for new orders.",
       "states": {
         "AVAILABLE": "Available",
-        "BUSY": "On a delivery",
+        "PREPARING": "Waiting for departure",
+        "ON_THE_WAY": "On the way",
         "UNAVAILABLE": "Unavailable"
       },
       "on": {

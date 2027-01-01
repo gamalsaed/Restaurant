@@ -108,13 +108,13 @@ export function ActiveOrder({ order, userId, ...settings }: DriverPageProps & { 
           <Separator />
           <div className="flex items-center justify-between gap-3">
             <p className="text-muted-foreground">{t("toCollect")}</p>
-            <p className="text-xl font-bold text-primary">{format.price(order.total)}</p>
+            <p className="text-xl font-bold text-primary">{format.price(order.cashToCollect)}</p>
           </div>
         </Card>
       </div>
 
       <div className="sticky bottom-0 z-10 -mx-4 mt-auto -mb-5 flex flex-col gap-2.5 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row md:-mx-6 md:-mb-7 md:px-6">
-        <DeliverDialog order={order} userId={userId} amount={format.price(order.total)} />
+        <DeliverDialog order={order} userId={userId} amount={format.price(order.cashToCollect)} />
         <FailureDialog order={order} userId={userId} />
       </div>
     </>

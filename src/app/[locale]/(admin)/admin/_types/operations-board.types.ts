@@ -11,6 +11,8 @@ import type { BoardStatus } from "../_utils/operations-board.utils";
 export type OperationsBoardProps = RestaurantFormat & {
   // From the session the server checked
   userId: string;
+  // Only for showing the buttons and drags, the API checks again
+  canProcess: boolean;
 };
 
 export type BoardTransition = {
@@ -18,21 +20,34 @@ export type BoardTransition = {
   action: Extract<OrderActionName, "accept" | "assign" | "reassign">;
 };
 
-// What the admin asked for by dropping a card. Nothing changes until they confirm
-export type BoardDrop = BoardTransition & {
+// An order waiting in a trip moves only when the whole trip leaves
+export type BoardTripTransition = {
+  to: BoardStatus;
+  action: "go";
+};
+
+type DroppedOrder = {
   orderId: string;
   from: OrderStatus;
+  // The delivery it had when it was dropped, left out when it had none
+  attemptId?: string;
 };
+
+// What the admin asked for by dropping a card. Nothing changes until they confirm
+export type BoardDrop = DroppedOrder & BoardTransition;
+export type BoardTripDrop = DroppedOrder & BoardTripTransition & { tripId: string };
 
 export type BoardDndOptions = {
   orders: AdminOrderListItem[];
   isError: boolean;
-  onOrderDrop: (drop: BoardDrop) => void;
+  canProcess: boolean;
+  onOrderDrop: (drop: BoardDrop | BoardTripDrop) => void;
 };
 
 export type BoardActionOptions = {
   // From the session the server checked
   userId: string;
+  // A trip leaving has a confirmation of its own
   drop: BoardDrop;
   // The board's latest data, undefined when there is none
   orders: AdminOrderListItem[] | undefined;
@@ -54,7 +69,7 @@ export type DropState = Pick<BoardActionOptions, "drop" | "orders"> & {
   isOutdated: boolean;
 };
 
-export type BoardActionDialogProps = BoardActionOptions & {
+export type BoardActionDialogProps = BoardActionOptions & RestaurantFormat & {
   // After the dialog has closed
   onClose: () => void;
 };
@@ -63,9 +78,13 @@ export type AcceptOrderDialogProps = OrderDialogProps & {
   onConfirm: () => void;
 };
 
+// Opens the trip's confirmation, from the order's card
+export type OnGo = (order: AdminOrderListItem, trigger: HTMLElement) => void;
+
 export type BoardDndProps = RestaurantFormat &
   BoardDndOptions & {
     retry: ReactNode;
+    onGo: OnGo;
   };
 
 export type OrdersColumnProps = RestaurantFormat & {
@@ -73,6 +92,8 @@ export type OrdersColumnProps = RestaurantFormat & {
   orders: AdminOrderListItem[];
   // The order being dragged, from any column
   dragged: AdminOrderListItem | undefined;
+  canProcess: boolean;
+  onGo: OnGo;
 };
 
 export type OrderCardProps = RestaurantFormat &

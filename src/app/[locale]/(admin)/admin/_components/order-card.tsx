@@ -1,7 +1,8 @@
 import { memo } from "react";
 import { cn } from "cn";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Truck } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
   defaultFilters,
@@ -10,6 +11,7 @@ import {
 import { Link } from "@/i18n/navigation";
 import { useOrderFormat } from "../orders/[orderId]/_hooks/use-order-format";
 import type { OrderCardProps } from "../_types/operations-board.types";
+import { getWaitingTripId } from "../_utils/board-transitions.utils";
 
 // memo, or every card draws again each time the dragged one moves
 export const OrderCard = memo(function OrderCard({
@@ -22,6 +24,8 @@ export const OrderCard = memo(function OrderCard({
   const t = useTranslations("Admin.Board");
   const format = useOrderFormat({ timeZone, currency });
   const fullDate = format.dateTime(order.createdAt);
+  const isWaiting = getWaitingTripId(order) !== undefined;
+  const driver = isWaiting || order.status === "OUT_FOR_DELIVERY" ? order.driver : null;
 
   return (
     <Link
@@ -61,7 +65,25 @@ export const OrderCard = memo(function OrderCard({
       >
         <bdi>{order.deliveryAddress ?? "—"}</bdi>
       </p>
-      <p className="mt-2.5 border-t pt-2.5 text-[15px] font-bold">{format.price(order.total)}</p>
+      {driver && (
+        <div className="mt-2 flex flex-col items-start gap-1">
+          <p className="flex max-w-full items-center gap-1.5 text-[13px] leading-5 font-bold">
+            <Truck aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            <span className="sr-only">{t("driver")}</span>
+            <bdi className="truncate">{driver.name}</bdi>
+          </p>
+          {isWaiting && <Badge variant="warning">{t("waiting")}</Badge>}
+        </div>
+      )}
+      <p
+        className={cn(
+          "mt-2.5 border-t pt-2.5 text-[15px] font-bold",
+          // Room for the Go button, which the column puts on this line
+          isWaiting && "flex min-h-11 items-center",
+        )}
+      >
+        {format.price(order.total)}
+      </p>
       {/* Only looks like a button, the whole card is the link */}
       {order.status === "PENDING" && (
         <span className={cn(buttonVariants({ variant: "outline" }), "mt-2.5 min-w-0")}>

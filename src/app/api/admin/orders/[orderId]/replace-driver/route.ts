@@ -14,12 +14,12 @@ async function runReplaceDriver(request: Request, { params }: Context) {
     const { id: adminId } = await requireAdminMutation("orders.process");
 
     const { orderId } = adminOrderParamsSchema.parse(await params);
-    const { driverId, expectedAttemptId, reason } = replaceDriverSchema.parse(await readJsonBody(request));
+    const { reason, ...input } = replaceDriverSchema.parse(await readJsonBody(request));
 
     const body: ReplaceDriverResponse = {
         success: true,
         // An empty reason is no reason
-        data: await replaceDriver({ orderId, adminId, driverId, expectedAttemptId, reason: reason || null }),
+        data: await replaceDriver({ ...input, orderId, adminId, reason: reason || null }),
     };
     return Response.json(body);
 }

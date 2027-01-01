@@ -69,6 +69,7 @@ export function useDriverPicker({ userId, orderId, refusal }: DriverPickerOption
     isFetching: query.isFetching,
     isWaiting,
     refetch: query.refetch,
+    clearChoice,
     setSearchInput: (value: string) => {
       const input = value.slice(0, maxSearchLength);
       setInput(input);

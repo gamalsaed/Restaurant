@@ -50,6 +50,8 @@ model User {
   assignedDeliveries DeliveryAttempt[] @relation("DeliveryAssignedBy")
   resolvedDeliveries DeliveryAttempt[] @relation("DeliveryResolvedBy")
   orderEvents        OrderEvent[]      @relation("OrderEventActor")
+  createdTrips       DeliveryTrip[]    @relation("DeliveryTripCreatedBy")
+  dispatchedTrips    DeliveryTrip[]    @relation("DeliveryTripDispatchedBy")
   notifications      Notification[]    @relation("NotificationRecipient")
   comboEvents        ComboEvent[]
   auditEvents        AuditEvent[]
@@ -120,6 +122,7 @@ model DriverProfile {
   updatedAt   DateTime @updatedAt
 
   attempts DeliveryAttempt[]
+  trips    DeliveryTrip[]
 
   @@index([isAvailable])
 }
@@ -461,7 +464,40 @@ model OrderItemExtra {
   @@index([orderItemId])
 }
 
-// ---------- Delivery attempts ----------
+// ---------- Delivery trips and attempts ----------
+
+// An available driver is one without an open trip, so that isn't a status
+enum DeliveryTripStatus {
+  PREPARING
+  ON_THE_WAY
+  COMPLETED
+  CANCELLED
+}
+
+// The orders a driver takes out together. A driver has one open trip (PREPARING or ON_THE_WAY) at most,
+// and the times have to fit the status. Prisma can't express either, both are added by hand in the
+// delivery_trips migration
+model DeliveryTrip {
+  id             String             @id @default(cuid())
+  driverId       String
+  driver         DriverProfile      @relation(fields: [driverId], references: [userId], onDelete: Restrict)
+  status         DeliveryTripStatus @default(PREPARING)
+  createdById    String
+  createdBy      User               @relation("DeliveryTripCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  dispatchedById String?
+  dispatchedBy   User?              @relation("DeliveryTripDispatchedBy", fields: [dispatchedById], references: [id], onDelete: Restrict)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  dispatchedAt   DateTime?
+  completedAt    DateTime?
+  cancelledAt    DateTime?
+
+  attempts DeliveryAttempt[]
+
+  // So an attempt can point at a trip and its driver together
+  @@unique([id, driverId])
+  @@index([driverId, createdAt])
+}
 
 enum DeliveryAttemptStatus {
   ASSIGNED
@@ -508,10 +544,15 @@ model DeliveryAttempt {
   resolvedAt     DateTime?
   resolvedById   String?
   resolvedBy     User?                  @relation("DeliveryResolvedBy", fields: [resolvedById], references: [id], onDelete: Restrict)
+  // Empty for attempts made without a trip. The relation has driverId too, so a trip of another driver
+  // is refused. Write tripId itself: trip: { connect } would change driverId to the trip's
+  tripId         String?
+  trip           DeliveryTrip?          @relation(fields: [tripId, driverId], references: [id, driverId], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([orderId, attemptNumber])
   @@index([driverId, status, assignedAt])
   @@index([orderId, status])
+  @@index([tripId, status])
 }
 
 // ---------- Status history and notifications ----------
@@ -527,6 +568,8 @@ enum OrderAction {
   REASSIGNED
   ASSIGNMENT_CANCELLED
   FAILURE_CLOSED
+  // The order left with its delivery trip
+  DISPATCHED
 }
 
 model OrderEvent {

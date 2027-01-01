@@ -48,7 +48,14 @@ export type OrderActionRequest =
   // The failure the admin was looking at when they chose the driver
   | { action: "reassign"; driverId: string; expectedAttemptId: string }
   // The delivery the admin saw, and an optional note for the other admins
-  | { action: "replace-driver"; driverId: string; expectedAttemptId: string; reason?: string }
+  | {
+      action: "replace-driver";
+      driverId: string;
+      expectedAttemptId: string;
+      // Moves every order still in the trip
+      expectedTripAttemptIds?: string[];
+      reason?: string;
+    }
   | { action: OrderReasonAction; reason: string };
 
 // code comes only with a 409

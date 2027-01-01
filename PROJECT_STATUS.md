@@ -4359,3 +4359,667 @@ Restart `next dev` after every `prisma generate`.
 3. Open the menu, the admin and driver notifications, the activity log and the coupons page.
 4. Admin, coupons, add: open "last day" before choosing one, in both languages.
 5. `node --test tests/coupons-ui.test.mjs tests/admin-report-ui.test.mjs`
+
+## 57. Multi-Order Delivery & Dispatch Management
+
+### TASK 01 — Delivery Trips Database Foundation (2027-01-01)
+
+**Written on `feat/fix-dashboard` at `9d11058`, database only, static review only.** No test, type check, lint, build, Prisma or database command was run. Nothing is staged or committed. No application code, test, package or config changed, so no behavior changed.
+
+Files: `prisma/schema.prisma`, `prisma/migrations/20270103120000_delivery_trips/migration.sql`, this section.
+
+Docs used (Prisma 7.10.1): [relations](https://www.prisma.io/docs/orm/v7/prisma-schema/data-model/relations), [referential actions](https://www.prisma.io/docs/orm/v7/prisma-schema/data-model/relations/referential-actions), [indexes](https://www.prisma.io/docs/orm/v7/prisma-schema/data-model/indexes).
+
+### Models
+
+- New enum `DeliveryTripStatus`: `PREPARING`, `ON_THE_WAY`, `COMPLETED`, `CANCELLED`. "Available" stays derived.
+- New model `DeliveryTrip`: `id`, `driverId`, `status` (starts as `PREPARING`), `createdById`, `dispatchedById`, `createdAt`, `updatedAt`, `dispatchedAt`, `completedAt`, `cancelledAt`, `attempts`. No counts or money are saved on it.
+- `DeliveryAttempt` has a new optional `tripId`, and keeps its own `driverId`.
+- `DriverProfile.trips`, `User.createdTrips`, `User.dispatchedTrips`. Every trip relation is `Restrict` on delete.
+
+### What the database guarantees
+
+| Rule | How |
+| --- | --- |
+| One `PREPARING` or `ON_THE_WAY` trip for a driver | Partial unique index `DeliveryTrip_one_open_per_driver` |
+| An attempt can't be in another driver's trip | Composite key `DeliveryAttempt(tripId, driverId)` → `DeliveryTrip(id, driverId)`. Nothing is checked without a `tripId` |
+| Moving a trip can't rewrite who had its orders | That key is `ON UPDATE RESTRICT` |
+| The times and `dispatchedById` fit the status | `DeliveryTrip_status_check` |
+| Departure is not before creation, completion not before departure, cancellation not before creation | `DeliveryTrip_times_check` |
+| One active attempt for an order, unique attempt numbers | Unchanged |
+
+- **Only in SQL:** the partial index and the two checks. `prisma db push` would not make them, and a generated migration has to be read so it doesn't drop them.
+- **Not guaranteed, Task 02 has to do it:** no active attempt on a finished or cancelled trip, no active attempt without a trip next to an open trip, no empty open trip, and which status changes are allowed.
+
+Indexes: `DeliveryTrip(id, driverId)` unique, `DeliveryTrip(driverId, createdAt)`, the partial one, and `DeliveryAttempt(tripId, status)`, which also serves a lookup by trip alone.
+
+### Old attempts and older code
+
+- Nothing is backfilled. Every attempt there is keeps `tripId` empty, with the same id, number and result.
+- Code from before this keeps working and makes attempts without a trip.
+- **An `ASSIGNED` attempt without a trip counts as already on the way.** Until it ends or is moved on purpose, its driver gets no new trip and no new order. Only the application can hold this rule.
+
+### Deploying
+
+1. Apply the migration **before** the code with this schema. `postinstall` generates a client that reads `tripId`, and a query for every column of an attempt fails without it.
+2. `npx prisma validate` first. Prisma's docs don't cover a relation with one optional and one required column. The installed validator's messages say it must be optional, which it is.
+3. Apply at a quiet time. It locks `DeliveryAttempt`, `DriverProfile` and `user` for writes while it runs.
+4. It is one block, so a failure saves nothing. Prisma may then want `migrate resolve --rolled-back` before another try.
+5. Restart `next dev` after `prisma generate` (section 56).
+6. Going back: the code only, keep the table and the column. After Task 02, first send or cancel the `PREPARING` trips, because older code can't act on their orders and shows their drivers as busy.
+
+### Task 02 has to handle
+
+| Where | Today | Needed |
+| --- | --- | --- |
+| `moveOrder` | Refuses an order with an `ASSIGNED` attempt | Go moves such orders to `OUT_FOR_DELIVERY`. Cancelling an order in a `PREPARING` trip withdraws its attempt first |
+| Assigning | Changes the status, which locks the order | Keep `IN_PROGRESS` and still write the order row to lock it, like `lockOrderOnTheWay` |
+| `lockFreeDriver`, `getDriverAvailability`, driver options, driver statistics | One active attempt is `BUSY` | `AVAILABLE`, `PREPARING`, `ON_THE_WAY`. Only the last refuses orders |
+| `order-actions.utils` | An active attempt hides assign and cancel | Allow cancel while the trip is preparing |
+| `inHand` (driver app) | Only `OUT_FOR_DELIVERY` | Decide whether a driver sees orders before Go, and when `DRIVER_ASSIGNED` is sent |
+| Delivered, failed | Locks the order, then the attempt | Also lock the trip row before counting what is left, or two results at once can both leave it open |
+
+- **Lock order:** the orders sorted by id, then `DriverProfile`, then `user`, then the trip. Go reads the trip's orders, locks them, then reads them again and stops if they changed.
+- **Writes:** set `tripId` itself. `trip: { connect }` would change `driverId` to the trip's, and `disconnect` would try to empty it.
+- **Times:** take all of a trip's times from the server's clock, the check compares them.
+- **Events:** keep `ASSIGNED` for giving the order (same status on both sides, so the customer doesn't see it) and think about a new `DISPATCHED` action for Go, so the activity log can tell them apart. That needs its own migration and both languages. Nothing else needs a new value now.
+- **Later, not added:** an index for a list of all trips, and a saved stop order if routes need one.
+
+### Open, needs a decision
+
+- Which trip gets the new attempt when a driver is replaced, or an order is assigned again after a failure.
+- What an open trip becomes when all its orders were withdrawn. Suggested: `CANCELLED` before leaving, `COMPLETED` after.
+- Whether Go is allowed after the driver turned availability off, and which permission presses it (`orders.process`, which cashiers have, is the likely one).
+- Not from this task: no migration turns on row-level security. If the database is on Supabase with its Data API on, check that the tables aren't reachable with the public key. Not verified.
+
+### TASK 02 — Multi-Order Assignment Backend (2027-01-01)
+
+**Written on `feat/multi-order-delivery` at `1c23a23`, static review only.** No test, type check, lint, build, Prisma or database command was run. Nothing is staged or committed. **Don't deploy it without Task 03:** an assigned order can't leave yet.
+
+**Also corrected:** the Task 01 migration is now `20270103120000_delivery_trips` (same SQL), because `20270103000000_manual_orders_hours` came in with main. This section is now 57.
+
+### Assigning
+
+`POST /api/admin/orders/[orderId]/assign`, body `{ driverId }`, `orders.process`, as before.
+
+- The order has to be `IN_PROGRESS` with no active attempt, and **stays `IN_PROGRESS`**.
+- The attempt joins the driver's `PREPARING` trip, or starts one (`createdById` is the admin). No limit on orders.
+- It saves one `ASSIGNED` event, `IN_PROGRESS` → `IN_PROGRESS`, which the customer's history doesn't show.
+- **Nobody is notified.** No `ORDER_OUT_FOR_DELIVERY` and no `DRIVER_ASSIGNED`. Go sends both.
+
+### Availability, only for giving orders
+
+| State | When | New order | Reassign, replace |
+| --- | --- | --- | --- |
+| `AVAILABLE` | Switch on, no open trip, no active attempt | yes | yes |
+| `PREPARING` | Switch on, a `PREPARING` trip, every active attempt is in it | yes | no |
+| `BUSY` | An `ON_THE_WAY` trip, or an active attempt outside the trip | no | no |
+| `UNAVAILABLE` | Switch off | no | no |
+
+Accounts that are suspended, archived or not drivers are still left out of the list and refused. The switch is never changed, and turning it off keeps the trip.
+
+`DriverAvailability` has no new value, so the drivers pages, the dashboard, the driver app and `GET /api/driver/me` still say busy for a preparing driver. The new type is `DriverAssignmentAvailability`.
+
+### API changes
+
+| Where | Change |
+| --- | --- |
+| `GET .../driver-options` | `availability` can be `PREPARING`. New `openTrip: { id, status } \| null`. `canAssign` answers for this order: `PREPARING` drivers only for an order that isn't `FAILED_DELIVERY` or `OUT_FOR_DELIVERY` |
+| `POST .../assign` | `status` is `IN_PROGRESS`. New `deliveryAttempt.tripId` |
+| `POST .../assign`, sent twice | 409 `ORDER_STATE_CONFLICT`, before `INVALID_ORDER_TRANSITION` |
+| `POST .../assign`, a driver preparing | Accepted, before 409 `DRIVER_BUSY` |
+| `POST .../replace-driver` | 409 `ORDER_STATE_CONFLICT` for an order in a trip |
+| Driver orders, deliver, fail | Also need an attempt without a trip, or a trip that is `ON_THE_WAY` |
+
+### Transactions
+
+- Lock order is the same as before: the order, the driver's profile and account, then the trip. All in one `ReadCommitted` transaction.
+- The order row lock settles two admins or a double click. The driver row lock makes two orders for one free driver share one trip, and waits for the switch and for a suspension.
+- A preparing trip is written to when an order joins, so one that left meanwhile refuses it.
+- The two unique indexes are the last guard. Their error answers 409 `ORDER_STATE_CONFLICT`.
+
+### Older attempts and other actions
+
+- An `ASSIGNED` attempt without a trip counts as on the way. Nothing is attached to a trip afterwards.
+- Reassign and replace work as before for those, and make attempts without a trip that leave right away. The new driver has to be `AVAILABLE`.
+- No action withdraws an attempt from a `PREPARING` trip, so no open trip is left empty. Cancel refuses such an order, and suspending or archiving its driver is refused as before.
+- Failing a trip order and assigning it again leaves the failed attempt in its trip. The new one has none.
+
+### For Task 03
+
+1. **Go:** lock the trip's orders sorted by id, then the driver, then the trip, and read the members again. Move them to `OUT_FOR_DELIVERY`, save an event and `ORDER_OUT_FOR_DELIVERY` for each (nothing for a guest), and send the driver `DRIVER_ASSIGNED`. The transition table's `ASSIGNED` no longer does this.
+2. **Closing:** when the last attempt of an `ON_THE_WAY` trip is delivered or failed, complete the trip. Lock the trip before counting. **It has to ship with Go**, or the driver stays busy.
+3. **Withdrawing:** remove or cancel an order before Go, and cancel a trip that becomes empty.
+4. **Replacing** a driver of a trip order, now refused. Also needed with Go, for breakdowns.
+
+### Until then
+
+- An assigned order can't be sent, delivered, cancelled, moved or taken back, and its driver can't be suspended or archived.
+- These texts are now wrong for assigning: `Admin.Orders.Details.Actions.drivers.noteTitle` and `note` ("moves to Out for delivery"), `dialogs.assign.doneNote` and `savedDriver`, and `Admin.Drivers.Details.History.status.ASSIGNED` ("Out for delivery"). `note` is shared with reassign, where it is still true.
+- On the operations board the card stays in progress after assigning, and dragging it again says the order changed.
+- The driver app shows a preparing driver as on a delivery, with no orders.
+
+### Tests that now expect the old behavior
+
+Not changed and not run. From reading them: `admin-order-drivers`, `admin-driver-accounts`, `driver-access`, `customer-order-tracking`, `manual-orders` and `delivery-concurrency` assign and may then expect `OUT_FOR_DELIVERY`. `admin-order-drivers` and `admin-order-replace-driver` also compare whole attempt rows, which now have `tripId`. New cases are needed for trips.
+
+### TASK 03 — Delivery Trip Dispatch and Completion (2027-01-01)
+
+**Written on `feat/multi-order-delivery`, static review only.** No test, type check, lint, build, server, Prisma or database command was run. Nothing is staged or committed. There is no Go button yet, both routes are API only.
+
+### Permissions
+
+Both routes need `orders.process` (`requireAdmin` to read, `requireAdminMutation`, with its origin check, to dispatch). The admin comes from the session. Answers and errors are `private, no-store`.
+
+### Preview
+
+`GET /api/admin/delivery-trips/[tripId]` → `{ success: true, data }`:
+
+```json
+{
+  "id": "…", "status": "PREPARING",
+  "driver": { "id": "…", "number": 3, "name": "…" },
+  "orderCount": 2, "totalCashToCollect": "164.00",
+  "orders": [
+    {
+      "attemptId": "…", "id": "…", "number": 41,
+      "address": { "formattedAddress": "…", "landmark": null, "zoneName": null },
+      "total": "164.00", "cashToCollect": "164.00"
+    }
+  ]
+}
+```
+
+- Only orders with an `ASSIGNED` attempt. Totals and addresses are the ones saved on the order. Nothing is priced again.
+- `cashToCollect` is `0.00` for an order already `COLLECTED`. The sum uses `Prisma.Decimal`.
+- `address` is `null` when the order has none. No customer name or phone.
+- Read in one `RepeatableRead` transaction. A trip in any status can be read.
+
+### Dispatch (Go)
+
+`POST /api/admin/delivery-trips/[tripId]/dispatch`, body `{ "expectedAttemptIds": ["…"] }`: every `orders[].attemptId` of the preview. No other field is accepted.
+
+Answer: `{ success: true, data: { id, status: "ON_THE_WAY", driverId, dispatchedAt, orders: [{ id, number, attemptId, status: "OUT_FOR_DELIVERY", eventId }] } }`.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | | Bad id or body |
+| 401, 403 | | As on other admin routes |
+| 404 | | No such trip |
+| 409 | `TRIP_NOT_PREPARING` | Already sent, completed or cancelled. Also the answer to a second tap |
+| 409 | `TRIP_CHANGED` | The orders aren't the ones sent, or the trip is empty. Read it again |
+| 409 | `DRIVER_NOT_ELIGIBLE` | Suspended, archived, or not a driver |
+| 409 | `DRIVER_UNAVAILABLE` | Switch off |
+| 409 | `DRIVER_BUSY` | Also has an active attempt outside this trip |
+| 409 | `ORDER_STATE_CONFLICT` | An order isn't `IN_PROGRESS`, or a change at the same time |
+
+In one `ReadCommitted` transaction:
+
+- The trip → `ON_THE_WAY`, with `dispatchedAt` and `dispatchedById`.
+- Each order → `OUT_FOR_DELIVERY`. The attempts stay `ASSIGNED`, with the same ids, numbers, driver and assignment times.
+- Each order gets one `DISPATCHED` event, `IN_PROGRESS` → `OUT_FOR_DELIVERY`, by the admin.
+- Notifications on that event: `ORDER_OUT_FOR_DELIVERY` to the customer (none for a guest) and `DRIVER_ASSIGNED` to the driver, one for each order.
+
+### Locking and stale screens
+
+- Lock order: the trip's orders sorted by id, then the driver's profile and account, then the trip. The members, the statuses and the driver are read after the locks.
+- The membership has to match exactly. An order added after the preview gives `TRIP_CHANGED`, and nothing is sent. An order assigned while Go runs waits for the driver lock and is then refused with `DRIVER_BUSY`.
+- The trip and order writes are conditional and their counts are checked. Any failure saves nothing.
+
+### Completion
+
+- After a driver saves delivered or failed, in the same transaction: lock the trip, then count its `ASSIGNED` attempts. None left → `COMPLETED` with `completedAt`.
+- Two last orders ending together wait on the trip lock, so the second one completes it.
+- A failed order doesn't keep the trip open. It stays `FAILED_DELIVERY` until the admin closes or reassigns it.
+- The driver's availability switch isn't touched.
+
+### The new event
+
+- `OrderAction.DISPATCHED`, migration `20270103150000_dispatched_order_action`.
+- Labels in both languages: the order's timeline and the activity log (`ORDER_DISPATCHED`, also a filter).
+- Older `ASSIGNED` events, `IN_PROGRESS` → `OUT_FOR_DELIVERY`, mean what they did. The customer's history shows Out for delivery from the new event without a change.
+
+### Old attempts
+
+Attempts without a trip work as before: delivery, failure, reassign and replacement. Nothing is backfilled.
+
+### Deploying
+
+1. Apply both migrations (`20270103120000`, then `20270103150000`) **before** the code, then `prisma generate`.
+2. Ship Tasks 02 and 03 together.
+3. **Going back after a trip has left is not safe:** code without `DISPATCHED` can't read those events. Postgres can't remove an enum value.
+
+### Limits
+
+- An order in a trip still can't change driver, and can't be cancelled or removed before Go. The replace button still shows and answers with the general conflict message.
+- **A breakdown on the road:** the driver reports each remaining order as failed, then the admin reassigns it. If the driver can't use the app, those orders stay out for delivery until replacement is built.
+- The Task 02 texts about assigning are still wrong (see "Until then" above).
+- No maximum number of orders, route order or live tracking.
+
+### Tests
+
+Not changed and not run. Besides the Task 02 list, `admin-staff` lists every admin route and will miss `"delivery-trips/[tripId] GET": orders` and `"delivery-trips/[tripId]/dispatch POST": orders`. New cases are needed for dispatch, its conflicts and completion.
+
+### For Task 04
+
+1. The Go button and its confirmation, using the two routes, and a way to find the driver's trip (`openTrip.id` is only in the driver options).
+2. Fix the assign texts.
+3. Withdraw an order before Go, cancel an empty trip, and replace the driver of a trip order.
+
+### TASK 04 — Assignment Dialog Select & Go (2027-01-01)
+
+**Written on `feat/multi-order-delivery`, static review only.** No test, type check, lint, build, server, browser or database command was run. Nothing is staged or committed. No backend, schema or migration change. The screenshot mentioned in the task didn't arrive, so the existing components were the visual reference.
+
+### Driver rows (`driver-row.tsx`)
+
+| State | Badge | Actions |
+| --- | --- | --- |
+| `AVAILABLE` | green, Available | Select |
+| `PREPARING` with a `PREPARING` `openTrip` | amber, Preparing | Select, and Go when assigning |
+| `BUSY` | blue, **On the way** (was Busy) | none |
+| `UNAVAILABLE` | muted, Unavailable | none |
+
+Select still follows the server's `canAssign`. Reassign and change driver have no Go. Go sits beside the row's label, not inside it, so it never chooses the driver or submits.
+
+### Select
+
+Unchanged requests. The note and success texts now say the order joins the trip and stays in preparation (`dialogs.assign.*`). Reassign keeps the old note (`drivers.note`), its order still leaves at once.
+
+### Go
+
+- Go replaces the list with the confirmation inside the same dialog, so no dialogs are stacked. The list keeps its search, page and choice. It sends nothing about the order being viewed.
+- `dispatch-trip.tsx` needs only `userId`, `tripId` and the restaurant's format, for the Task 05 entry points.
+- The preview is loaded on opening and not cached after. What is on screen is kept: if a refresh differs, confirming is blocked until the admin asks for the latest trip and confirms again.
+- It sends the `attemptId`s of the reviewed preview. Money is shown as the server sent it.
+- The dialog can't be closed while the request is on its way.
+
+### API and cache
+
+- `use-delivery-trip.ts`, and `fetchDeliveryTrip` / `sendDispatch` in the client service. Keys `trip` and `dispatch` in `adminOrdersKeys`.
+- After a dispatch, and after most failures: this trip, all driver options, order lists and board, the trip's order details, and that driver's pages.
+- No optimistic change, no automatic retry, no new polling.
+
+### Errors
+
+| Answer | What the admin gets |
+| --- | --- |
+| `TRIP_CHANGED` | Message, then "Show the latest trip", then confirm again |
+| `TRIP_NOT_PREPARING`, or the preview is no longer `PREPARING` | Already started, only Close |
+| `DRIVER_*`, `ORDER_STATE_CONFLICT` | Message, then look again |
+| No answer or 502 | Not confirmed; the trip is read again, nothing is resent |
+| 500 | Didn't start, look again |
+| 401, 403, 404 | Trip hidden, only Close |
+
+### Also corrected
+
+- Order details: an `IN_PROGRESS` order with a driver says it is waiting in their trip.
+- Driver history: `ASSIGNED` reads Assigned, not Out for delivery.
+
+### Responsive and keyboard
+
+Go wraps under the row on narrow screens. Only the confirmation's order list scrolls inside a long dialog. Focus moves to the confirmation's title, and back to Go after cancelling. Arrow keys from Go can't choose a driver. None of this was seen in a browser.
+
+### Tests
+
+Not changed and not run. In `driver-assignment-ui`, the label Busy is now On the way, and the assign dialog no longer shows `drivers.note`. New cases are needed for Go and the confirmation.
+
+### For Task 05
+
+1. Open `DispatchTrip` from the order details and the driver's page. Both need the driver's trip id, which only driver options returns today, so that needs a backend addition.
+2. Still missing: withdrawing an order before Go, and replacing the driver of a trip order.
+3. The preview doesn't say whether the driver can leave. A refusal is only known after confirming.
+4. The operations board still keeps an assigned order in progress, and dragging it again says it changed.
+
+### TASK 05 — Trip Management and Pre-Departure Withdrawal (2027-01-01)
+
+Written and reviewed by reading only. No tests, build, type check, lint, Prisma command, database query or browser run. No migration and no new dependency.
+
+#### Order details
+
+- `GET /api/admin/orders/[orderId]` has `activeDelivery`: `{ attemptId, driverId, trip }`, or `null`. `trip` is `{ id, status, orderCount, dispatchBlocker }`, and `null` for a delivery without a trip. It comes from the `ASSIGNED` attempt only.
+- An `IN_PROGRESS` order in a `PREPARING` trip shows the driver, "Waiting for departure", the trip's order count, and for `orders.process` Go and Withdraw assignment.
+- Go opens the same `DispatchTrip` dialog, so it sends the whole trip.
+
+#### Driver details
+
+- `GET /api/admin/drivers/[driverId]` has `openTrip`: the same summary plus `createdAt` and `dispatchedAt`, or `null`. Turning availability off doesn't hide it.
+- New "Current delivery trip" section. `PREPARING`: order list, totals, cash, Go and Withdraw. `ON_THE_WAY`: departure time, remaining orders and cash. No trip: empty text.
+- The list and money come from `GET /api/admin/delivery-trips/[tripId]`. No money is added up in the browser.
+
+#### Dispatch eligibility
+
+`dispatchBlocker` is in both summaries and in the trip preview: `null`, `TRIP_NOT_PREPARING`, `TRIP_EMPTY`, `DRIVER_NOT_ELIGIBLE`, `DRIVER_UNAVAILABLE`, `DRIVER_BUSY` or `ORDER_STATE_CONFLICT`. The driver part is `checkDriver`, the same code `requireDriver` uses. Go is disabled with the reason. Dispatch still checks everything again.
+
+#### Withdrawal
+
+`POST /api/admin/orders/[orderId]/withdraw-assignment`, body `{ expectedAttemptId, expectedTripId, reason? }`.
+
+- Allowed for an `IN_PROGRESS` order whose `ASSIGNED` attempt is in that `PREPARING` trip, also when the driver turned availability off.
+- The attempt becomes `CANCELLED` with `completedAt`, and keeps its driver, trip and number. The order doesn't change status.
+- One `ASSIGNMENT_CANCELLED` event, `IN_PROGRESS` to `IN_PROGRESS`, with the reason. No notification to anyone.
+- A trip left with no orders becomes `CANCELLED` with `cancelledAt`. The next assignment starts a new one.
+- `409` codes: `INVALID_ORDER_TRANSITION`, `DELIVERY_ATTEMPT_CHANGED`, `TRIP_NOT_PREPARING`, `ORDER_STATE_CONFLICT`.
+
+#### Authorization
+
+- Withdraw and Go need `orders.process`, checked by the API. The driver page still needs `drivers.manage`.
+- Without `orders.process` the driver page shows only status, count and times. Order numbers link only with `orders.view`.
+- Nothing new is in any customer or driver API.
+
+#### Transaction safety
+
+One transaction. Locks in the same order as dispatch: order, driver profile and account, trip. The trip is read again after its lock, so Go and Withdraw can't both win, and of two last orders withdrawn together the second cancels the trip.
+
+#### Cache
+
+After dispatch or withdrawal, successful or refused: the trip preview, order details, order lists and board, driver options, and the driver's list, details and history. The trip preview now refetches after a successful dispatch too, because the driver page shows it.
+
+#### Remaining limitations
+
+- A dispatched trip order still can't change driver. Its "change driver" button shows and is refused.
+- The operations board has no Go or Withdraw.
+- `dispatchBlocker` is as of the last load. There is no polling.
+
+#### Tests
+
+Not written, changed or run. Expected to need updates: `admin-drivers` (the transaction mock needs `deliveryTrip.findFirst`, and the answer has `openTrip`), `admin-order-details` (`activeDelivery`), and the staff route list (`orders/[orderId]/withdraw-assignment`). Older expected failures from Tasks 02 to 04 are listed above.
+
+#### For Task 06
+
+Replacing the driver of a trip order after departure.
+
+### TASK 06 — Driver Dashboard Multi-Order Integration (2027-01-01)
+
+Written and reviewed by reading only. No tests, build, type check, lint, Prisma command, database query or browser run. No migration, schema change or new dependency.
+
+#### Task 05 corrections
+
+- `WithdrawalConflictCode` takes `DELIVERY_ATTEMPT_CHANGED` from `DriverConflictCode`, not `ConflictCode`.
+- `react-hooks/refs`: `useTripDialog` keeps its refs private and returns `{ dialog, open, setFallback }`. `dialog.getFinalFocus` reads them only when the dialog closes. No rule was turned off. Dispatch, assignment and withdrawal logic didn't change.
+
+#### Operational states
+
+`state` is derived by `getDriverState` on the server, apart from `isAvailable`:
+
+| State | When |
+| --- | --- |
+| `ON_THE_WAY` | An `ON_THE_WAY` trip, or an active order outside a waiting trip (legacy `tripId = null` included) |
+| `PREPARING` | Otherwise, a `PREPARING` trip with orders |
+| `AVAILABLE` | No work, switch on |
+| `UNAVAILABLE` | No work, switch off |
+
+Work stays visible with the switch off, and the card then also says the driver is unavailable for new orders. Nothing turns the switch on.
+
+#### API changes
+
+| Where | Added |
+| --- | --- |
+| `GET /api/driver/me` | `state`. `availability` is unchanged |
+| `GET /api/driver/orders` | `isAvailable`, `state`, `trip`. Each order: `paymentStatus`, `cashToCollect`, `address.latitude`, `address.longitude` |
+| `GET /api/driver/orders/[attemptId]` (active) | `paymentStatus`, `cashToCollect` |
+
+`trip` is `null` or `{ id, status, orderCount, remaining, delivered, failed, dispatchedAt, remainingCash }`.
+
+- Only the open trip. An empty `PREPARING` trip is `null`.
+- `orderCount` leaves out withdrawn attempts.
+- `remainingCash` sums `total` of the `ASSIGNED` attempts that aren't `COLLECTED`, with `Prisma.Decimal`. `getCashToCollect` is the same rule the admin's trip preview now uses.
+- `dispatchedAt` and `remainingCash` are `null` while preparing.
+- `orders` still holds only orders that are on the way, ordered by assignment time.
+- The list, trip, switch and today's counts are read in one `RepeatableRead` transaction.
+
+#### Driver screens
+
+- Preparing: a card with the order count and "Waiting for departure". No customer data and no actions.
+- On the way: departure time, total, remaining, delivered, failed and remaining cash, above today's counts.
+- Order cards add landmark, payment status, Call and Map.
+- Empty state: different text for available and unavailable. There was one text before.
+- After a delivery or failure the order leaves the list at once and everything reloads. The receipt stays. With orders left, "Back to your deliveries" is its main button.
+
+#### Automatic refresh
+
+- The dashboard asks `GET /api/driver/orders` every 10 seconds while visible, and on focus and reconnect. Needed because assigning and withdrawing notify nobody.
+- It stops after a 401 or 403. One query key, so requests don't overlap.
+- The notification bell polls as before.
+
+#### Authorization
+
+The driver id comes from `requireDriver` only. Preparing orders can't be opened, delivered or failed, as before. Answers stay `private, no-store`, and query keys keep the user id.
+
+#### Legacy compatibility
+
+An `ASSIGNED` attempt without a trip is a normal active order: state `ON_THE_WAY`, listed, no trip card.
+
+#### Remaining limitations
+
+- Driver history lists delivered and failed only, as before. Withdrawn attempts show in the admin's history.
+- The account and availability pages don't poll. They reload on focus.
+- The preparing card can be up to 10 seconds old.
+
+#### Tests
+
+Not written, changed or run. Expected to need updates: `driver-ui` (its data has no `state`, `paymentStatus` or `cashToCollect`), and `driver-orders` or `driver-access` where they compare whole answers.
+
+#### For Task 08
+
+Replacing the driver of a trip order after departure. It has to keep `trip` counts right for both drivers: the replaced attempt is `CANCELLED`, so it leaves the old trip's count, and a trip with nothing left has to be closed.
+
+### TASK 07 — Kanban, Tracking and Notifications (2027-01-01)
+
+Implemented with static self-review only. Nothing was run.
+
+**Task order from here:** Task 07 — Kanban, Tracking and Notifications. Task 08 — Emergency Driver Reassignment. Task 09 — Integration Testing and Final Review.
+
+#### Operations board
+
+- The five columns stay. An order in a preparing trip stays in preparation and shows the driver with an amber "Waiting for departure" badge. Out for delivery shows the current driver.
+- Dropping an unassigned order on "Out for delivery" opens driver assignment, as before. The card then stays in preparation.
+- Dropping a waiting order there opens the trip confirmation, which lists every order that leaves. Cancelling changes nothing.
+- A waiting card also has a Go button that opens the same confirmation. It sits beside the card's link, so it doesn't open the order or start a drag.
+- Go and the drag of a waiting order need `orders.process`. The page passes `canProcess` for that. The server checks again.
+- A drop now compares the delivery too, not only the status. A driver given or taken back meanwhile shows "the order changed".
+- The confirmation gets the attempt it was opened from. If the order is no longer in the trip, nothing can be sent from it.
+- No status is changed on the screen before the server answers. There is no new dispatch endpoint.
+- The note above the board no longer says that assigning moves the order.
+
+#### API changes
+
+`GET /api/admin/orders` adds two fields to each order, and removes none:
+
+- `activeDelivery`: `{ attemptId, tripId, tripStatus }`, from the latest attempt while it is `ASSIGNED`, otherwise `null`. `PREPARING` means waiting for departure. A `null` trip is a delivery from before trips, already on the way.
+- `isAssignmentWithdrawn`: the latest attempt is `CANCELLED`, so the order waits for a driver again.
+
+#### Customer tracking, history and notifications
+
+Checked in the code, no change needed:
+
+- History keeps only real status changes, so assigning and withdrawing add nothing, and `DISPATCHED` is the departure time. Older `ASSIGNED` events that moved the order still show.
+- The driver's name and phone are sent only while the order is `OUT_FOR_DELIVERY`. No trip data is sent to customers.
+- Assigning and withdrawing notify nobody. Dispatch sends one notification to each registered customer and one to the driver for each order. Guests get none.
+- The admin activity log already names assignment, withdrawal, departure, results and driver changes.
+
+#### Refresh
+
+The board polls every 10 seconds, and assignment, withdrawal and dispatch invalidate it. Customer tracking and notification polling are unchanged.
+
+#### Legacy compatibility
+
+A delivery without a trip counts as on the way everywhere. If one is found on an order still in preparation, its card can't be dragged and has no Go.
+
+#### Remaining limitations
+
+- Go is shown for every waiting order, also when the driver can't leave now. The confirmation then says why and stays disabled. Working that out for each card would cost a query per driver.
+- The admin orders table shows the driver, but not the waiting badge.
+- The activity log has no filter for withdrawn assignments.
+- The admin overview calls a driver with a preparing trip "busy".
+- Replacing the driver of a trip order after departure is still refused (Task 08).
+
+#### Tests
+
+Not written, changed or run. `tests/operations-board.test.mjs` calls the drag functions with orders that have no `activeDelivery`, which still take the old paths. Tests that compare whole answers of the admin orders list are expected to need the two new fields.
+
+### TASK 08 — Emergency Driver Reassignment (2027-01-01)
+
+Implemented with static self-review only. No tests, build, type check, lint, server, browser, Prisma or database command was run. No schema change, migration or new dependency.
+
+#### Behavior
+
+- `replaceDriver` now accepts orders of a dispatched trip. The order stays `OUT_FOR_DELIVERY` and is with the new driver at once, without Go.
+- **This order only** (default): the one delivery moves. The trip's other orders aren't touched.
+- **All remaining orders:** every `ASSIGNED` delivery of the trip moves. Delivered and failed ones stay where they are.
+- The new driver has to be `AVAILABLE`: active account, switch on, no open trip, no active delivery. The old driver's switch is neither checked nor changed.
+- For each moved order: the old attempt becomes `CANCELLED` with `completedAt` and keeps its driver, trip and number. A new `ASSIGNED` attempt gets the next number. One `REASSIGNED` event, `OUT_FOR_DELIVERY` on both sides, with the admin and the reason.
+- One new trip for each operation, `ON_THE_WAY`, holding everything that moved. `createdById` and `dispatchedById` are the admin, `createdAt` and `dispatchedAt` are the moment of the change. No `DISPATCHED` event and no `ORDER_OUT_FOR_DELIVERY`.
+- The old trip stays `ON_THE_WAY` while it has active deliveries, otherwise `completeTripIfDone` completes it.
+- Items, prices, fees, addresses and payment status aren't written.
+
+#### API
+
+`POST /api/admin/orders/[orderId]/replace-driver`, `orders.process`, as before.
+
+- New optional body field `expectedTripAttemptIds`: sent to move all remaining orders. It must be exactly the trip's active attempts, `expectedAttemptId` included. Without it only this order moves.
+- For a trip order the answer also has `deliveryAttempt.tripId` and `transferredOrders: [{ id, number, attemptId, eventId }]`. For a delivery without a trip the answer is as before.
+- New 409 code `TRIP_CHANGED`. The old "order in a delivery trip can't change driver" answer is gone.
+
+#### Admin screen
+
+- Same "Change driver" button and dialog on the order's page. For a trip order, choosing a driver leads to a confirmation step (`replace-driver-review.tsx`) in the same dialog: both drivers, the choice of what moves when more than one order is left, order numbers, addresses, count, remaining cash, and the reason.
+- It reads `GET /api/admin/delivery-trips/[tripId]`. Cash is the server's figure. A changed list has to be reviewed and confirmed again.
+- A refused driver goes back to the list with the message.
+
+#### Transaction and concurrency
+
+- One `ReadCommitted` transaction for everything, notifications included.
+- Lock order: the orders sorted by id (`lockOrders`, now shared with dispatch), the new driver's profile and account, then the old trip. Statuses and membership are read after the locks.
+- Only one driver row is locked, so two replacements can't wait on each other's drivers.
+- The update counts are checked, and the two unique indexes are the last guard.
+
+| What happened meanwhile | Answer |
+| --- | --- |
+| This order delivered or failed | `INVALID_ORDER_TRANSITION` |
+| Already replaced, also a second submit | `DELIVERY_ATTEMPT_CHANGED` |
+| Another order of the trip ended or moved (all remaining) | `TRIP_CHANGED` |
+| The new driver became unavailable, suspended or busy | `DRIVER_UNAVAILABLE`, `DRIVER_NOT_ELIGIBLE`, `DRIVER_BUSY` |
+| The same driver | `DRIVER_ALREADY_ASSIGNED` |
+
+#### Notifications and access
+
+- Per moved order: `ASSIGNMENT_CANCELLED` to the old driver, `DRIVER_ASSIGNED` to the new one, `ASSIGNMENT_UPDATED` to a registered customer. Guests get none.
+- The old driver's reads and results are refused by the existing `ASSIGNED` checks. Customer tracking shows the new driver through the existing query, with no reason or trip data.
+
+#### Refresh
+
+After success: this order, order lists and board, driver options, both drivers' lists, details and history, and for a trip order every order's details and the trip previews. After a failure the same places that may have changed. Other sessions rely on the polling there is. The admin notification feed doesn't show driver changes, so it isn't refreshed.
+
+#### Legacy compatibility
+
+A delivery without a trip is replaced as before: same request, same answer, no trip made, and the same screen without the second step. Failed delivery reassignment, withdrawal, assignment and Go didn't change.
+
+#### Remaining limitations
+
+- **The new driver can't be given orders one at a time.** After the first they have an `ON_THE_WAY` trip and are busy. To give one driver several orders, move all remaining at once.
+- There is no way to move a chosen part of three or more orders: one, or all.
+- The new trip's departure time is the time of the change.
+- Moved orders aren't marked as one group in the activity log. They share the time and the reason.
+- A delivery without a trip can't be moved together with others.
+
+#### For Task 09
+
+1. One order of three, one already delivered: only the chosen one moves, both trips and cash totals are right, the delivered one is untouched.
+2. All remaining: one new trip, old trip `COMPLETED`, three notifications for each order, two for a guest order.
+3. The last order of a trip completes it. Completing the new trip works after delivery and failure.
+4. Each refusal in the table, plus a `PREPARING` driver, a busy legacy driver, and an order still waiting for departure. Nothing saved after any.
+5. Races: a delivery or failure against all remaining, two admins, a double submit, two replacements to the same driver, an assignment to that driver.
+6. The old driver gets 404 on the order and a conflict on deliver and fail; the new driver can do both.
+7. Legacy replacement: same answer and rows as before.
+8. Customer tracking shows the new driver, no extra timeline step, no reason.
+9. The confirmation in Arabic and English, keyboard, narrow screen, and a trip that changes while it is open.
+10. Existing tests: `admin-order-replace-driver` and `driver-assignment-ui` cover the legacy path; the failures listed for Tasks 02 to 07 are still expected.
+
+### TASK 09 — Integration Testing, Corrections and Final Review (2027-01-01)
+
+**IMPLEMENTATION COMPLETE — PENDING EXTERNAL VERIFICATION**
+
+Tests were written and updated but **none were run**. No type check, lint, build, server, browser, Prisma or database command was run either. The only checks were static: reading the code, `git diff --check`, `node --check` (parsing only) on the test files, relative imports and line endings. Nothing is staged or committed. No migration, schema change or new dependency in this task.
+
+#### New test files
+
+| File | Covers |
+| --- | --- |
+| `tests/trip.helpers.mjs` | Shared steps through the real routes, "refused and nothing saved", database invariants |
+| `tests/delivery-trip-assignment.test.mjs` | Joining a preparing trip, nothing visible before Go, refused drivers, permissions |
+| `tests/delivery-trip-dispatch.test.mjs` | One and several orders, guests and paid orders, preview past the board's 24 hours, stale, missing, extra and duplicate ids, rollback |
+| `tests/delivery-trip-withdrawal.test.mjs` | One order, last order, reassigning and numbering, repeated, stale and late requests, driver who can't work |
+| `tests/delivery-trip-driver.test.mjs` | Driver states, privacy before Go, mixed results, trip completion, cash, other drivers, legacy |
+| `tests/delivery-trip-reassignment.test.mjs` | One and all, the 100/200/300/400 EGP cash scenario, exact membership, refusals, rollback, query count, legacy, retry |
+| `tests/delivery-trip-tracking.test.mjs` | What the customer sees and is told, privacy between customers of one trip |
+| `tests/delivery-trip-ui.test.mjs` | Drag decisions, waiting card and Go, dialogs, order and driver pages, both languages |
+| `tests/delivery-trip-concurrency.test.mjs` | Competing requests, failed writes, invariants |
+
+#### Modified test files
+
+| File | Outdated expectation corrected |
+| --- | --- |
+| `admin-order-replace-driver` | Attempt rows have `tripId: null` |
+| `admin-order-drivers` | Assign keeps `IN_PROGRESS`, makes a trip, notifies nobody; a second order joins the trip; new conflict codes |
+| `operations-board` | A drop assigns, Go dispatches; a preparing driver takes more; busy only after dispatch |
+| `driver-assignment-ui` | "On the way" label, new assign dialog text and buttons, preparing driver row, busy after dispatch |
+| `driver-ui` | Driver state, trip card, cash and payment fields, empty state |
+| `driver-orders` | `isAvailable`, `state`, `trip` and the new card fields |
+| `driver-access`, `customer-order-tracking`, `manual-orders` | A dispatch step before anything reaches the driver or customer |
+| `delivery-concurrency` | Two orders for one free driver now both succeed into one trip |
+| `admin-staff` | The three new routes in the permission list |
+| `admin-order-details`, `admin-orders` | `activeDelivery` and `isAssignmentWithdrawn` |
+| `order-details-ui` | An eleventh order action (`DISPATCHED`) made the test build an invalid time (`11:010`) |
+
+#### Defect found and fixed
+
+Moving all remaining orders ran three queries for each order, one after another, inside a transaction with Prisma's default 5 second limit. A big trip on a slow connection could run out of time and fail every time.
+
+Fixed in `src/features/admin-orders/_services/admin-order-drivers.service.ts`, the only production file changed in this task: attempts, events and notifications are now written in batches, so the number of queries doesn't depend on the number of orders. Answers, locking and notifications are as before. The regression test is in `delivery-trip-reassignment`.
+
+The review found no other defect in permissions, data exposure, lock order, cash, legacy records or translation keys (`en` and `ar` match).
+
+#### Manual verification
+
+Needs a browser:
+
+1. Drag and drop with a mouse, touch and the keyboard, in English and Arabic.
+2. Go on a board card doesn't open the order or start a drag.
+3. Focus after each dialog closes, and the toasts.
+4. A trip that changes while its dialog is open: review the new list, then confirm. The tests only reach the saved preview.
+5. Go inside the assign dialog, from Select through to the departure.
+6. The board, driver dashboard and customer tracking updating by themselves, with two people signed in.
+7. Call and Map on a phone, and the trip card and dialogs on a narrow screen.
+
+Needs a real database: the row locks. The test database runs one transaction at a time, so a passing concurrency test doesn't prove them. Run the two concurrency files against a real Postgres (below).
+
+#### Remaining risks and limitations
+
+- The new tests have never run. Expect some fixing on the first run. The least certain: server rendering of the board and dialogs, and the equal query count.
+- Deploy both migrations before the code. Going back after a trip has left isn't safe (see Task 03).
+- All the remaining limitations of Tasks 05 to 08 still apply, except what a later task built. The main ones: a replacement moves one order or all, and the new driver is busy right away; Go shows on a card even when the driver can't leave; the admin overview and drivers list call a preparing driver "busy"; no maximum number of orders.
+
+#### Verification commands
+
+PowerShell, from the project folder, in this order:
+
+```powershell
+npx prisma validate
+npx prisma generate
+npx next typegen
+npx tsc --noEmit
+npm run lint
+npm test
+```
+
+Row locks, once for each file, each time with a new empty database on this computer (the tests leave their data in it):
+
+```powershell
+$env:TEST_DATABASE_URL = "postgresql://USER:PASSWORD@localhost:5432/EMPTY_DB_1"
+node --test tests/delivery-trip-concurrency.test.mjs
+$env:TEST_DATABASE_URL = "postgresql://USER:PASSWORD@localhost:5432/EMPTY_DB_2"
+node --test tests/delivery-concurrency.test.mjs
+Remove-Item Env:TEST_DATABASE_URL
+```
+
+Then `npm run build`, and `npx prisma migrate deploy` against the target database when ready.

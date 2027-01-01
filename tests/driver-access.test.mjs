@@ -4,6 +4,7 @@ import { after, before, test } from "node:test";
 import { addDriver, addOnTheWay, deliver, fail, get, markRead, openOrder, setAvailability } from "./driver.helpers.mjs";
 import { addNotification, addOrder, notifications, orderAction, prisma, signUp } from "./helpers.mjs";
 import { load, stop } from "./setup.mjs";
+import { dispatch } from "./trip.helpers.mjs";
 
 const { createSignInSchema, isEmail } = await load("app/[locale]/(auth)/sign-in/_schema/sign-in.schema.ts");
 
@@ -117,12 +118,18 @@ test("a driver only gets their own assignment notifications", async () => {
 test("a real assignment and a replacement each reach the right driver", async () => {
     const [first, second] = [await addDriver(), await addDriver()];
     const { id } = await addOrder(customer.id, { status: "IN_PROGRESS" });
-    assert.equal((await orderAction("assign", id, { headers: admin.cookie, body: { driverId: first.id } })).status, 200);
-    const [{ attemptId }] = (await get("orders", first)).data.orders;
+    const assigned = await orderAction("assign", id, { headers: admin.cookie, body: { driverId: first.id } });
+    assert.equal(assigned.status, 200);
+    const types = async (driver) => (await get("notifications", driver)).data.notifications.map(({ type }) => type).sort();
+    // Nothing reaches the driver before the trip leaves
+    assert.deepEqual([(await get("orders", first)).data.orders, await types(first)], [[], []]);
+    const { id: attemptId, tripId } = assigned.data.data.deliveryAttempt;
+    assert.equal((await dispatch(admin, tripId, [attemptId])).status, 200);
+    assert.deepEqual((await get("orders", first)).data.orders.map((order) => order.attemptId), [attemptId]);
+
     const body = { driverId: second.id, expectedAttemptId: attemptId };
     assert.equal((await orderAction("replace-driver", id, { headers: admin.cookie, body })).status, 200);
 
-    const types = async (driver) => (await get("notifications", driver)).data.notifications.map(({ type }) => type).sort();
     assert.deepEqual(await types(first), ["ASSIGNMENT_CANCELLED", "DRIVER_ASSIGNED"]);
     assert.deepEqual(await types(second), ["DRIVER_ASSIGNED"]);
     assert.deepEqual((await get("orders", first)).data.orders, []);

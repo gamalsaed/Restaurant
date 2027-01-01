@@ -1,5 +1,10 @@
 import type { z } from "zod";
-import type { OrderStatus, PaymentMethod, PaymentStatus } from "@/generated/prisma/enums";
+import type {
+  DeliveryTripStatus,
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+} from "@/generated/prisma/enums";
 import type { adminOrdersQuerySchema } from "../_schemas/admin-orders.schema";
 
 // Types only, so client components can import this file
@@ -10,6 +15,15 @@ export type AdminOrderDriver = {
   id: string;
   number: number;
   name: string;
+};
+
+// The delivery a driver has right now
+export type AdminOrderActiveDelivery = {
+  attemptId: string;
+  // Null on deliveries from before trips, which left as soon as they were assigned
+  tripId: string | null;
+  // PREPARING means the order still waits for the driver to leave
+  tripStatus: DeliveryTripStatus | null;
 };
 
 export type AdminOrderListItem = {
@@ -23,6 +37,10 @@ export type AdminOrderListItem = {
   paymentStatus: PaymentStatus;
   deliveryAddress: string | null;
   driver: AdminOrderDriver | null;
+  // Null when nobody has the order now, even if a driver is still shown from before
+  activeDelivery: AdminOrderActiveDelivery | null;
+  // The latest assignment was taken back
+  isAssignmentWithdrawn: boolean;
   status: OrderStatus;
   // ISO date in UTC
   createdAt: string;

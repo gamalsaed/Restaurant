@@ -7,15 +7,19 @@ import type { AdminDriver } from "@/features/admin-drivers/_types/admin-drivers.
 import type { AccountReview } from "../../../customers/[customerId]/_types/customer-details.types";
 // The restaurant's time zone and currency, the same as an order's page gets
 import type { RestaurantFormat } from "../../../orders/[orderId]/_types/order-details.types";
+import type { OpenTripDialog } from "../../../orders/[orderId]/_types/trip-actions.types";
 
 export type DriverDetailsProps = RestaurantFormat & {
   // From the session the server checked
   userId: string;
   // User.id from the URL, not checked yet
   driverId: string;
+  // What this admin may do with orders. Only for showing, the API checks again
+  canViewOrders: boolean;
+  canProcess: boolean;
 };
 
-export type DriverDeliveryHistoryProps = DriverDetailsProps;
+export type DriverDeliveryHistoryProps = Omit<DriverDetailsProps, "canViewOrders" | "canProcess">;
 
 export type DriverSectionProps = RestaurantFormat & {
   driver: AdminDriver;
@@ -23,6 +27,14 @@ export type DriverSectionProps = RestaurantFormat & {
 
 export type DriverAssignmentsProps = DriverSectionProps & {
   children?: ReactNode;
+};
+
+export type DriverTripProps = DriverSectionProps &
+  Pick<DriverDetailsProps, "userId" | "canViewOrders" | "canProcess">;
+
+export type DriverTripOrdersProps = Omit<DriverTripProps, "canProcess"> & {
+  trip: NonNullable<AdminDriver["openTrip"]>;
+  onOpen: OpenTripDialog;
 };
 
 export type DriverPerformanceProps = {

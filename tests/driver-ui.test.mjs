@@ -40,28 +40,53 @@ const render = (element, locale = "ar", searchParams = "") =>
             h(QueryClientProvider, { client }, h(NuqsTestingAdapter, { searchParams }, element))),
     );
 
-const account = { id: "d1", number: 18, name: "Karim", username: "karim", phone: "01055550001", isAvailable: true, availability: "BUSY", availabilityVersion: "2026-06-27T11:00:00.000Z" };
+const account = { id: "d1", number: 18, name: "Karim", username: "karim", phone: "01055550001", isAvailable: true, availability: "BUSY", state: "ON_THE_WAY", availabilityVersion: "2026-06-27T11:00:00.000Z" };
 const address = { formattedAddress: "12 Test Street", latitude: 30.044421, longitude: 31.235712, buildingNumber: "12", floor: null, apartment: "7", landmark: null, deliveryNotes: "Ring twice", zoneName: "Downtown" };
-const card = { attemptId: "a1", orderNumber: 421, assignedAt: "2026-06-27T11:41:00.000Z", customerName: "Mona", customerPhone: "01112223334", total: "120.50" };
+const card = { attemptId: "a1", orderNumber: 421, assignedAt: "2026-06-27T11:41:00.000Z", customerName: "Mona", customerPhone: "01112223334", total: "120.50", paymentStatus: "UNPAID", cashToCollect: "120.50" };
 const active = { ...card, status: "ASSIGNED", address, items: [{ id: "i", productNameAr: "كبدة", productNameEn: "Liver", variantNameAr: "فينو", variantNameEn: "Fino", quantity: 2, weightGrams: null, extras: [{ id: "e", nameAr: "طحينة", nameEn: "Tahini", quantityPerItem: 1 }] }] };
 const delivered = { attemptId: "a1", orderNumber: 421, completedAt: "2026-06-27T12:06:00.000Z", status: "DELIVERED", collected: "120.50" };
+// The list's answer, on the way with orders from before trips unless said otherwise
+const work = (orders, changes) => ({ isAvailable: true, state: orders.length ? "ON_THE_WAY" : "AVAILABLE", trip: null, orders, today: { delivered: 0, failed: 0 }, ...changes });
 const failed = { attemptId: "a2", orderNumber: 422, completedAt: "2026-06-27T12:06:00.000Z", status: "FAILED", failureReason: "OTHER", failureNote: "Street closed" };
 
 test("home shows the orders, or where to go when there are none", () => {
     client.setQueryData(keys.account("d1"), account);
-    client.setQueryData(keys.orders("d1"), { orders: [card].map((order) => ({ ...order, address })), today: { delivered: 3, failed: 1 } });
+    client.setQueryData(keys.orders("d1"), work([{ ...card, address }], { today: { delivered: 3, failed: 1 } }));
     for (const locale of ["ar", "en"]) {
         const html = render(h(DriverHome, props), locale);
-        for (const text of ["#B-421", "Mona", "01112223334", "120.50", "Karim", 'href="/driver/orders/a1"', messages[locale].Driver.availability.states.BUSY]) assert.ok(html.includes(text), text);
+        for (const text of ["#B-421", "Mona", "01112223334", "120.50", "Karim", 'href="/driver/orders/a1"', messages[locale].Driver.availability.states.ON_THE_WAY]) assert.ok(html.includes(text), text);
         // Cairo is three hours ahead in June
         assert.match(html, /2:41/);
     }
-    client.setQueryData(keys.orders("d1"), { orders: [], today: { delivered: 0, failed: 0 } });
-    assert.ok(render(h(DriverHome, props)).includes(messages.ar.Driver.home.empty.title));
+    client.setQueryData(keys.orders("d1"), work([]));
+    const empty = render(h(DriverHome, props));
+    for (const text of [messages.ar.Driver.home.empty.title, messages.ar.Driver.home.empty.available]) assert.ok(empty.includes(text), text);
+});
+
+test("the trip card counts what is left, and a waiting trip shows no order", () => {
+    client.setQueryData(keys.account("d1"), account);
+    const trip = { id: "t", status: "ON_THE_WAY", orderCount: 3, remaining: 2, delivered: 1, failed: 0, dispatchedAt: card.assignedAt, remainingCash: "241.00" };
+    const paid = { ...card, address, attemptId: "a9", paymentStatus: "COLLECTED", cashToCollect: "0.00" };
+    for (const locale of ["ar", "en"]) {
+        const t = messages[locale].Driver;
+        const has = (html, text) => html.includes(text.replaceAll("'", "&#x27;"));
+
+        client.setQueryData(keys.orders("d1"), work([paid], { trip }));
+        const moving = render(h(DriverHome, props), locale);
+        for (const text of [t.home.trip.title, t.home.trip.remainingCash, locale === "ar" ? ">241 ج.م<" : ">EGP 241<", t.home.payment.COLLECTED, t.availability.states.ON_THE_WAY]) assert.ok(has(moving, text), text);
+
+        // Only the count before leaving: no order, no money, and no "nothing assigned"
+        client.setQueryData(keys.orders("d1"), work([], {
+            isAvailable: false, state: "PREPARING", trip: { ...trip, status: "PREPARING", delivered: 0, orderCount: 2, dispatchedAt: null, remainingCash: null },
+        }));
+        const waiting = render(h(DriverHome, props), locale);
+        for (const text of [t.home.trip.waiting, t.availability.states.PREPARING, t.availability.offWhileWorking]) assert.ok(has(waiting, text), text);
+        for (const text of ['href="/driver/orders/', t.home.empty.title, t.home.trip.remainingCash]) assert.equal(has(waiting, text), false, text);
+    }
 });
 
 test("another account on the same phone never sees the last one's data", () => {
-    client.setQueryData(keys.orders("d1"), { orders: [{ ...card, address }], today: { delivered: 0, failed: 0 } });
+    client.setQueryData(keys.orders("d1"), work([{ ...card, address }]));
     assert.equal(render(h(DriverHome, { ...props, userId: "d2" })).includes("Mona"), false);
 });
 

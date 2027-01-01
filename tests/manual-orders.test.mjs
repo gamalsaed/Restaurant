@@ -5,6 +5,7 @@ import { load, stop } from "./setup.mjs";
 import { addDriver, deliver } from "./driver.helpers.mjs";
 import { addZone, adminOrders, orderAction, prisma, send, signUp } from "./helpers.mjs";
 import { seedMenu } from "./fixtures.mjs";
+import { dispatch } from "./trip.helpers.mjs";
 
 const route = await load("app/api/admin/orders/manual/route.ts");
 const { acceptsOrders } = await load("shared/_utils/opening-hours.utils.ts");
@@ -59,6 +60,7 @@ test("manual orders check roles, guest reuse, prices, replay, attribution and se
   assert.equal((await orderAction("accept", saved.id, { headers: cashier.cookie })).status, 200);
   assert.equal((await orderAction("assign", saved.id, { headers: admin.bearer, body: { driverId: driver.id } })).status, 200);
   const attempt = await prisma.deliveryAttempt.findFirstOrThrow({ where: { orderId: saved.id } });
+  assert.equal((await dispatch(admin, attempt.tripId, [attempt.id], { headers: admin.bearer })).status, 200);
   assert.equal((await deliver(driver, attempt.id)).status, 200);
   assert.equal(await prisma.notification.count({ where: { recipientId: user.id, event: { orderId: saved.id } } }), 0);
   const feed = await load("app/api/admin/notifications/route.ts");

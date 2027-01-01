@@ -8,6 +8,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { addOrder, adminOrderDetails, adminOrders, driverOptions, orderAction, prisma, signUp } from "./helpers.mjs";
 import { load, stop } from "./setup.mjs";
+import { dispatch } from "./trip.helpers.mjs";
 
 const page = "app/[locale]/(admin)/admin/orders/[orderId]";
 const feature = "features/admin-orders";
@@ -96,8 +97,8 @@ const radios = (html) => (html.match(/<[a-z]+[^>]*role="radio"[^>]*>/g) ?? []).m
 
 test("every driver is shown with their real data, and only canAssign decides who can be chosen", () => {
     for (const [locale, words] of [
-        ["en", ["Available", "Busy", "Unavailable", "No active orders", "2 active orders", "Can't be assigned now"]],
-        ["ar", ["متاح", "مشغول", "غير متاح", "لا طلبات نشطة", "طلبان نشطان", "غير قابل للتعيين الآن"]],
+        ["en", ["Available", "On the way", "Unavailable", "No active orders", "2 active orders", "Can't be assigned now"]],
+        ["ar", ["متاح", "في الطريق", "غير متاح", "لا طلبات نشطة", "طلبان نشطان", "غير قابل للتعيين الآن"]],
     ]) {
         const html = list({}, locale);
         const text = getText(html);
@@ -113,6 +114,20 @@ test("every driver is shown with their real data, and only canAssign decides who
     assert.ok(getText(chosen).includes("Karim · Selected") && !getText(chosen).includes("Select "));
     // While another page or search loads, the old rows stay but can't be used
     assert.ok(radios(list({ isWaiting: true })).every(([, isDisabled]) => isDisabled));
+});
+
+test("a driver whose trip is waiting can be chosen for more, or sent out", () => {
+    const waiting = { ...karim, activeOrders: 2, availability: "PREPARING", openTrip: { id: "trip-1", status: "PREPARING" } };
+    const show = (locale, more) => intl(locale, h(DriverList, { picker: picker({ drivers: [waiting] }), labelId: "x", ...more }));
+    for (const locale of ["en", "ar"]) {
+        const { Details, Dispatch } = messages(locale).Admin.Orders;
+        const html = show(locale, { onGo() {} });
+        assert.deepEqual(radios(html), [[false, false]]);
+        assert.ok(getText(html).includes(Details.Actions.drivers.availability.PREPARING), locale);
+        assert.deepEqual(buttons(html), [Dispatch.go]);
+    }
+    // Only where a trip can be sent from
+    assert.deepEqual(buttons(show("en")), []);
 });
 
 test("loading, empty, nobody free and failed each look different", () => {
@@ -152,7 +167,9 @@ test("the dialog has the right words for each use, and starts with nothing chose
         for (const action of ["assign", "reassign"]) {
             const html = intl(locale, h(QueryClientProvider, { client }, h(AlertDialog, { open: true }, h(DriverDialog, { action, userId: "admin-1", order: order(), onConfirm() {}, onRefresh() {} }))));
             const text = getText(html);
-            for (const part of [texts.dialogs[action].title, "#1042", texts.drivers.search, texts.drivers.noteTitle, texts.drivers.note, texts.dialogs[action].confirm, texts.back]) assert.ok(text.includes(part), part);
+            // An assigned order waits for the trip, one tried again leaves right away
+            const notes = action === "assign" ? texts.dialogs.assign : texts.drivers;
+            for (const part of [texts.dialogs[action].title, "#1042", texts.drivers.search, notes.noteTitle, notes.note, texts.dialogs[action].confirm, texts.back]) assert.ok(text.includes(part), part);
             const confirm = html.match(/<button[^>]*>(?:(?!<\/button>).)*<\/button>/g).find((button) => getText(button) === texts.dialogs[action].confirm);
             assert.match(confirm, /aria-disabled="true"/);
             assert.match(html, /<input[^>]*value=""/);
@@ -359,7 +376,7 @@ test("the real API, from choosing a driver to the new page", async () => {
         await prisma.driverProfile.create({ data: { userId: id } });
         return id;
     };
-    const show = (real) => intl("en", h(QueryClientProvider, { client }, h(NuqsTestingAdapter, {}, h(OrderDetails, { ...real, timeZone: "UTC", currency: "EGP", canCancel: true }))));
+    const show = (real) => intl("en", h(QueryClientProvider, { client }, h(NuqsTestingAdapter, {}, h(OrderDetails, { ...real, timeZone: "UTC", currency: "EGP", canCancel: true, canProcess: true }))));
     const [first, second] = [await addDriver("Karim Hassan"), await addDriver("Saif Hisham")];
     const failure = { create: { attemptNumber: 1, driverId: first, assignedById: admin.id, status: "FAILED", failureReason: "NO_ANSWER" } };
 
@@ -376,13 +393,20 @@ test("the real API, from choosing a driver to the new page", async () => {
         await act({ action, driverId, ...(expectedAttemptId && { expectedAttemptId }) }, real);
         const html = show(real);
         const text = getText(html);
-        // The only thing left to do with an order on the way
-        assert.deepEqual(buttons(html), ["Kitchen ticket", "Cashier receipt", "Change driver"]);
-        for (const part of ["Out for delivery", `Driver: ${name}`, "01033345678", action === "assign" ? "Driver assigned" : "Driver reassigned", "By Maryam"]) assert.ok(text.includes(part), part);
-        assert.deepEqual([(await find()).availability, (await find()).canAssign], ["BUSY", false]);
+        const isAssign = action === "assign";
+        // A waiting order can leave or be withdrawn. One on the way can only go to another driver
+        assert.deepEqual(buttons(html), ["Kitchen ticket", "Cashier receipt", ...(isAssign ? ["Go", "Withdraw assignment"] : ["Change driver"])]);
+        const shown = isAssign ? ["Waiting for departure", name, "Driver assigned"] : ["Out for delivery", `Driver: ${name}`, "Driver reassigned"];
+        for (const part of [...shown, "01033345678", "By Maryam"]) assert.ok(text.includes(part), part);
+        assert.deepEqual([(await find()).availability, (await find()).canAssign], isAssign ? ["PREPARING", true] : ["BUSY", false]);
         leave();
 
-        // Busy now, so another order can't have them
+        if (isAssign) {
+            const { activeDelivery } = (await client.fetchQuery(adminOrderDetailsOptions(real))).data;
+            assert.equal((await dispatch(admin, activeDelivery.trip.id, [activeDelivery.attemptId])).status, 200);
+        }
+
+        // Busy once they left, so another order can't have them
         const other = await addOrder(customer.id, { status: "IN_PROGRESS" });
         const error = await act({ action: "assign", driverId }, { ...real, orderId: other.id }).catch((error) => error);
         assert.equal(getOrderActionProblem(error), "DRIVER_BUSY");

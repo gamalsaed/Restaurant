@@ -79,14 +79,18 @@ export const adminOrderActionOptions = (
         const queryKey = adminOrdersKeys.allDriverOptions(userId);
         client.invalidateQueries({ queryKey, refetchType: "none" });
       }
-      const previousDriverId =
-        request.action === "replace-driver"
-          ? (result as ReplacedDriverResult).previousDriverId
-          : undefined;
-      refreshAfter(request, previousDriverId);
+      const replaced =
+        request.action === "replace-driver" ? (result as ReplacedDriverResult) : undefined;
+      refreshAfter(request, replaced?.previousDriverId);
+      // A trip order moved, so other orders' pages and both trips show something else now
+      if (replaced?.transferredOrders) {
+        client.invalidateQueries({ queryKey: adminOrdersKeys.details(userId) });
+        client.invalidateQueries({ queryKey: adminOrdersKeys.trips(userId) });
+      }
       await refresh();
     },
-    onError: async (error, { action }) => {
+    onError: async (error, request) => {
+      const { action } = request;
       // The data was already hidden for these two
       if (error.cause === 401 || error.cause === 403) return;
       // Nothing was changed for these two
@@ -94,6 +98,13 @@ export const adminOrderActionOptions = (
       // Not awaited, the dialog waits for its own list
       if (isDriverAction(action)) {
         client.invalidateQueries({ queryKey: adminOrdersKeys.allDriverOptions(userId) });
+      }
+      if (action === "replace-driver") {
+        client.invalidateQueries({ queryKey: adminOrdersKeys.trips(userId) });
+        // The other orders could have moved too
+        if (request.expectedTripAttemptIds) {
+          client.invalidateQueries({ queryKey: adminOrdersKeys.details(userId) });
+        }
       }
       // With a driver in the request, a 404 can mean the driver. Loading the order will tell
       if (error.cause === 404 && !isDriverAction(action)) {

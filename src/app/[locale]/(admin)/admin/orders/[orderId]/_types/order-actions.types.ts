@@ -5,8 +5,9 @@ import type {
   OrderReasonAction,
 } from "@/features/admin-orders/_types/admin-order-actions.types";
 import type { AdminOrderDetails } from "@/features/admin-orders/_types/admin-order-details.types";
+import type { RestaurantFormat } from "./order-details.types";
 
-export type OrderActionsProps = {
+export type OrderActionsProps = RestaurantFormat & {
   userId: string;
   order: AdminOrderDetails;
   canCancel: boolean;
@@ -41,7 +42,8 @@ export type OrderActionFormProps = OrderDialogProps & {
 
 export type OrderActionSuccessProps = (
   | { action: OrderReasonAction; reason: string }
-  | { action: DriverActionName; driverName: string }
+  // movedCount is how many orders a driver change of a trip order moved
+  | { action: DriverActionName; driverName: string; movedCount?: number }
 ) & {
   result: AdminOrderActionResult;
   isOutdated: boolean;

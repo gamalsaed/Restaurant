@@ -5,17 +5,35 @@ import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 import type { DeliveryReceipt } from "@/shared/_types/driver-orders.types";
 import { useDriverFormat } from "../../../../_hooks/use-driver-format";
-import type { DriverFormat } from "../../../../_types/driver.types";
+import { useDriverOrders } from "../../../../_hooks/use-driver-queries";
+import type { DriverPageProps } from "../../../../_types/driver.types";
 
 export function DeliveryReceiptView({
   receipt,
+  userId,
   ...settings
-}: DriverFormat & { receipt: DeliveryReceipt }) {
+}: DriverPageProps & { receipt: DeliveryReceipt }) {
   const t = useTranslations("Driver");
   const format = useDriverFormat(settings);
   const isDelivered = receipt.status === "DELIVERED";
   const kind = isDelivered ? "delivered" : "failed";
   const Icon = isDelivered ? Check : TriangleAlert;
+  // With deliveries still waiting, going back to them is the next thing to do
+  const remaining = useDriverOrders(userId).data?.orders.length ?? 0;
+
+  const historyLink = (
+    <Link
+      href={`/driver/history?outcome=${kind}`}
+      className={buttonVariants({ variant: remaining ? "outline" : "default" })}
+    >
+      {t("receipt.history")}
+    </Link>
+  );
+  const backLink = (
+    <Link href="/driver" className={buttonVariants({ variant: remaining ? "default" : "outline" })}>
+      {remaining ? t("receipt.next", { count: remaining }) : t("receipt.back")}
+    </Link>
+  );
 
   const rows = [
     { label: t("receipt.order"), value: <bdi>#B-{receipt.orderNumber}</bdi> },
@@ -63,12 +81,8 @@ export function DeliveryReceiptView({
         </dl>
       </Card>
       <div className="flex flex-col gap-2.5">
-        <Link href={`/driver/history?outcome=${kind}`} className={buttonVariants()}>
-          {t("receipt.history")}
-        </Link>
-        <Link href="/driver" className={buttonVariants({ variant: "outline" })}>
-          {t("receipt.back")}
-        </Link>
+        {remaining ? backLink : historyLink}
+        {remaining ? historyLink : backLink}
       </div>
     </div>
   );

@@ -73,6 +73,8 @@ async function written(order) {
     };
 }
 const untouched = { status: "IN_PROGRESS", attempts: [], drivers: [], events: 0, notifications: 0 };
+// Assigned and still in the kitchen, nobody has been told yet
+const waitingWith = (driver) => ({ status: "IN_PROGRESS", attempts: ["ASSIGNED"], drivers: [driver.id], events: 1, notifications: 0 });
 const stillWith = (driver) => ({ status: "OUT_FOR_DELIVERY", attempts: ["ASSIGNED"], drivers: [driver.id], events: 0, notifications: 0 });
 const replaced = (from, to) => ({
     status: "OUT_FOR_DELIVERY", attempts: ["CANCELLED", "ASSIGNED"], drivers: [from.id, to.id], events: 1, notifications: 3,
@@ -80,14 +82,16 @@ const replaced = (from, to) => ({
 const account = (driver) => prisma.user.findUnique({ where: { id: driver.id } });
 const activeDeliveries = (driver) => prisma.deliveryAttempt.count({ where: { driverId: driver.id, status: "ASSIGNED" } });
 
-test("two admins give one driver two orders: one gets through", async () => {
+test("two admins give one driver two orders: both wait in the same trip", async () => {
     for (let turn = 0; turn < rounds; turn++) {
         const driver = await addDriver();
         const [one, two] = [await addReady(), await addReady()];
         const results = await together(turn, () => assign(one, driver), () => assign(two, driver, admin2));
-        assert.deepEqual(results.map(String).sort(), ["200", "DRIVER_BUSY"]);
-        assert.deepEqual(await written(results[0] === 200 ? two : one), untouched);
-        assert.equal(await activeDeliveries(driver), 1);
+        assert.deepEqual(results, [200, 200]);
+        for (const order of [one, two]) assert.deepEqual(await written(order), waitingWith(driver));
+        const trips = await prisma.deliveryTrip.findMany({ where: { driverId: driver.id }, include: { attempts: true } });
+        assert.deepEqual(trips.map((trip) => [trip.status, trip.attempts.length]), [["PREPARING", 2]]);
+        assert.equal(await activeDeliveries(driver), 2);
     }
 });
 

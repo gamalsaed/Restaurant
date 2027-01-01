@@ -158,6 +158,8 @@ test("the full order, field by field", async () => {
         paymentMethod: "CASH_ON_DELIVERY",
         paymentStatus: "UNPAID",
         driver: { ...driverA, attemptStatus: "ASSIGNED" },
+        // An older delivery, made without a trip
+        activeDelivery: { attemptId: "attempt-1", driverId: driverA.id, trip: null },
         deliveryAttempts: [{
             id: "attempt-1", attemptNumber: 1, status: "ASSIGNED", driver: driverA, assignedAt: iso(41),
             assignedBy: { id: admin.id, name: "Maryam" }, completedAt: null, failureReason: null, failureNote: null,

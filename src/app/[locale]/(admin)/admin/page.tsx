@@ -6,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { getRestaurantSettings } from "@/features/admin-orders/_services/restaurant-settings.service";
 import { Link } from "@/i18n/navigation";
+import { can } from "@/lib/permissions";
 import { getAdmin } from "../_services/admin.service";
 import { BoardSkeleton } from "./_components/board-skeleton";
 import { OperationsBoard } from "./_components/operations-board";
@@ -46,7 +47,14 @@ export default async function AdminPage() {
 }
 
 async function Board() {
-  const { id } = await getAdmin("orders.view");
+  const { id, role } = await getAdmin("orders.view");
   const { timeZone, currency } = await getRestaurantSettings();
-  return <OperationsBoard userId={id} timeZone={timeZone} currency={currency} />;
+  return (
+    <OperationsBoard
+      userId={id}
+      canProcess={can(role, "orders.process")}
+      timeZone={timeZone}
+      currency={currency}
+    />
+  );
 }

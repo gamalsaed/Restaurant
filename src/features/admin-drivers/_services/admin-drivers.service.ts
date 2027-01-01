@@ -19,6 +19,10 @@ import {
   isAllowedFrom,
   isSameAccount,
 } from "@/features/admin-customers/_utils/customer.utils";
+import {
+  toTripSummary,
+  tripSummarySelect,
+} from "@/features/admin-orders/_services/admin-delivery-trips.service";
 import { isActiveDriver } from "@/features/admin-orders/_services/delivery-options.service";
 import { getDriverAvailability } from "@/features/admin-orders/_utils/driver-availability.utils";
 import { parseDriverNumber } from "@/features/admin-orders/_utils/driver-number.utils";
@@ -29,6 +33,7 @@ import { auth } from "@/lib/auth";
 import { withActiveBan, withoutActiveBan } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 import { getChanges, saveAuditEvent } from "@/shared/_services/audit.service";
+import { openTrip } from "@/shared/_services/delivery-trip.service";
 import type { AuditActor } from "@/shared/_types/admin-activity.types";
 import { ConflictError, ServiceError } from "@/shared/_utils/service-error.utils";
 import type {
@@ -198,7 +203,7 @@ export async function getAdminDrivers(query: AdminDriversQuery): Promise<AdminDr
       const countFor = await countAttempts(tx, rows.map(({ userId }) => userId));
 
       const totalDrivers = await tx.driverProfile.count({ where: { user: drivers } });
-      // The same conditions as taking a new order, written as one query
+      // Drivers with nothing in hand. One preparing to leave can take more, but isn't counted
       const availableDrivers = await tx.driverProfile.count({
         where: {
           // isActiveDriver is the assignment's own rule. The second part holds it to this answer's time
@@ -315,6 +320,11 @@ export async function getAdminDriver(driverId: string): Promise<AdminDriver> {
         orderBy: [{ assignedAt: "desc" }, { id: "desc" }],
         select: assignmentSelect,
       });
+      // The database allows one at most
+      const trip = await tx.deliveryTrip.findFirst({
+        where: { driverId, ...openTrip },
+        select: { ...tripSummarySelect, createdAt: true, dispatchedAt: true },
+      });
 
       const { version, suspension } = getAccountState(driver.user, now.getTime());
 
@@ -328,6 +338,11 @@ export async function getAdminDriver(driverId: string): Promise<AdminDriver> {
         archivedAt: driver.user.archivedAt?.toISOString() ?? null,
         suspension,
         activeAssignments: active.map(toAssignment),
+        openTrip: trip && {
+          ...(await toTripSummary(tx, trip)),
+          createdAt: trip.createdAt.toISOString(),
+          dispatchedAt: trip.dispatchedAt?.toISOString() ?? null,
+        },
       };
     },
     { isolationLevel: "RepeatableRead" },

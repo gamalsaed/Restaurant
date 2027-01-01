@@ -53,8 +53,9 @@ export const adminOrdersKeys = {
     [...adminOrdersKeys.lists(userId), normalizeFilters(filters)] as const,
   // Under "lists", so an order action makes the board get old too
   board: (userId: string) => [...adminOrdersKeys.lists(userId), "board"] as const,
+  details: (userId: string) => [...adminOrdersKeys.orders(userId), "detail"] as const,
   detail: (userId: string, orderId: string) =>
-    [...adminOrdersKeys.orders(userId), "detail", orderId] as const,
+    [...adminOrdersKeys.details(userId), orderId] as const,
   action: (userId: string, orderId: string) =>
     [...adminOrdersKeys.orders(userId), "action", orderId] as const,
   // Under "orders", so all orders' driver lists can get old together
@@ -62,6 +63,15 @@ export const adminOrdersKeys = {
     [...adminOrdersKeys.orders(userId), "driver-options"] as const,
   driverOptions: (userId: string, orderId: string, query: DriverOptionsQuery) =>
     [...adminOrdersKeys.allDriverOptions(userId), orderId, normalizeDriverQuery(query)] as const,
+  // One delivery trip's preview, and sending it out
+  trips: (userId: string) => [...adminOrdersKeys.orders(userId), "trip"] as const,
+  trip: (userId: string, tripId: string) => [...adminOrdersKeys.trips(userId), tripId] as const,
+  dispatches: (userId: string) => [...adminOrdersKeys.orders(userId), "dispatch"] as const,
+  dispatch: (userId: string, tripId: string) =>
+    [...adminOrdersKeys.dispatches(userId), tripId] as const,
+  withdrawals: (userId: string) => [...adminOrdersKeys.orders(userId), "withdraw"] as const,
+  withdraw: (userId: string, orderId: string) =>
+    [...adminOrdersKeys.withdrawals(userId), orderId] as const,
   // Every driver, for the orders filter only
   deliveryOptions: (userId: string) => ["admin", userId, "delivery-options"] as const,
 };

@@ -41,6 +41,7 @@ async function Order({ orderId }: { orderId: string }) {
       orderId={orderId}
       userId={id}
       canCancel={can(role, "orders.cancel")}
+      canProcess={can(role, "orders.process")}
       timeZone={timeZone}
       currency={currency}
     />

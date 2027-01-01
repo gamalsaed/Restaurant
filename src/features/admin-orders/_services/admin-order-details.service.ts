@@ -4,6 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
 import { ServiceError } from "@/shared/_utils/service-error.utils";
 import type { AdminOrderDetails } from "../_types/admin-order-details.types";
+import { toTripSummary, tripSummarySelect } from "./admin-delivery-trips.service";
 import { getShownAttempt } from "./admin-orders.service";
 
 const actorSelect = { id: true, name: true } satisfies Prisma.UserSelect;
@@ -80,6 +81,7 @@ const orderSelect = {
       driver: {
         select: { userId: true, number: true, user: { select: { name: true, phoneNumber: true } } },
       },
+      tripId: true,
     },
   },
   events: {
@@ -115,7 +117,7 @@ function toOrderDetails({
   attempts,
   events,
   ...order
-}: OrderRow): AdminOrderDetails {
+}: OrderRow): Omit<AdminOrderDetails, "activeDelivery"> {
   const shownAttempt = getShownAttempt(attempts.at(-1));
 
   return {
@@ -143,7 +145,9 @@ function toOrderDetails({
       ...toDriver(shownAttempt.driver),
       attemptStatus: shownAttempt.status,
     },
-    deliveryAttempts: attempts.map((attempt) => ({
+    // The trip is only sent for the current one, in activeDelivery
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    deliveryAttempts: attempts.map(({ tripId: _tripId, ...attempt }) => ({
       ...attempt,
       driver: toDriver(attempt.driver),
       assignedAt: attempt.assignedAt.toISOString(),
@@ -154,10 +158,30 @@ function toOrderDetails({
   };
 }
 
+async function getActiveDelivery(
+  attempts: OrderRow["attempts"],
+): Promise<AdminOrderDetails["activeDelivery"]> {
+  const current = attempts.find(({ status }) => status === "ASSIGNED");
+  if (!current) return null;
+
+  const trip = current.tripId
+    ? await prisma.deliveryTrip.findUnique({
+        where: { id: current.tripId },
+        select: tripSummarySelect,
+      })
+    : null;
+
+  return {
+    attemptId: current.id,
+    driverId: current.driver.userId,
+    trip: trip && (await toTripSummary(prisma, trip)),
+  };
+}
+
 // Returns any customer's order, so check requireAdmin before calling it
 export async function getAdminOrderDetails(orderId: string): Promise<AdminOrderDetails> {
   const order = await prisma.order.findUnique({ where: { id: orderId }, select: orderSelect });
   if (!order) throw new ServiceError("not-found", "Order not found");
 
-  return toOrderDetails(order);
+  return { ...toOrderDetails(order), activeDelivery: await getActiveDelivery(order.attempts) };
 }
