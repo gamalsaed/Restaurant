@@ -4304,3 +4304,39 @@ The owner authorized implementation and verification together. The snapshot was 
 - QA-02-06: hiding and restoring the combo category removed and restored its menu link without a combo event or switch change. Disabling a component category produced BLOCKED, restoring it produced READY. The combo stayed hidden pending an admin decision. An initial probe using a raw database timestamp received 409. The UI contract using the version returned by the categories API passed.
 - Follow up: traced runtime warnings for concurrent pg client queries via Prisma and 11 close listeners on ServerResponse in the Next runtime during authenticated flows. No failed request attributed to either. No proof of a memory leak. Recheck under load before release. No warning suppression.
 - Ready for a reviewed commit and feature-branch push with the new files included. Merge and deployment require separate approval and the remaining manual and environment checks. No live migration verified or applied.
+
+## 54. Runtime errors after the merge, at 37f9477 (2027-01-01)
+
+Read from `.next/dev/logs` and `.next/dev/trace`, and from the source. No tests, build, type check, lint, Prisma or database command was run.
+
+### Stale dev server, no code change
+
+The dev server started at 18:46 and `generated/prisma` was written at 18:48, while it was running. `src/lib/prisma.ts` keeps one client for hot reload, so the old client stayed until the end of the log.
+
+| Error | Source | What was old |
+| --- | --- | --- |
+| Unknown field `comboStop` | `menu.service.ts:25`, `:122` | The client. It still failed in a chunk built after the generate |
+| Unknown argument `comboEventId` | `notification.service.ts:102`, `:167` | The client |
+| `not` must not be null | `notification.service.ts:246`, `:259` | The client, where `eventId` was still required |
+| No export `AuditAction`, `AuditEntity` | `admin-activity.schema.ts:2` | `enums.ts`, before the generate. Stopped after it |
+| Reading `findMany` of undefined | `admin-coupons.service.ts:83` | The client, which had no `coupon`. Every one follows a `/api/admin/coupons` request |
+
+Restart `next dev` after every `prisma generate`.
+
+### Fixed: invalid time value
+
+- The coupon form gives `""` for the last day until one is chosen. `DayCalendar` used `value ?? today`, so its first month was an invalid date and opening that calendar broke the page. Now `value || today`, in `src/app/[locale]/(admin)/_components/day-calendar.tsx`.
+- A test for it is in `tests/coupons-ui.test.mjs`. **NOT RUN.**
+
+### Checked
+
+- Migrations and `schema.prisma` have the same tables, columns, required fields and enum values. A text comparison, not Prisma.
+- Whether the connected database has the migrations is still unknown. The old client stopped these queries before they got there, so the log can't tell.
+
+### To verify
+
+1. `npx prisma migrate status`. If any are missing, follow "Migrations and deploy order" in section 52.
+2. Stop the dev server, remove `.next`, `npx prisma generate`, `npm run dev`.
+3. Open the menu, the admin and driver notifications, the activity log and the coupons page.
+4. Admin, coupons, add: open "last day" before choosing one, in both languages.
+5. `node --test tests/coupons-ui.test.mjs tests/admin-report-ui.test.mjs`

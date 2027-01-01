@@ -19,6 +19,7 @@ const { getQuoteKey } = await load(`${checkout}/_hooks/use-delivery-quote.ts`);
 const { getProblem, PlaceOrderError } = await load(`${checkout}/_utils/place-order.utils.ts`);
 const { CouponForm } = await load(`${coupons}/_components/coupon-form.tsx`);
 const { buildCouponFormSchema, getCouponFormValues, toCouponData } = await load(`${coupons}/_utils/coupon-form.utils.ts`);
+const { DayCalendar } = await load("app/[locale]/(admin)/_components/day-calendar.tsx");
 
 const realFetch = globalThis.fetch;
 let client, requests, answer;
@@ -205,6 +206,15 @@ test("a fixed amount drops the maximum typed before", () => {
     const values = { ...getCouponFormValues(today, saved), maxDiscount: "5" };
     assert.equal(toCouponData(values).maxDiscount, null);
     assert.deepEqual(problems(values), []);
+});
+
+test("the last day's calendar opens before a day is chosen", () => {
+    const { endsOn: value, startsOn: min } = getCouponFormValues(today);
+    for (const [first, month] of [[min, "January 2027"], ["2027-03-10", "March 2027"]]) {
+        const html = render("en", h(DayCalendar, { value, today, min: first, onChange() {} }));
+        assert.ok(getText(html).includes(month), month);
+        assert.ok(!html.includes('aria-selected="true"'));
+    }
 });
 
 test("the code can only be typed for a new coupon, in both languages", () => {
