@@ -4323,3 +4323,39 @@ Local changes only. The results in section 53 predate these changes. No migratio
 - Manual delivery orders use orders.process. Exact phone lookup and existing buyer selection also require customers.manage. No new grants. Source describes intake, including IN_STORE. The operator creates the event. Guests have no login and no per-account coupons. No history linking by phone. Verified linking remains blocked on an approved ownership and identity review flow. Assignment conflicts remain immediate refusals without fictitious order events.
 - Automatic hours default off. The manual switch can stop all new orders. Active area edits support GeoJSON and reject overlapping area, with optimistic concurrency and audit. No graphical drawing editor.
 - npm test 1,406 total, 1,395 passed, 11 skipped, zero failures. Separate disposable PostgreSQL runs passed postgres-concurrency, delivery-concurrency, driver-outcomes and manual-orders. After moving request boundaries, 93 affected tests passed. Prisma validation, TypeScript, ESLint, diff check and final build (207 pages) passed. Browser on synthetic PostgreSQL data created an English guest order (60 + 20 EGP), verified Arabic guest filtering and preview, and Escape returned focus. Updated the breadcrumb and variant label afterwards and rebuilt. Existing pg concurrent-query deprecation warning observed. No physical printer, real recovery email, real object storage, real routing or OTP delivery tested. No full mobile browser sweep.
+
+## 56. Runtime errors after the merge, at 37f9477 (2027-01-01)
+
+Read from `.next/dev/logs` and `.next/dev/trace`, and from the source. No tests, build, type check, lint, Prisma or database command was run.
+
+### Stale dev server, no code change
+
+The dev server started at 18:46 and `generated/prisma` was written at 18:48, while it was running. `src/lib/prisma.ts` keeps one client for hot reload, so the old client stayed until the end of the log.
+
+| Error | Source | What was old |
+| --- | --- | --- |
+| Unknown field `comboStop` | `menu.service.ts:25`, `:122` | The client. It still failed in a chunk built after the generate |
+| Unknown argument `comboEventId` | `notification.service.ts:102`, `:167` | The client |
+| `not` must not be null | `notification.service.ts:246`, `:259` | The client, where `eventId` was still required |
+| No export `AuditAction`, `AuditEntity` | `admin-activity.schema.ts:2` | `enums.ts`, before the generate. Stopped after it |
+| Reading `findMany` of undefined | `admin-coupons.service.ts:83` | The client, which had no `coupon`. Every one follows a `/api/admin/coupons` request |
+
+Restart `next dev` after every `prisma generate`.
+
+### Fixed: invalid time value
+
+- The coupon form gives `""` for the last day until one is chosen. `DayCalendar` used `value ?? today`, so its first month was an invalid date and opening that calendar broke the page. Now `value || today`, in `src/app/[locale]/(admin)/_components/day-calendar.tsx`.
+- A test for it is in `tests/coupons-ui.test.mjs`. **NOT RUN.**
+
+### Checked
+
+- Migrations and `schema.prisma` have the same tables, columns, required fields and enum values. A text comparison, not Prisma.
+- Whether the connected database has the migrations is still unknown. The old client stopped these queries before they got there, so the log can't tell.
+
+### To verify
+
+1. `npx prisma migrate status`. If any are missing, follow "Migrations and deploy order" in section 52.
+2. Stop the dev server, remove `.next`, `npx prisma generate`, `npm run dev`.
+3. Open the menu, the admin and driver notifications, the activity log and the coupons page.
+4. Admin, coupons, add: open "last day" before choosing one, in both languages.
+5. `node --test tests/coupons-ui.test.mjs tests/admin-report-ui.test.mjs`

@@ -32,7 +32,8 @@ export function DayCalendar({ value, today, min, max, numerals = "latn", onChang
       required
       selected={value ? toDate(value) : undefined}
       onSelect={(date) => onChange(toDay(date))}
-      defaultMonth={toDate(value ?? today)}
+      // A form gives "" until a day is chosen, and ?? would keep that and make an invalid date
+      defaultMonth={toDate(value || today)}
       // Today at the restaurant, the browser can be on another day
       today={toDate(today)}
       startMonth={min ? toDate(min) : undefined}
