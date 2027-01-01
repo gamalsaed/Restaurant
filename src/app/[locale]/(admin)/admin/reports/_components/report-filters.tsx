@@ -13,7 +13,13 @@ import type { ReportQuery } from "@/shared/_types/admin-report.types";
 import { DayCalendar, getFocusedDay } from "../../../_components/day-calendar";
 import { getReportSearch } from "../_utils/reports.utils";
 
-export function ReportFilters({ date, period, today }: ReportQuery & { today: string }) {
+// The overview has the same day and periods, on its own page
+export function ReportFilters({
+  date,
+  period,
+  today,
+  path = "/admin/reports",
+}: ReportQuery & { today: string; path?: "/admin/reports" | "/admin/overview" }) {
   const t = useTranslations("Admin.Reports");
   const format = useFormatter();
   const router = useRouter();
@@ -21,7 +27,7 @@ export function ReportFilters({ date, period, today }: ReportQuery & { today: st
 
   function choose(day: string) {
     setIsOpen(false);
-    router.push(`/admin/reports${getReportSearch({ date: day, period })}`);
+    router.push(`${path}${getReportSearch({ date: day, period })}`);
   }
 
   return (
@@ -58,7 +64,7 @@ export function ReportFilters({ date, period, today }: ReportQuery & { today: st
         {(["day", "week", "month"] as const).map((value) => (
           <Link
             key={value}
-            href={`/admin/reports${getReportSearch({ date, period: value })}`}
+            href={`${path}${getReportSearch({ date, period: value })}`}
             aria-current={value === period ? "true" : undefined}
             className={cn(
               buttonVariants({ variant: value === period ? "default" : "outline" }),

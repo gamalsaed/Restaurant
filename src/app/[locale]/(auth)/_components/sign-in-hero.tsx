@@ -9,14 +9,15 @@ export function SignInHero() {
     return (
         <div className="hidden overflow-hidden rounded-xl border bg-primary-hover lg:block">
             <Image
-                src="/images/auth/hero.svg"
+                src="/images/hero.jpg"
                 alt=""
-                width={518}
-                height={310}
+                width={1536}
+                height={864}
+                sizes="40vw"
                 className="h-auto w-full"
             />
             <div className="flex flex-col gap-2 p-6">
-                <p className="text-[27px] leading-9.75 font-bold text-white">
+                <p className="text-[32px] leading-11.5 font-black text-white">
                     {tNavbar("brand")}
                 </p>
                 <p className="text-base text-cream">{t("heroTagline")}</p>

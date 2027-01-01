@@ -50,7 +50,8 @@
     "discounts": "Discounts",
     "categories": "Pick a category",
     "featured": "Featured picks",
-    "fullMenu": "See the full menu"
+    "fullMenu": "See the full menu",
+    "banners": "Highlights"
   },
   "MenuPage": {
     "metaTitle": "Menu | El Beida Abu Shahd",
@@ -63,7 +64,6 @@
     "categories": "Menu categories",
     "all": "All",
     "featured": "Featured picks",
-    "rest": "Rest of the menu",
     "results": "Search results",
     "count": "{count, plural, =0 {No dishes} one {# dish} other {# dishes}}",
     "emptyTitle": "No dishes found",
@@ -78,8 +78,6 @@
     "price": "EGP {price, number}",
     "pricePerKilo": "EGP {price, number} / kg",
     "priceFrom": "From EGP {price, number}",
-    "customize": "Customize",
-    "customizeShort": "Customize",
     "customizeProduct": "Customize {name}",
     "discount": "{percent, number}% off",
     "upcoming": "{percent, number}% off soon",
@@ -153,6 +151,8 @@
     "editProduct": "Edit {name}",
     "close": "Close",
     "viewCart": "View full cart",
+    "bar": "View cart",
+    "barSummary": "{count, plural, one {# item} other {# items}} · {price}",
     "unavailable": {
       "notice": "Some items in your cart aren't available right now and aren't in the total. Remove them to continue.",
       "sheetNotice": "Some items in your cart aren't available right now and aren't in the total. View the full cart to review them.",
@@ -256,9 +256,11 @@
       "summary": "Order summary",
       "item": "{name} × {quantity, number}",
       "weight": "{grams, number} g",
+      "discount": "Coupon discount",
       "delivery": "Delivery fee",
       "total": "Total",
-      "price": "EGP {price, number}"
+      "price": "EGP {price, number}",
+      "minusPrice": "-EGP {price, number}"
     }
   },
   "CheckoutPage": {
@@ -285,15 +287,26 @@
       "cash": "Cash on delivery",
       "hint": "Other payment methods may be added later."
     },
+    "coupon": {
+      "title": "Coupon",
+      "label": "Coupon code",
+      "apply": "Apply",
+      "remove": "Remove coupon",
+      "checking": "Checking the coupon…",
+      "applied": "{price} off",
+      "hint": "One coupon per order. It doesn’t apply to combos, items already on sale or the delivery fee."
+    },
     "summary": {
       "title": "Order summary",
       "item": "{quantity, number}× {name}",
       "price": "EGP {price, number}",
+      "minusPrice": "-EGP {price, number}",
       "delivery": "Delivery fee",
       "deliveryPending": "Depends on your area",
       "total": "Total",
       "totalBeforeDelivery": "Total before delivery",
       "subtotal": "Subtotal",
+      "discount": "Coupon discount",
       "deliveryLoading": "Calculating the delivery fee…",
       "deliveryNoAddress": "Choose an address",
       "attribution": "© <ors>openrouteservice.org</ors> by HeiGIT | Map data © <osm>OpenStreetMap</osm> contributors"
@@ -372,7 +385,16 @@
         "DELIVERY_FEE_CHANGED": "The delivery fee has changed. Please review the updated total before confirming your order.",
         "DELIVERY_ADDRESS_CHANGED": "Your delivery address has changed. Please review the updated address and delivery fee before confirming your order.",
         "quoteFailed": "We couldn’t get the delivery fee. Check your connection and try again.",
-        "noQuote": "We don’t have the delivery fee for this order yet. Wait for it, or send your earlier order again without changing anything."
+        "noQuote": "We don’t have the delivery fee for this order yet. Wait for it, or send your earlier order again without changing anything.",
+        "ORDER_PRICE_CHANGED": "The prices of your items have changed. Review the new prices before confirming your order.",
+        "COUPON_NOT_AVAILABLE": "This code can’t be used. Check it, or remove it to continue.",
+        "COUPON_ALREADY_USED": "You’ve used this coupon as many times as allowed. Remove it to continue.",
+        "COUPON_MINIMUM_NOT_REACHED": "This coupon needs an order of at least EGP {price, number} before the discount and delivery. Add more items or remove the coupon.",
+        "COUPON_NOT_APPLICABLE": "This coupon doesn’t apply to anything in your order. Remove it to continue.",
+        "COUPON_RATE_LIMITED": "Too many wrong codes. Wait 10 minutes and try again, or remove the coupon.",
+        "COUPON_DISCOUNT_CHANGED": "The coupon discount has changed. Review the new total before confirming your order.",
+        "couponFailed": "We couldn’t check the coupon. Check your connection and try again, or remove it.",
+        "noCoupon": "We haven’t checked your coupon yet. Wait for the discount, or remove the coupon."
       }
     },
     "validation": {
@@ -579,6 +601,8 @@
     "label": "Main navigation",
     "brand": "El Beida Abu Shahd",
     "tagline": "Egyptian restaurant",
+    "home": "Home",
+    "orders": "My orders",
     "menu": "Menu",
     "signIn": "Sign in",
     "account": "My account",
@@ -699,6 +723,7 @@
     "title": "Contact us",
     "description": "Call us or send a WhatsApp message, and we'll reply during opening hours.",
     "phone": "Phone and WhatsApp",
+    "phoneOnly": "Phone",
     "call": "Call us",
     "whatsapp": "WhatsApp",
     "address": "Address",
@@ -711,12 +736,11 @@
   "Footer": {
     "label": "Footer navigation",
     "tagline": "Egyptian street food • Online ordering",
-    "hours": "Every day, 12 PM to 2 AM",
+    "hours": "Every day, {opening} to {closing}",
     "call": "Call us",
     "whatsapp": "Message us on WhatsApp",
     "openMap": "Open our location on the map",
-    "contact": "Contact",
-    "sampleData": "Sample contact details and hours, for preview only"
+    "contact": "Contact"
   },
   "NotFound": {
     "title": "Page not found",
@@ -891,13 +915,18 @@
       "close": "Close menu",
       "nav": {
         "overview": "Overview",
+        "board": "Operations board",
         "orders": "Orders",
         "menu": "Menu management",
         "categories": "Categories",
+        "coupons": "Coupons",
+        "home": "Home page",
         "customers": "Customers",
         "delivery": "Delivery drivers",
         "reports": "Reports",
         "notifications": "Notifications",
+        "staff": "Staff",
+        "activity": "Activity log",
         "settings": "Settings"
       },
       "environment": {
@@ -1026,6 +1055,7 @@
         "Payment": {
           "title": "Amounts and payment",
           "subtotal": "Subtotal",
+          "discount": "Coupon discount <bdi>{code}</bdi>",
           "deliveryFee": "Delivery fee",
           "total": "Total",
           "method": "Payment method",
@@ -1238,6 +1268,29 @@
         "moved": "Category {name} is now in place {place} of {total}",
         "orderError": "We couldn't save the order. Check the list, then try again.",
         "orderConflict": "The saved order changed since you last saw it, so your move wasn't saved. Check the list, then move the category again."
+      },
+      "Status": {
+        "cancel": "Cancel",
+        "off": {
+          "button": "Turn off",
+          "label": "Turn off category {name}",
+          "title": "Turn off {name}?",
+          "text": "Customers won't see the category or its products, and can't order them or add its extras to other products. Any combo on sale with an item from it stops, and the admins get an alert. The availability switch of each product stays as it is, and you can turn the category on at any time.",
+          "confirm": "Turn off category",
+          "done": "{name} is off"
+        },
+        "on": {
+          "button": "Turn on",
+          "label": "Turn on category {name}",
+          "title": "Turn on {name}?",
+          "text": "Customers will see only its published and available products. A combo that stopped because of it doesn't go back on sale by itself: check it and start it from menu management.",
+          "confirm": "Turn on category",
+          "done": "{name} is on"
+        },
+        "noAccess": "You no longer have access. Please sign in again.",
+        "missing": "This category no longer exists.",
+        "conflict": "The category changed since the list was loaded, so its state wasn't changed. Check the list, then try again.",
+        "error": "We couldn't confirm the change. Check the list, then try again."
       },
       "Form": {
         "add": "Add category",
@@ -1454,9 +1507,9 @@
         "upload": "Upload from device",
         "replace": "Replace image",
         "remove": "Remove image",
-        "uploadHint": "JPEG or PNG. It's uploaded when you save the product.",
+        "uploadHint": "JPEG or PNG. It's uploaded when you save.",
         "uploadOff": "Image uploads aren't set up yet. Use a path inside this site.",
-        "waiting": "The chosen image is uploaded when you save, and replaces the typed path.",
+        "waiting": "The chosen image is uploaded when you save, and replaces the current one.",
         "badFile": "We couldn't use this file. Choose a smaller JPEG or PNG."
       },
       "Options": {
@@ -1652,7 +1705,7 @@
         "noCategoryTitle": "There is no combos category",
         "noCategoryText": "Customers see combos in one category of their own. Add a category with the English name Combos on the categories page, then come back.",
         "categoryOffTitle": "The combos category is off",
-        "categoryOffText": "Combos can't be added while it's off. Turning a category on isn't possible from the dashboard yet.",
+        "categoryOffText": "Combos can't be added while it's off. Turn it on from the categories page, then come back here.",
         "openCategories": "Open categories"
       },
       "ComboStop": {
@@ -1952,6 +2005,45 @@
         "error": "We couldn't load the drivers. Please try again."
       }
     },
+    "Overview": {
+      "title": "Overview",
+      "subtitle": "Sales and orders compared with the period before",
+      "fullReport": "Full report",
+      "compared": "{range}, compared with {previous}",
+      "comparedSoFar": "{range} so far, compared with the same part of {previous}",
+      "notAvailable": "Not available yet",
+      "noAverage": "No average",
+      "cards": {
+        "sales": "Sales",
+        "incoming": "Incoming orders",
+        "delivered": "Delivered orders",
+        "average": "Average order value"
+      },
+      "discounts": "Coupon discounts: {amount}",
+      "change": {
+        "up": "Up {percent}% from {previous}",
+        "down": "Down {percent}% from {previous}",
+        "same": "About the same as before: {previous}",
+        "wasZero": "The previous period was zero",
+        "noAverage": "No average in the previous period",
+        "noRecords": "No whole previous period to compare with"
+      },
+      "statuses": {
+        "title": "Incoming orders by status",
+        "description": "Current status of every order created in the period, rejected and cancelled ones too"
+      },
+      "chart": {
+        "title": "Sales by day",
+        "description": "By delivery time, after coupon discounts, without delivery fees",
+        "weekOfDay": "The week of the chosen day, by delivery time, after coupon discounts, without delivery fees",
+        "best": "Best day: {day} with {amount}",
+        "table": "Show the numbers in a table",
+        "day": "Day",
+        "sales": "Sales",
+        "orders": "Delivered orders",
+        "notYet": "Not yet"
+      }
+    },
     "Reports": {
       "title": "Operations and sales reports",
       "export": "Export report",
@@ -1964,7 +2056,7 @@
       },
       "notAvailable": "Not available yet",
       "empty": "No data in this period",
-      "salesNote": "Sales are the items of completed orders without delivery fees, not the cash collected.",
+      "salesNote": "Sales are the items of completed orders after coupon discounts, without delivery fees, not the cash collected.",
       "updatedAt": "Last updated {time}.",
       "orders": "{count, plural, one {# order} other {# orders}}",
       "noDeliveries": {
@@ -1979,11 +2071,12 @@
         "dayOf": "Sales on {range}",
         "weekOf": "Sales, week of {range}",
         "monthOf": "Sales in {range}",
-        "caption": "{currency} · completed only"
+        "caption": "{currency} · completed only",
+        "discounts": "Coupon discounts: {amount}"
       },
       "categories": {
         "title": "Sales by category",
-        "description": "By delivery time",
+        "description": "By delivery time, before coupon discounts",
         "rest": "Other categories"
       },
       "products": {
@@ -2025,7 +2118,9 @@
         "generatedAt": "File created at",
         "sales": "Sales",
         "undated": "Completed orders without a delivery time (not counted)",
-        "amount": "Items without delivery",
+        "amount": "Items after discounts, without delivery",
+        "amountBeforeDiscounts": "Items before coupon discounts",
+        "discounts": "Coupon discounts",
         "orders": "Orders",
         "attempts": "Attempts",
         "deliveredAt": "Delivered at",
@@ -2047,6 +2142,476 @@
         "back": "Back to reports",
         "failed": "We couldn't create the file. Please try again.",
         "noAccess": "Your session ended or you can't export reports. Sign in and try again."
+      }
+    },
+    "Staff": {
+      "title": "Staff",
+      "subtitle": "The restaurant's admin accounts and what each one can do.",
+      "add": "Add staff member",
+      "addText": "Give each person only the role their work needs.",
+      "editTitle": "Edit staff member",
+      "name": "Name",
+      "email": "Email",
+      "phoneNumber": "Phone number",
+      "role": "Role",
+      "status": "Status",
+      "actions": "Actions",
+      "you": "You",
+      "active": "Active",
+      "suspended": "Suspended",
+      "edit": "Edit",
+      "editMember": "Edit {name}",
+      "save": "Save",
+      "cancel": "Cancel",
+      "close": "Close",
+      "chooseRole": "Choose a role",
+      "ownRole": "You can't change your own role. Another owner can.",
+      "permissionsTitle": "This role can use:",
+      "addNote": "Check the email carefully. The account has no password: they make their own from \"Forgot password\" on the sign-in page. Nothing is sent to them now.",
+      "editNote": "Changing the role signs them out on every device.",
+      "added": "Staff member added. Ask them to make a password from the sign-in page.",
+      "saved": "Changes saved.",
+      "empty": "There are no staff members.",
+      "loadError": "Couldn't load the staff. Try again.",
+      "roles": {
+        "admin": "Owner",
+        "manager": "Manager",
+        "cashier": "Cashier",
+        "menu_manager": "Menu manager",
+        "accountant": "Accountant"
+      },
+      "permissions": {
+        "orders": {
+          "view": "Orders and the operations board",
+          "process": "Accept and reject orders, and assign drivers",
+          "cancel": "Cancel an accepted order and close a failed delivery"
+        },
+        "customers": {
+          "manage": "View, edit and suspend customers"
+        },
+        "drivers": {
+          "manage": "View, add and suspend drivers"
+        },
+        "menu": {
+          "manage": "Menu, categories, prices and discounts"
+        },
+        "coupons": {
+          "manage": "Coupons"
+        },
+        "home": {
+          "manage": "Home page content and order"
+        },
+        "reports": {
+          "view": "Overview and reports",
+          "export": "Export reports"
+        },
+        "settings": {
+          "manage": "Restaurant settings"
+        },
+        "staff": {
+          "manage": "Staff and their roles"
+        },
+        "activity": {
+          "view": "The activity log of all staff"
+        }
+      },
+      "suspend": {
+        "button": "Suspend",
+        "label": "Suspend {name}",
+        "title": "Suspend {name}?",
+        "text": "They are signed out on every device and can't sign in until you reactivate the account.",
+        "confirm": "Suspend account",
+        "done": "{name} is suspended"
+      },
+      "reactivate": {
+        "button": "Reactivate",
+        "label": "Reactivate {name}",
+        "title": "Reactivate {name}?",
+        "text": "They can sign in again with the same role and password.",
+        "confirm": "Reactivate account",
+        "done": "{name} is active again"
+      },
+      "validation": {
+        "name": "Enter a name of at least 3 letters",
+        "email": "Enter a valid email",
+        "phoneNumber": "Enter a valid Egyptian mobile number, like 01012345678",
+        "role": "Choose a role"
+      },
+      "problems": {
+        "changed": "This account changed after you opened it, and nothing was saved. Close this window and open it again.",
+        "emailTaken": "An account with this email already exists. A customer or driver account can't become a staff one, so use another email.",
+        "ownAccess": "You can't change your own role or suspend yourself.",
+        "delivery": "This account has an unfinished delivery. Give the order to another driver first.",
+        "missing": "This account no longer exists.",
+        "noAccess": "Your access has ended. Sign in again.",
+        "failed": "We couldn't confirm the save. Check the list, then try again."
+      }
+    },
+    "Coupons": {
+      "title": "Coupons",
+      "subtitle": "Discount codes customers type at checkout",
+      "add": "Add coupon",
+      "editTitle": "Edit coupon",
+      "rules": "The discount doesn't apply to combos, products on sale or delivery fees.",
+      "code": "Code",
+      "discount": "Discount",
+      "period": "Period",
+      "uses": "Uses",
+      "state": "Status",
+      "actions": "Actions",
+      "states": {
+        "ACTIVE": "Active",
+        "UPCOMING": "Upcoming",
+        "EXPIRED": "Expired",
+        "DISABLED": "Off"
+      },
+      "upTo": "Up to {amount}",
+      "from": "For orders from {amount}",
+      "usesCount": "{uses, number}",
+      "usesOf": "{uses, number} of {max, number}",
+      "perCustomer": "Per customer: {max, number}",
+      "edit": "Edit",
+      "editCoupon": "Edit coupon {code}",
+      "type": "Discount type",
+      "types": {
+        "PERCENT": "Percentage",
+        "FIXED": "Fixed amount"
+      },
+      "percent": "Percentage (%)",
+      "amount": "Amount (EGP)",
+      "maxDiscount": "Maximum discount in EGP (optional)",
+      "minimumOrder": "Minimum order in EGP (optional)",
+      "startsOn": "First day",
+      "endsOn": "Last day",
+      "chooseDay": "Choose a day",
+      "maxUses": "Total uses (optional)",
+      "maxUsesPerCustomer": "Uses per customer (optional)",
+      "optionalNote": "Leave an optional field empty for no limit. The last day is included, and the code can't be changed later.",
+      "editNote": "Changes only affect new orders. Earlier orders keep their discount.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "close": "Close",
+      "saved": "Coupon saved",
+      "added": "Coupon added",
+      "loadError": "We couldn't load the coupons.",
+      "empty": "No coupons yet.",
+      "disable": {
+        "button": "Turn off",
+        "label": "Turn off coupon {code}",
+        "title": "Turn off coupon {code}?",
+        "text": "It won't work for any new order. Earlier orders keep their discount.",
+        "confirm": "Turn off coupon",
+        "done": "Coupon {code} is off"
+      },
+      "enable": {
+        "button": "Turn on",
+        "label": "Turn on coupon {code}",
+        "title": "Turn on coupon {code}?",
+        "text": "It will work during its period and within its limits.",
+        "confirm": "Turn on coupon",
+        "done": "Coupon {code} is on"
+      },
+      "validation": {
+        "code": "Use 3 to 20 English letters or digits, without spaces",
+        "type": "Choose the discount type",
+        "value": "Use a whole number above zero, and no more than 100 for a percentage",
+        "maxDiscount": "Use whole pounds above zero, or leave it empty",
+        "minimumOrder": "Use whole pounds above zero, or leave it empty",
+        "startsOn": "Choose the first day",
+        "endsOn": "Choose a last day that isn't before the first one",
+        "maxUses": "Use a whole number above zero, or leave it empty",
+        "maxUsesPerCustomer": "Use a whole number above zero, or leave it empty"
+      },
+      "problems": {
+        "changed": "Someone else changed this coupon. Close this window, review it, then try again.",
+        "codeTaken": "A coupon with this code already exists.",
+        "missing": "This coupon no longer exists.",
+        "noAccess": "Your session ended or you can't manage coupons.",
+        "failed": "We couldn't confirm the save. Check the list before you try again."
+      }
+    },
+    "Activity": {
+      "title": "Activity log",
+      "subtitle": "Who changed what, and when",
+      "historyNote": "Details of menu, settings and account changes start on the day this log was turned on. Before that there are only order and combo events.",
+      "filters": "Activity filters",
+      "clear": "Clear filters",
+      "staff": "Staff member",
+      "allStaff": "All staff",
+      "loadingStaff": "Loading staff…",
+      "unknownStaff": "Unknown account",
+      "staffError": "We couldn't load the staff.",
+      "entity": "Type",
+      "allEntities": "All types",
+      "action": "Action",
+      "allActions": "All actions",
+      "from": "From",
+      "to": "To",
+      "anyDate": "Any day",
+      "showOlder": "Show older",
+      "retry": "Try again",
+      "loadError": "We couldn't load the activity. Please try again.",
+      "emptyTitle": "No activity",
+      "empty": "Every change the staff make will show up here.",
+      "noMatches": "No activity matches these filters.",
+      "open": "Open",
+      "by": "By {name}",
+      "byWithRole": "By {name} · {role}",
+      "automatic": "Automatic",
+      "deletedAccount": "Deleted account",
+      "yes": "Yes",
+      "no": "No",
+      "fieldOfItem": "{field} ({item})",
+      "hiddenChange": "Changed: {field}",
+      "newValue": "{field}: {to}",
+      "removedValue": "{field}: removed, it was {from}",
+      "changedValue": "{field}: from {from} to {to}",
+      "entities": {
+        "PRODUCT": "Product",
+        "COMBO": "Combo",
+        "CATEGORY": "Category",
+        "SETTINGS": "Restaurant settings",
+        "STAFF": "Staff member",
+        "DRIVER": "Driver",
+        "CUSTOMER": "Customer",
+        "ORDER": "Order",
+        "COUPON": "Coupon",
+        "HOME": "Home page"
+      },
+      "actions": {
+        "PRICE_CHANGED": "Price changed",
+        "DISCOUNT_CHANGED": "Discount changed",
+        "CREATED": "Added",
+        "UPDATED": "Edited",
+        "PUBLISHED": "Published",
+        "ARCHIVED": "Archived",
+        "RESTORED": "Restored from the archive",
+        "SUSPENDED": "Account suspended",
+        "REACTIVATED": "Account reactivated",
+        "PRICE_CONFIRMED": "Price confirmed",
+        "REORDERED": "Category order changed",
+        "LINKED_TO_ALL": "Add-on linked to every product",
+        "ORDER_ACCEPTED": "Order accepted",
+        "ORDER_REJECTED": "Order rejected",
+        "ORDER_CANCELLED": "Order cancelled",
+        "ORDER_ASSIGNED": "Driver assigned to order",
+        "ORDER_DRIVER_CHANGED": "Order's driver changed",
+        "ORDER_DELIVERED": "Order delivered",
+        "ORDER_DELIVERY_FAILED": "Order delivery failed",
+        "ORDER_REASSIGNED": "Driver reassigned to order",
+        "ORDER_FAILURE_CLOSED": "Failed delivery closed",
+        "COMBO_STOPPED": "Combo stopped",
+        "COMBO_PARTLY_RECOVERED": "Some combo items are back",
+        "COMBO_READY": "Combo ready to start",
+        "COMBO_REACTIVATED": "Combo started again",
+        "COMBO_KEPT_OFF": "Combo kept off"
+      },
+      "titles": {
+        "CREATED": "{entity} added",
+        "UPDATED": "{entity} edited",
+        "PUBLISHED": "{entity} published",
+        "ARCHIVED": "{entity} archived",
+        "RESTORED": "{entity} restored",
+        "SUSPENDED": "{entity} account suspended",
+        "REACTIVATED": "{entity} account reactivated",
+        "PRICE_CONFIRMED": "{entity} price confirmed",
+        "REORDERED": "Category order changed",
+        "LINKED_TO_ALL": "Add-on linked to every product",
+        "ORDER_ACCEPTED": "Order accepted",
+        "ORDER_REJECTED": "Order rejected",
+        "ORDER_CANCELLED": "Order cancelled",
+        "ORDER_ASSIGNED": "Driver assigned to order",
+        "ORDER_DRIVER_CHANGED": "Order's driver changed",
+        "ORDER_DELIVERED": "Order delivered",
+        "ORDER_DELIVERY_FAILED": "Order delivery failed",
+        "ORDER_REASSIGNED": "Driver reassigned to order",
+        "ORDER_FAILURE_CLOSED": "Failed delivery closed",
+        "COMBO_STOPPED": "Combo stopped",
+        "COMBO_PARTLY_RECOVERED": "Some combo items are back",
+        "COMBO_READY": "Combo ready to start",
+        "COMBO_REACTIVATED": "Combo started again",
+        "COMBO_KEPT_OFF": "Combo kept off",
+        "ORDER_ASSIGNMENT_CANCELLED": "Order's driver assignment cancelled"
+      },
+      "productStatuses": {
+        "DRAFT": "Draft",
+        "PUBLISHED": "Published",
+        "ARCHIVED": "Archived"
+      },
+      "accounts": {
+        "ACTIVE": "Active",
+        "SUSPENDED": "Suspended",
+        "ARCHIVED": "Archived"
+      },
+      "fields": {
+        "name": "Arabic name",
+        "nameEn": "English name",
+        "category": "Category",
+        "comboItems": "Combo items",
+        "missingItems": "Missing items",
+        "price": "Price",
+        "priceVerified": "Price confirmed",
+        "discountPercent": "Discount",
+        "discountStartsAt": "Discount start",
+        "discountEndsAt": "Discount end",
+        "productStatus": "Status",
+        "orderStatus": "Status",
+        "isAvailable": "Available",
+        "isFeatured": "Featured",
+        "isActive": "Active",
+        "linkedProducts": "Number of products",
+        "isOpen": "Restaurant open",
+        "openingTime": "Opening time",
+        "closingTime": "Closing time",
+        "minimumOrderAmount": "Minimum order",
+        "pricePerKm": "Price per kilometer",
+        "minimumDeliveryFee": "Lowest delivery fee",
+        "notifyNewOrders": "New order notifications",
+        "notifyDeliveryOutcome": "Delivery outcome notifications",
+        "role": "Role",
+        "account": "Account",
+        "kind": "Product type",
+        "choices": "Choices",
+        "description": "Description",
+        "image": "Image",
+        "extras": "Extras",
+        "displayOrder": "Order in the menu",
+        "profileName": "Name",
+        "phoneNumber": "Phone number",
+        "contactEmail": "Email",
+        "address": "Address",
+        "location": "Location on the map",
+        "couponPercent": "Coupon percentage",
+        "couponAmount": "Coupon amount",
+        "couponMaxDiscount": "Maximum discount",
+        "couponStartsOn": "First day",
+        "couponEndsOn": "Last day",
+        "couponMaxUses": "Total uses",
+        "couponMaxUsesPerCustomer": "Uses per customer",
+        "homeHero": "Hero",
+        "homeBanners": "Banners",
+        "homeSections": "Order and visibility of the sections"
+      }
+    },
+    "Home": {
+      "title": "Home page",
+      "subtitle": "The hero, banners and section order. What you save shows to customers right away.",
+      "loading": "Loading the home page content…",
+      "save": "Save and publish",
+      "success": "Saved. The home page is updated.",
+      "refreshFailed": "We couldn't load the latest copy. What you typed is still here.",
+      "image": "Image",
+      "alt": "Image description",
+      "altHint": "For people who can't see the image. Say what it shows.",
+      "uploadsOff": "Image uploads aren't set up yet.",
+      "languages": {
+        "ar": "{label} (Arabic)",
+        "en": "{label} (English)"
+      },
+      "validation": {
+        "required": "This field is required.",
+        "invalid": "The text is too long or has characters we can't use.",
+        "image": "Choose an image."
+      },
+      "Hero": {
+        "title": "Hero",
+        "builtIn": "The built-in hero is showing now, with its own texts and image.",
+        "edit": "Edit the hero",
+        "reset": "Back to the built-in one",
+        "resetTitle": "Go back to the built-in hero?",
+        "resetText": "Your texts and image leave this form. Customers see no change until you save.",
+        "keep": "Keep my edits",
+        "eyebrow": "Small line",
+        "description": "Description",
+        "titleHint": "One or two lines.",
+        "target": "The button opens",
+        "missing": "Customers can't open this now, so the button opens the menu.",
+        "builtInImage": "Without a new image, the built-in one shows."
+      },
+      "Banners": {
+        "title": "Banners",
+        "hint": "Up to {max, number} banners. Customers only see the ones that are on.",
+        "add": "Add banner",
+        "empty": "There are no banners.",
+        "order": "Order of the banners",
+        "name": "Banner {number, number}",
+        "active": "Visible to customers",
+        "bannerTitle": "Title",
+        "text": "Text",
+        "textHint": "Don't write a price, it can change in the menu. A coupon code here can be seen by everyone.",
+        "target": "The banner opens",
+        "missing": "Customers can't open this now, so the banner is hidden until it's back.",
+        "remove": "Remove banner",
+        "removeTitle": "Remove this banner?",
+        "removeText": "It leaves this form now, and the page after you save.",
+        "keep": "Keep the banner"
+      },
+      "Sections": {
+        "title": "Page sections",
+        "hint": "The hero is always first, and the link to the full menu always shows. An empty section doesn't show.",
+        "order": "Order of the sections",
+        "hidden": "{name} (hidden)",
+        "names": {
+          "banners": "Banners",
+          "combos": "Combos",
+          "discounts": "Discounts",
+          "categories": "Menu categories",
+          "featured": "Featured picks"
+        }
+      },
+      "Target": {
+        "fullMenu": "The full menu",
+        "missingItem": "Not available now",
+        "groups": {
+          "missing": "Current choice",
+          "menu": "Menu",
+          "categories": "Categories",
+          "products": "Products and combos"
+        }
+      },
+      "Preview": {
+        "title": "Preview before saving",
+        "hint": "Only the hero and the visible banners. The other sections come from the menu.",
+        "language": "Preview language",
+        "ar": "Arabic",
+        "en": "English"
+      },
+      "conflict": {
+        "text": "The home page was changed somewhere else, so yours can't be saved over it. What you typed is still here.",
+        "reload": "Load the latest copy",
+        "confirmTitle": "Discard your changes?",
+        "confirmText": "Loading the latest copy replaces everything you haven't saved.",
+        "confirm": "Discard and load",
+        "cancel": "Keep my changes"
+      },
+      "errors": {
+        "fields": "Some fields need another look.",
+        "invalid": "Some of the details weren't accepted. Check them, then try again.",
+        "missingTarget": "One of the choices is no longer in the menu. Pick another one, then save.",
+        "uploadsOff": "Image uploads aren't set up yet, and nothing was saved.",
+        "imageFailed": "We couldn't upload the image, and nothing was saved. Try again or choose another image.",
+        "failed": "We couldn't save. Please try again.",
+        "unknown": "We couldn't confirm that it was saved. Check your connection and the home page before you try again."
+      },
+      "Problems": {
+        "retry": "Try again",
+        "signIn": "Sign in",
+        "notFound": {
+          "title": "Page not found",
+          "description": "Reload the page and try again."
+        },
+        "signedOut": {
+          "title": "Your session ended",
+          "description": "Sign in again to edit the home page."
+        },
+        "forbidden": {
+          "title": "You can't edit the home page",
+          "description": "This page is only for the owner and the manager."
+        },
+        "failed": {
+          "title": "We couldn't load the home page content",
+          "description": "Check your connection, then try again."
+        }
       }
     },
     "Settings": {

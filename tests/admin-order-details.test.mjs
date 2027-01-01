@@ -150,6 +150,8 @@ test("the full order, field by field", async () => {
             extras: [{ id: "extra-1", nameAr: "طحينة", nameEn: "Tahini", quantityPerItem: 1, unitPrice: "5.00" }],
         }],
         subtotal: "130.00",
+        couponCode: null,
+        discount: "0.00",
         deliveryFee: "34.00",
         total: "164.00",
         paymentMethod: "CASH_ON_DELIVERY",

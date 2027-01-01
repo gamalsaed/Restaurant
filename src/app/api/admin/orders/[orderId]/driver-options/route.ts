@@ -8,10 +8,10 @@ import { handleApiError } from "@/lib/api-error";
 
 type Context = RouteContext<"/api/admin/orders/[orderId]/driver-options">;
 
-// Protected, admins only
+// Protected, staff with orders.process
 
 async function listDrivers({ nextUrl }: NextRequest, { params }: Context) {
-    await requireAdmin();
+    await requireAdmin("orders.process");
 
     const { orderId } = adminOrderParamsSchema.parse(await params);
     const query = driverOptionsQuerySchema.parse(Object.fromEntries(nextUrl.searchParams));

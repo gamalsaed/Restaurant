@@ -4,7 +4,7 @@ import { io } from "next/cache";
 import { headers } from "next/headers";
 import { ApiError } from "@/lib/api-error";
 import { auth } from "@/lib/auth";
-import { isAccountBlocked, isRole, type Role } from "@/lib/permissions";
+import { can, isAccountBlocked, isRole, type Permission, type Role } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 
 async function getActiveUser(requestHeaders: Headers) {
@@ -28,9 +28,10 @@ async function getActiveUser(requestHeaders: Headers) {
         },
     });
     if (!user) throw new ApiError(401, "Unauthorized");
-    if (isAccountBlocked(user) || !isRole(user.role)) throw new ApiError(403, "Forbidden");
+    const { role } = user;
+    if (isAccountBlocked(user) || !isRole(role)) throw new ApiError(403, "Forbidden");
 
-    return user;
+    return { ...user, role };
 }
 
 // Any role can pass, so check the role too when an operation is only for some of them.
@@ -39,8 +40,19 @@ export async function requireUser() {
     return getActiveUser(await headers());
 }
 
-function checkRole<T extends { role: string | null }>(user: T, role: Role) {
+type ActiveUser = Awaited<ReturnType<typeof getActiveUser>>;
+
+function checkRole(user: ActiveUser, role: Role) {
     if (user.role !== role) throw new ApiError(403, "Forbidden");
+
+    return user;
+}
+
+// At least one, so no admin route can forget to say what it needs
+type NeededPermissions = [Permission, ...Permission[]];
+
+function checkPermission(user: ActiveUser, anyOf: NeededPermissions) {
+    if (!can(user.role, ...anyOf)) throw new ApiError(403, "Forbidden");
 
     return user;
 }
@@ -49,12 +61,13 @@ export async function requireCustomer() {
     return checkRole(await requireUser(), "user");
 }
 
-export async function requireAdmin() {
-    return checkRole(await requireUser(), "admin");
+// Staff with one of these permissions. The role is read on every request, so a change counts at once
+export async function requireAdmin(...anyOf: NeededPermissions) {
+    return checkPermission(await requireUser(), anyOf);
 }
 
 // A driver account made without a profile can't be given orders, so it has nothing to open here
-async function checkDriver(user: Awaited<ReturnType<typeof requireUser>>) {
+async function checkDriver(user: ActiveUser) {
     checkRole(user, "driver");
     const profile = await prisma.driverProfile.findUnique({
         where: { userId: user.id },
@@ -70,17 +83,17 @@ export async function requireDriver() {
 }
 
 // For routes that change data. It uses the Bearer token or the cookie, never a mix of the two
-async function requireMutation(role: Role) {
+async function requireMutation(check: (user: ActiveUser) => ActiveUser) {
     const requestHeaders = new Headers(await headers());
 
     if (/^bearer(\s|$)/i.test(requestHeaders.get("authorization") ?? "")) {
         // Better Auth ignores a bad token and tries the cookie, so take the cookie away.
         // Then only a token it has verified can get in
         requestHeaders.delete("cookie");
-        return checkRole(await getActiveUser(requestHeaders), role);
+        return check(await getActiveUser(requestHeaders));
     }
 
-    const user = checkRole(await getActiveUser(requestHeaders), role);
+    const user = check(await getActiveUser(requestHeaders));
 
     // A browser sends the cookie even when another site makes the request, so check who made it
     const origin = requestHeaders.get("origin");
@@ -90,6 +103,8 @@ async function requireMutation(role: Role) {
     return user;
 }
 
-export const requireCustomerMutation = () => requireMutation("user");
-export const requireAdminMutation = () => requireMutation("admin");
-export const requireDriverMutation = async () => checkDriver(await requireMutation("driver"));
+export const requireCustomerMutation = () => requireMutation((user) => checkRole(user, "user"));
+export const requireAdminMutation = (...anyOf: NeededPermissions) =>
+    requireMutation((user) => checkPermission(user, anyOf));
+export const requireDriverMutation = async () =>
+    checkDriver(await requireMutation((user) => checkRole(user, "driver")));

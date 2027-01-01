@@ -12,6 +12,7 @@ export type OrderDetailsProps = RestaurantFormat & {
   userId: string;
   // Order.id from the URL, not checked yet
   orderId: string;
+  canCancel: boolean;
 };
 
 export type OrderSectionProps = RestaurantFormat & {

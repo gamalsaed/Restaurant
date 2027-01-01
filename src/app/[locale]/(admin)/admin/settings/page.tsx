@@ -33,7 +33,7 @@ export default function SettingsPage() {
 }
 
 async function Settings() {
-  const { id } = await getAdmin();
+  const { id } = await getAdmin("settings.manage");
   const [defaults, zones] = await Promise.all([getRestaurantSettings(), getActiveDeliveryZones()]);
   // Only to read. A zone without a usable border covers nothing, so it isn't listed
   const delivery = {

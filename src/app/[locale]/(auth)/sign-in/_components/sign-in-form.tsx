@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -35,8 +35,8 @@ export default function LoginForm() {
                     {t("customerAccount")}
                 </span>
 
-                <CardTitle className="text-3xl font-bold md:text-5xl">
-                    {t("signIn.title")}
+                <CardTitle className="text-[28px] leading-10.25 font-black md:text-[40px] md:leading-14.5">
+                    <h1>{t("signIn.title")}</h1>
                 </CardTitle>
 
                 <CardDescription className="text-base md:text-lg">
@@ -95,15 +95,11 @@ export default function LoginForm() {
             </CardContent>
 
             <div className="flex flex-wrap items-center gap-2 md:gap-6">
-                <Link href="/forget-password">
-                    <Button type="button" variant="link">
-                        {t("signIn.forgotPassword")}
-                    </Button>
+                <Link href="/forget-password" className={buttonVariants({ variant: "link", className: "self-start" })}>
+                    {t("signIn.forgotPassword")}
                 </Link>
-                <Link href="/sign-up" >
-                    <Button type="button" variant="link">
-                        {t("signIn.createAccount")}
-                    </Button>
+                <Link href="/sign-up" className={buttonVariants({ variant: "link", className: "self-start" })}>
+                    {t("signIn.createAccount")}
                 </Link>
             </div>
 

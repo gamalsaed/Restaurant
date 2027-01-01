@@ -28,6 +28,8 @@ export const maxImageBytes = 4 * 1024 * 1024;
 export const maxImageSide = 4000;
 // The most a stored photo needs. The browser shrinks to this too, so the upload is small
 export const photoSize = { width: 1200, height: 1600 };
+// The home page shows its pictures across the screen
+export const homePhotoSize = { width: 1920, height: 1920 };
 
 // JPEG, then PNG
 const signatures = [

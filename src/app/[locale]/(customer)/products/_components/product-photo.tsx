@@ -27,7 +27,7 @@ export function ProductPhoto({
       <div
         className={cn(
           "relative",
-          isOverlay ? "h-25 md:h-80 lg:h-107.5" : "h-44 md:h-80 xl:h-110",
+          isOverlay ? "h-44 sm:h-56 md:h-80 lg:h-107.5" : "h-56 md:h-80 xl:h-110",
         )}
       >
         {imageUrl && imageUrl !== brokenUrl ? (

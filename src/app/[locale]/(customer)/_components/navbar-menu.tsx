@@ -1,6 +1,6 @@
 "use client";
 
-import { Globe, LogIn, Menu, User, Utensils } from "lucide-react";
+import { Globe, LogIn, Menu, ReceiptText, User, Utensils } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +22,7 @@ export function NavbarMenu() {
     const links = session
         ? [
               { href: "/menu", label: t("menu"), Icon: Utensils },
+              { href: "/account/orders", label: t("orders"), Icon: ReceiptText },
               { href: "/account", label: t("account"), Icon: User },
           ]
         : [
@@ -45,7 +46,7 @@ export function NavbarMenu() {
                 <Menu aria-hidden="true" className="size-5" />
             </DropdownMenuTrigger>
 
-            <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuContent align="end" className="customer-theme w-48">
                 {links.map(({ href, label, Icon }) => (
                     <DropdownMenuItem key={href} render={<Link href={href} />} className="min-h-11 gap-2 font-bold">
                         <Icon aria-hidden="true" />

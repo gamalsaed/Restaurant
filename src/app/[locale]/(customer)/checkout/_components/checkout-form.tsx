@@ -17,8 +17,9 @@ import { OptionLabel } from "@/shared/components/option-label";
 import { useDeliveryQuote } from "../_hooks/use-delivery-quote";
 import { createCheckoutSchema } from "../_schema/checkout.schema";
 import type { CheckoutFormProps } from "../_types/checkout.types";
-import { getFormValues } from "../_utils/checkout";
+import { getFormValues, getOrderTotal } from "../_utils/checkout";
 import { PlaceOrderError } from "../_utils/place-order.utils";
+import { CouponCard } from "./coupon-card";
 import { OrderSummary } from "./order-summary";
 import { PlaceOrderErrorAlert } from "./place-order-error";
 
@@ -35,6 +36,7 @@ export function CheckoutForm({
   userId,
   canRecover = false,
   lines,
+  coupon,
   addresses,
   refusedProblem,
   onSubmit,
@@ -76,7 +78,10 @@ export function CheckoutForm({
       ? "DELIVERY_ADDRESS_CHANGED"
       : isAwaitingQuote
         ? "noQuote"
-        : undefined;
+        : // The customer expects the discount, so the order waits for it or for the code to be removed
+          coupon?.code && !coupon.discount
+          ? "noCoupon"
+          : undefined;
   const isDisabled = isBlocked || (!!blockedBy && !canRecover);
 
   function reviewAddress() {
@@ -95,6 +100,11 @@ export function CheckoutForm({
         onSubmit(values, {
           expectedDeliveryFee: quote?.deliveryFee,
           expectedAddressVersion: reviewed?.version,
+          expectedSubtotal: getOrderTotal(lines, null).toFixed(2),
+          // In the order of the cart. A cart with an item that has no line can't be sent
+          expectedLineTotals: lines.map(({ total }) => total.toFixed(2)),
+          couponCode: coupon?.code,
+          expectedDiscount: coupon?.discount,
           blockedBy,
         });
       })}
@@ -102,7 +112,7 @@ export function CheckoutForm({
     >
       <div className="flex min-w-0 flex-col gap-4.5">
         <Card className="gap-3.5 p-4 md:p-5.5">
-          <h2 id="address-title" className="text-[21px] leading-7.5 font-bold">
+          <h2 id="address-title" className="text-[21px] leading-7.5 font-black">
             {t("address.title")}
           </h2>
 
@@ -169,7 +179,7 @@ export function CheckoutForm({
         </Card>
 
         <Card className="gap-3.5 p-4 md:p-5.5">
-          <h2 className="text-[21px] leading-7.5 font-bold">{t("payment.title")}</h2>
+          <h2 className="text-[21px] leading-7.5 font-black">{t("payment.title")}</h2>
           {/* Cash is the only way to pay for now, so there is nothing to pick */}
           <p className="flex min-h-11 items-center gap-2 rounded-lg bg-background px-3 font-bold">
             <Banknote aria-hidden="true" className="size-4.5 text-success" />
@@ -177,11 +187,14 @@ export function CheckoutForm({
           </p>
           <p className="text-xs text-muted-foreground">{t("payment.hint")}</p>
         </Card>
+
+        {coupon && <CouponCard coupon={coupon} isDisabled={isPending} />}
       </div>
 
       <div className="flex flex-col gap-3.5">
         <OrderSummary
           lines={lines}
+          discount={coupon?.discount}
           delivery={{
             quote,
             isLoading: isFetching && !quote,
@@ -207,7 +220,7 @@ export function CheckoutForm({
             </div>
           )}
           {children}
-          <Button type="submit" loading={isPending} disabled={isDisabled} className="w-full">
+          <Button type="submit" loading={isPending} disabled={isDisabled} size="lg" className="w-full font-extrabold">
             {t(isPending ? "sending" : "confirm")}
             {!isPending && <ArrowLeft aria-hidden="true" className="size-4.5 ltr:rotate-180" />}
           </Button>

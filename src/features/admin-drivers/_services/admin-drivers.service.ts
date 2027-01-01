@@ -1,7 +1,9 @@
 import "server-only";
 
 import { generateId } from "better-auth";
+import { getDriverCode } from "@/app/[locale]/(admin)/admin/orders/[orderId]/_utils/driver-dialog.utils";
 import {
+  accountAuditActions,
   accountStateSelect,
   getAccountData,
   getAccountState,
@@ -26,6 +28,8 @@ import type { DeliveryAttemptStatus } from "@/generated/prisma/enums";
 import { auth } from "@/lib/auth";
 import { withActiveBan, withoutActiveBan } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
+import { getChanges, saveAuditEvent } from "@/shared/_services/audit.service";
+import type { AuditActor } from "@/shared/_types/admin-activity.types";
 import { ConflictError, ServiceError } from "@/shared/_utils/service-error.utils";
 import type {
   AdminDriver,
@@ -232,7 +236,7 @@ async function assertNotTaken(email: string, username: string) {
 }
 
 // Makes a sign-in account, so check requireAdminMutation before calling it
-export async function createDriver(data: CreateDriverData): Promise<CreatedDriver> {
+export async function createDriver(admin: AuditActor, data: CreateDriverData): Promise<CreatedDriver> {
   const { name, email, phoneNumber } = data;
   // The username plugin saves and looks up usernames in lower case
   const username = data.username.toLowerCase();
@@ -243,27 +247,36 @@ export async function createDriver(data: CreateDriverData): Promise<CreatedDrive
   const password = await (await auth.$context).password.hash(data.password);
   const id = generateId();
 
-  // One nested write is one transaction: the user, the password and the profile are saved together
-  // or not at all. Better Auth's createUser saves them one by one, and can't make the profile.
+  // The user, the password, the profile and the history are saved together or not at all.
+  // Better Auth's createUser saves them one by one, and can't make the profile.
   // No session is made, so the admin stays signed in
   try {
-    const user = await prisma.user.create({
-      data: {
-        id,
-        name,
-        email,
-        username,
-        displayUsername: data.username,
-        phoneNumber,
-        role: "driver",
-        accounts: {
-          create: { id: generateId(), accountId: id, providerId: "credential", password },
+    const profile = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          id,
+          name,
+          email,
+          username,
+          displayUsername: data.username,
+          phoneNumber,
+          role: "driver",
+          accounts: {
+            create: { id: generateId(), accountId: id, providerId: "credential", password },
+          },
+          driverProfile: { create: {} },
         },
-        driverProfile: { create: {} },
-      },
-      select: { driverProfile: { select: { number: true, createdAt: true } } },
+        select: { driverProfile: { select: { number: true, createdAt: true } } },
+      });
+      const created = user.driverProfile!;
+      await saveAuditEvent(tx, admin, {
+        action: "CREATED",
+        entity: "DRIVER",
+        id,
+        name: getDriverCode(created.number),
+      });
+      return created;
     });
-    const profile = user.driverProfile!;
 
     return {
       id,
@@ -331,7 +344,12 @@ async function lockDriver(tx: Prisma.TransactionClient, driverId: string) {
   // Read after the locks, so nothing decided with it can be out of date
   const driver = await tx.driverProfile.findFirst({
     where: driverWithId(driverId),
-    select: { updatedAt: true, user: { select: { ...accountStateSelect, role: true } } },
+    select: {
+      number: true,
+      isAvailable: true,
+      updatedAt: true,
+      user: { select: { ...accountStateSelect, role: true, name: true, phoneNumber: true } },
+    },
   });
   if (!driver) throw driverNotFound();
   return driver;
@@ -346,6 +364,7 @@ const countActiveDeliveries = (tx: Prisma.TransactionClient, driverId: string) =
 // Only the name and the phone. Deliveries point at the account, and sessions stay open.
 // Check requireAdminMutation before calling it
 export async function updateAdminDriver(
+  admin: AuditActor,
   driverId: string,
   { expected, name, phoneNumber }: UpdateAdminDriver,
 ): Promise<UpdatedDriver> {
@@ -363,6 +382,17 @@ export async function updateAdminDriver(
         data: { name, phoneNumber },
         select: { id: true, name: true, phoneNumber: true, ...accountStateSelect },
       });
+      await saveAuditEvent(tx, admin, {
+        action: "UPDATED",
+        entity: "DRIVER",
+        id: driverId,
+        name: getDriverCode(driver.number),
+        // The history only says that they changed
+        changes: getChanges(
+          { profileName: driver.user.name, phoneNumber: driver.user.phoneNumber },
+          { profileName: updated.name, phoneNumber: updated.phoneNumber },
+        ),
+      });
       return {
         id: updated.id,
         name: updated.name,
@@ -378,13 +408,14 @@ export async function updateAdminDriver(
 // deleted but the sessions: the profile, the switch and the deliveries stay as they are.
 // Check requireAdminMutation before calling it
 export async function changeDriverAccount(
+  admin: AuditActor,
   driverId: string,
   change: AccountChange,
 ): Promise<ChangedAccount> {
   return prisma.$transaction(
     async (tx) => {
       // A new sign-in and a new assignment wait here too
-      const { user } = await lockDriver(tx, driverId);
+      const { number, user } = await lockDriver(tx, driverId);
       if (user.role !== "driver") {
         throw new ConflictError("DRIVER_NOT_MANAGEABLE", "This account can't be managed here");
       }
@@ -409,6 +440,14 @@ export async function changeDriverAccount(
       await tx.session.deleteMany({ where: { userId: driverId } });
 
       const { accountStatus, version } = getAccountState(updated);
+      // Without the reason, it can say something private
+      await saveAuditEvent(tx, admin, {
+        action: accountAuditActions[change.action],
+        entity: "DRIVER",
+        id: driverId,
+        name: getDriverCode(number),
+        changes: getChanges({ account: current.accountStatus }, { account: accountStatus }),
+      });
       return { id: updated.id, accountStatus, version };
     },
     { isolationLevel: "ReadCommitted" },
@@ -416,8 +455,10 @@ export async function changeDriverAccount(
 }
 
 // The driver's switch, turned by an admin or by the driver. An order already in hand stays with them.
-// Check requireAdminMutation before calling it, or requireDriverMutation and pass that driver's own id
+// Check requireAdminMutation before calling it, or requireDriverMutation and pass that driver's own id.
+// Without an admin it's the driver's own switch, and that isn't kept in the staff's history
 export async function updateDriverAvailability(
+  admin: AuditActor | null,
   driverId: string,
   { isAvailable, expected }: UpdateDriverAvailability,
 ): Promise<ChangedDriverAvailability> {
@@ -434,6 +475,18 @@ export async function updateDriverAvailability(
         data: { isAvailable },
         select: { isAvailable: true, updatedAt: true },
       });
+      if (admin) {
+        await saveAuditEvent(tx, admin, {
+          action: "UPDATED",
+          entity: "DRIVER",
+          id: driverId,
+          name: getDriverCode(driver.number),
+          changes: getChanges(
+            { isAvailable: driver.isAvailable },
+            { isAvailable: updated.isAvailable },
+          ),
+        });
+      }
       return {
         id: driverId,
         isAvailable: updated.isAvailable,

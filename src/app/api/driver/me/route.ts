@@ -4,9 +4,9 @@ import { privateResponse } from "@/lib/private-response";
 import { getDriverAccount } from "@/shared/_services/driver-orders.service";
 
 // Protected, drivers only
-export function GET() {
+export async function GET() {
+  await connection();
   return privateResponse(async () => {
-    await connection();
     const { id } = await requireDriver();
     return Response.json(await getDriverAccount(id));
   });

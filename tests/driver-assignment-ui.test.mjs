@@ -70,7 +70,7 @@ const pageOf = (data, more = {}) => ({ success: true, data, pagination: { page: 
 
 const order = (data) => ({
     id: "order-1", number: 1042, status: "IN_PROGRESS", createdAt: "2026-06-27T11:26:00.000Z", updatedAt: "2026-06-27T11:26:00.000Z", deliveredAt: null,
-    customer: { name: "نور", phone: "01012345678" }, deliveryAddress: null, items: [], subtotal: "130.00", deliveryFee: "34.00", total: "164.00",
+    customer: { name: "نور", phone: "01012345678" }, deliveryAddress: null, items: [], subtotal: "130.00", couponCode: null, discount: "0.00", deliveryFee: "34.00", total: "164.00",
     paymentMethod: "CASH_ON_DELIVERY", paymentStatus: "UNPAID", driver: null, deliveryAttempts: [], events: [], ...data,
 });
 const ids = { userId: "admin-1", orderId: "order-1" };
@@ -246,7 +246,7 @@ test("assigning blocks every other action on the same order until the new order 
     await wait();
     // The page's buttons all look at this one key
     assert.deepEqual([pending("order-1"), pending("order-2"), client.getQueryData(detailKey).data.status], [1, 0, "IN_PROGRESS"]);
-    const html = intl("en", h(QueryClientProvider, { client }, h(NuqsTestingAdapter, {}, h(OrderDetails, { ...ids, timeZone: "UTC", currency: "EGP" }))));
+    const html = intl("en", h(QueryClientProvider, { client }, h(NuqsTestingAdapter, {}, h(OrderDetails, { ...ids, timeZone: "UTC", currency: "EGP", canCancel: true }))));
     assert.deepEqual(buttons(html), ["Assign driver", "Cancel order"]);
     for (const button of html.match(/<button.*?<\/button>/g)) assert.match(button, /disabled/);
     finishGet(Response.json({ success: true, data: order({ status: "OUT_FOR_DELIVERY" }) }));
@@ -300,7 +300,7 @@ test("a 404 can be the driver, so the order decides what the page shows", async 
     assert.equal(client.getQueryState(detailKey).status, "success");
     await failWith(missing, missing);
     assert.equal(client.getQueryState(detailKey).error.cause, 404);
-    const html = getText(intl("en", h(QueryClientProvider, { client }, h(NuqsTestingAdapter, {}, h(OrderDetails, { ...ids, timeZone: "UTC", currency: "EGP" })))));
+    const html = getText(intl("en", h(QueryClientProvider, { client }, h(NuqsTestingAdapter, {}, h(OrderDetails, { ...ids, timeZone: "UTC", currency: "EGP", canCancel: true })))));
     assert.ok(html.includes("Order not found") && !html.includes("Assign driver") && !html.includes("01012345678"));
 });
 
@@ -359,7 +359,7 @@ test("the real API, from choosing a driver to the new page", async () => {
         await prisma.driverProfile.create({ data: { userId: id } });
         return id;
     };
-    const show = (real) => intl("en", h(QueryClientProvider, { client }, h(NuqsTestingAdapter, {}, h(OrderDetails, { ...real, timeZone: "UTC", currency: "EGP" }))));
+    const show = (real) => intl("en", h(QueryClientProvider, { client }, h(NuqsTestingAdapter, {}, h(OrderDetails, { ...real, timeZone: "UTC", currency: "EGP", canCancel: true }))));
     const [first, second] = [await addDriver("Karim Hassan"), await addDriver("Saif Hisham")];
     const failure = { create: { attemptNumber: 1, driverId: first, assignedById: admin.id, status: "FAILED", failureReason: "NO_ANSWER" } };
 
@@ -487,7 +487,7 @@ test("the activity tells a driver change from trying again after a failure", () 
     for (const locale of ["en", "ar"]) {
         const { actions } = messages(locale).Admin.Orders.Details.Activity;
         setOrder({ ...onTheWay, events: [moved("e1", "FAILED_DELIVERY"), moved("e2", "OUT_FOR_DELIVERY")] });
-        const text = getText(intl(locale, h(QueryClientProvider, { client }, h(NuqsTestingAdapter, {}, h(OrderDetails, { ...ids, timeZone: "UTC", currency: "EGP" })))));
+        const text = getText(intl(locale, h(QueryClientProvider, { client }, h(NuqsTestingAdapter, {}, h(OrderDetails, { ...ids, timeZone: "UTC", currency: "EGP", canCancel: true })))));
         assert.ok(text.indexOf(actions.REASSIGNED) >= 0 && text.indexOf(actions.DRIVER_CHANGED) > text.indexOf(actions.REASSIGNED), locale);
     }
 });

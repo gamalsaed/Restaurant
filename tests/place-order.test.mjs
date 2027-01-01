@@ -80,7 +80,7 @@ test("an order is saved with its prices, address, items, extras, event and notif
     const saved = await readOrder(data.id);
     assert.deepEqual(data, {
         id: saved.id, number: saved.number, status: "PENDING", paymentMethod: "CASH_ON_DELIVERY", paymentStatus: "UNPAID",
-        subtotal: "646.00", deliveryFee: "20.00", total: "666.00", createdAt: saved.createdAt.toISOString(), replayed: false,
+        subtotal: "646.00", couponCode: null, discount: "0.00", deliveryFee: "20.00", total: "666.00", createdAt: saved.createdAt.toISOString(), replayed: false,
     });
     assert.ok(Math.abs(saved.createdAt.getTime() - start) < 10_000);
 

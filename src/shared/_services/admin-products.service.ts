@@ -5,6 +5,7 @@ import { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
 import { hasOwnPrice, type AdminProductsQuery, type NewProduct, type ProductChanges } from "../_schemas/admin-products.schema";
 import { applyDiscount } from "@/app/[locale]/(customer)/products/_utils/product.utils";
+import type { ActivityValues, AuditActor } from "../_types/admin-activity.types";
 import type {
   AdminProduct,
   AdminProductDetails,
@@ -15,6 +16,7 @@ import { toSlug } from "../_utils/category-slug.utils";
 import { combosSlug } from "../_utils/combo.utils";
 import { ConflictError, ServiceError } from "../_utils/service-error.utils";
 import { extraSelect, getNewPrice, hasPrice, saveChoices, saveExtras, toExtra } from "./admin-product-options.service";
+import { getChanges, saveAuditEvent } from "./audit.service";
 import { syncCombos } from "./combo-stop.service";
 import {
   checkComboComponents,
@@ -137,7 +139,8 @@ const typeFilters = {
   discounts: { discountPercent: { not: null } },
 } satisfies Record<NonNullable<AdminProductsQuery["type"]>, Prisma.ProductWhereInput>;
 
-// The switch alone isn't enough for a combo on sale: it can be stopped, or miss an item without a recorded stop.
+// The switch alone isn't enough for a product on sale: its category can be off.
+// A combo can also be stopped, or miss an item without a recorded stop.
 // Only reads, so filtering the list never stops a combo or sends an alert
 async function filterAvailability(
   db: Transaction,
@@ -152,7 +155,7 @@ async function filterAvailability(
   const brokenIds = combos.filter(({ comboItems }) => getMissingComponents(comboItems).length > 0).map(({ id }) => id);
   const isOffSale: Prisma.ProductWhereInput = {
     status: "PUBLISHED",
-    OR: [{ comboStop: { not: null } }, ...(brokenIds.length > 0 ? [{ id: { in: brokenIds } }] : [])],
+    OR: [{ category: { isActive: false } }, { comboStop: { not: null } }, ...(brokenIds.length > 0 ? [{ id: { in: brokenIds } }] : [])],
   };
   return {
     AND: [where, availability === "available" ? { isAvailable: true, NOT: isOffSale } : { OR: [{ isAvailable: false }, isOffSale] }],
@@ -224,13 +227,81 @@ async function openProduct(tx: Transaction, id: string, updatedAt: Date) {
     throw new ConflictError("PRODUCT_CHANGED", "Product was changed by someone else");
   }
   await syncCombos(tx, id);
-  return product;
+  // Its real place, so the history can tell if it moved
+  const places = await getPlaces(tx, [product]);
+  return { ...product, displayOrder: places.get(id) ?? product.displayOrder };
+}
+
+// What the activity page says about a product. Long texts and lists are only compared
+const getAuditValues = (product: DetailsRow): ActivityValues => ({
+  name: product.nameAr,
+  nameEn: product.nameEn,
+  category: product.category.nameAr,
+  kind: getKind(product),
+  price: product.basePrice?.toFixed(2) ?? null,
+  priceVerified: product.priceVerified,
+  discountPercent: product.discountPercent,
+  discountStartsAt: product.discountStartsAt?.toISOString() ?? null,
+  discountEndsAt: product.discountEndsAt?.toISOString() ?? null,
+  productStatus: product.status,
+  isAvailable: product.isAvailable,
+  isFeatured: product.isFeatured,
+  comboItems:
+    product.comboItems
+      .map(({ product: { nameAr }, variant, quantity }) => `${quantity}× ${nameAr}${variant ? ` (${variant.nameAr})` : ""}`)
+      .join("، ") || null,
+  choices: JSON.stringify(product.variants.map(({ id, nameAr, nameEn }) => [id, nameAr, nameEn])),
+  description: JSON.stringify([product.descriptionAr, product.descriptionEn]),
+  image: product.imageUrl,
+  extras: product.allowedExtras.map(({ extra }) => extra.id).join(),
+  displayOrder: product.displayOrder,
+});
+
+function getChoiceChanges(before: DetailsRow["variants"], after: DetailsRow["variants"]) {
+  const ids = [...new Set([...before, ...after].map(({ id }) => id))];
+  return ids.flatMap((id) => {
+    const [old, now] = [before, after].map((choices) => choices.find((choice) => choice.id === id));
+    const { nameAr, nameEn } = (now ?? old)!;
+    const getValues = (choice = old): ActivityValues => ({
+      price: choice?.price?.toFixed(2) ?? null,
+      // For a choice that came or went the price says enough
+      ...(old && now && { priceVerified: choice!.priceVerified, isAvailable: choice!.isAvailable }),
+    });
+    return getChanges(old ? getValues(old) : {}, now ? getValues(now) : { price: null }, { nameAr, nameEn });
+  });
+}
+
+type ProductAction = "CREATED" | "UPDATED" | "PUBLISHED" | "ARCHIVED" | "PRICE_CONFIRMED";
+
+function saveProductEvent(
+  tx: Transaction,
+  actor: AuditActor,
+  action: ProductAction,
+  before: DetailsRow | null,
+  after: DetailsRow,
+) {
+  return saveAuditEvent(tx, actor, {
+    action,
+    entity: getKind(after) === "COMBO" ? "COMBO" : "PRODUCT",
+    id: after.id,
+    name: after.nameAr,
+    changes: [
+      ...getChanges(before && getAuditValues(before), getAuditValues(after)),
+      ...getChoiceChanges(before?.variants ?? [], after.variants),
+    ],
+  });
 }
 
 // Ends every change: the combos that have this product may have to stop now
-async function closeProduct(tx: Transaction, id: string) {
+async function closeProduct(tx: Transaction, saved: DetailsRow, actor: AuditActor, action: ProductAction) {
+  const { id } = saved;
   await syncCombos(tx, id);
-  return toDetails(tx, await tx.product.findUniqueOrThrow({ where: { id }, select: detailsSelect }));
+  const product = await tx.product.findUniqueOrThrow({ where: { id }, select: detailsSelect });
+  const details = await toDetails(tx, product);
+  // An archived product has no place, that isn't a move
+  const displayOrder = action === "ARCHIVED" ? saved.displayOrder : details.displayOrder;
+  await saveProductEvent(tx, actor, action, saved, { ...product, displayOrder });
+  return details;
 }
 
 // Many choices are many small steps, and the database can be far away
@@ -285,6 +356,7 @@ const noDiscount = () => new ConflictError("DISCOUNT_NOT_ALLOWED", "A combo can'
 
 // A draft, unless the admin asked to publish it in the same step. Then it's both or nothing
 export async function createProduct(
+  actor: AuditActor,
   { kind, basePrice, confirmedPrice, categoryId, variants, extraIds, comboItems, comboTotal, displayOrder: place, ...data }: NewProduct,
   { isPublished = false } = {},
 ): Promise<AdminProductDetails> {
@@ -317,7 +389,9 @@ export async function createProduct(
       const product = await tx.product.findUniqueOrThrow({ where: { id }, select: detailsSelect });
       checkDiscountedPrices(product);
       if (comboTotal !== undefined && kind === "COMBO") checkComboTotal(product.comboItems, comboTotal);
-      return toDetails(tx, isPublished ? await publish(tx, product) : product);
+      const created = isPublished ? await publish(tx, product) : product;
+      await saveProductEvent(tx, actor, "CREATED", null, created);
+      return toDetails(tx, created);
     }, longTransaction);
   const saveWithCode = () => save(`${name || "product"}-${crypto.randomUUID().slice(0, 8)}`);
 
@@ -429,17 +503,22 @@ async function saveChanges(
 }
 
 export async function updateProduct(
+  actor: AuditActor,
   id: string,
   { updatedAt, ...changes }: ProductChanges & { updatedAt: Date },
 ): Promise<AdminProductDetails> {
   return prisma.$transaction(async (tx) => {
     const saved = await openProduct(tx, id, updatedAt);
     await saveChanges(tx, saved, changes);
-    return closeProduct(tx, id);
+    return closeProduct(tx, saved, actor, "UPDATED");
   }, longTransaction);
 }
 
-export async function verifyProductPrice(id: string, updatedAt: Date): Promise<AdminProductDetails> {
+export async function verifyProductPrice(
+  actor: AuditActor,
+  id: string,
+  updatedAt: Date,
+): Promise<AdminProductDetails> {
   return prisma.$transaction(async (tx) => {
     const saved = await openProduct(tx, id, updatedAt);
     if (!hasAllPrices(saved)) {
@@ -454,13 +533,14 @@ export async function verifyProductPrice(id: string, updatedAt: Date): Promise<A
     }
     const data = { ...(!hasChoices && { priceVerified: true }), updatedAt: getNewDate(saved.updatedAt) };
     await tx.product.update({ where: { id }, data });
-    return closeProduct(tx, id);
+    return closeProduct(tx, saved, actor, "PRICE_CONFIRMED");
   }, longTransaction);
 }
 
 // With changes, saving them and publishing are one step. A product that is already published only saves them,
 // so an old price nobody confirmed doesn't block an edit that has nothing to do with it
 export async function publishProduct(
+  actor: AuditActor,
   id: string,
   updatedAt: Date,
   changes?: ProductChanges,
@@ -469,12 +549,16 @@ export async function publishProduct(
     const saved = await openProduct(tx, id, updatedAt);
     const product = changes ? await saveChanges(tx, saved, changes) : saved;
     if (!changes || product.status !== "PUBLISHED") await publish(tx, product);
-    return closeProduct(tx, id);
+    return closeProduct(tx, saved, actor, saved.status === "PUBLISHED" ? "UPDATED" : "PUBLISHED");
   }, longTransaction);
 }
 
 // Nothing is deleted. Orders keep their own copy, and products that offer it as an extra stop showing it
-export async function archiveProduct(id: string, updatedAt: Date): Promise<AdminProductDetails> {
+export async function archiveProduct(
+  actor: AuditActor,
+  id: string,
+  updatedAt: Date,
+): Promise<AdminProductDetails> {
   return prisma.$transaction(async (tx) => {
     const saved = await openProduct(tx, id, updatedAt);
     const combo = await tx.comboItem.findFirst({
@@ -485,6 +569,6 @@ export async function archiveProduct(id: string, updatedAt: Date): Promise<Admin
 
     const data = { status: "ARCHIVED", updatedAt: getNewDate(saved.updatedAt) } as const;
     await tx.product.update({ where: { id }, data });
-    return closeProduct(tx, id);
+    return closeProduct(tx, saved, actor, "ARCHIVED");
   }, longTransaction);
 }

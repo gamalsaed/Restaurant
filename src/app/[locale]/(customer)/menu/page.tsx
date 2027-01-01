@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { CartBar } from "../cart/_components/cart-bar";
 import { ProductOverlay } from "../products/_components/product-overlay";
 import { getMenu } from "../products/_services/product.service";
 import { EmptyMenu } from "./_components/empty-menu";
@@ -23,6 +24,7 @@ export default async function MenuPage() {
                 <MenuSection products={products} categories={categories} />
             )}
             <ProductOverlay products={products} categories={categories} />
+            {products.length > 0 && <CartBar products={products} />}
         </>
     );
 }

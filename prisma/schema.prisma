@@ -51,6 +51,7 @@ model User {
   orderEvents        OrderEvent[]      @relation("OrderEventActor")
   notifications      Notification[]    @relation("NotificationRecipient")
   comboEvents        ComboEvent[]
+  auditEvents        AuditEvent[]
 
   @@index([phoneNumber])
   @@map("user")
@@ -317,9 +318,16 @@ model Order {
   status        OrderStatus   @default(PENDING)
   paymentMethod PaymentMethod @default(CASH_ON_DELIVERY)
   paymentStatus PaymentStatus @default(UNPAID)
+  // The food before the coupon. total = subtotal - discount + deliveryFee
   subtotal      Decimal       @db.Decimal(12, 2)
   deliveryFee   Decimal       @db.Decimal(12, 2)
   total         Decimal       @db.Decimal(12, 2)
+  // The order itself is the use of the coupon, see src/shared/_services/coupon.service.ts.
+  // The code and the amount stay as they were, whatever happens to the coupon later
+  couponId      String?
+  coupon        Coupon?       @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  couponCode    String?
+  discount      Decimal       @default(0) @db.Decimal(12, 2)
   // Same customer + same submit key must never create a second order.
   submissionKey String
   deliveredAt   DateTime?
@@ -335,6 +343,39 @@ model Order {
   @@index([customerId, createdAt])
   @@index([status, createdAt])
   @@index([deliveredAt])
+  @@index([couponId, customerId])
+}
+
+// ---------- Coupons ----------
+
+enum CouponType {
+  PERCENT
+  FIXED
+}
+
+// A code the customer types at checkout. Never deleted, only turned off, because orders point to it.
+// The database also checks the values, with constraints added by hand in the coupons migration.
+model Coupon {
+  id                 String     @id @default(cuid())
+  // English capitals and digits. It can't be changed later
+  code               String     @unique
+  type               CouponType
+  // 1 to 100 for PERCENT, whole pounds for FIXED
+  value              Int
+  // Whole pounds. The first one is only for PERCENT
+  maxDiscount        Int?
+  minimumOrder       Int?
+  // Whole days in the restaurant's timezone, both included
+  startsOn           DateTime   @db.Date
+  endsOn             DateTime   @db.Date
+  // Null means no limit
+  maxUses            Int?
+  maxUsesPerCustomer Int?
+  isActive           Boolean    @default(true)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  orders Order[]
 }
 
 // Snapshot: editing/deleting a saved Address must not change an existing order.
@@ -478,6 +519,7 @@ model OrderEvent {
   notifications Notification[]
 
   @@index([orderId, createdAt])
+  @@index([createdAt])
 }
 
 // BLOCKED: an item is missing. READY: all of them are back and an admin has to decide.
@@ -530,6 +572,56 @@ model ComboEvent {
   notifications Notification[]
 
   @@index([comboId, id])
+  @@index([createdAt])
+}
+
+enum AuditAction {
+  CREATED
+  UPDATED
+  PUBLISHED
+  ARCHIVED
+  RESTORED
+  SUSPENDED
+  REACTIVATED
+  PRICE_CONFIRMED
+  REORDERED
+  // An add-on was added to every product at once
+  LINKED_TO_ALL
+}
+
+enum AuditEntity {
+  PRODUCT
+  COMBO
+  CATEGORY
+  SETTINGS
+  STAFF
+  DRIVER
+  CUSTOMER
+  COUPON
+  HOME
+}
+
+// What staff changed in the admin pages. Orders, and combos that stopped or started, have events of their own
+// above and aren't saved here again. Rows are only added, and saved together with the change itself.
+model AuditEvent {
+  id         Int         @id @default(autoincrement())
+  actorId    String?
+  actor      User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  // As they were then, so the history still reads right after the account changes or goes
+  actorName  String
+  actorRole  String
+  action     AuditAction
+  entity     AuditEntity
+  // No relation on purpose, the history outlives what it is about. Null when it's about all of them
+  entityId   String?
+  // A customer or a driver is only their number, like CUS-001
+  entityName String?
+  // Only the fields listed in admin-activity.schema.ts, and private ones without their values
+  changes    Json        @default("[]")
+  createdAt  DateTime    @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
 }
 
 // Text is built in the UI from type + event, in the reader's language.
@@ -590,6 +682,16 @@ model RestaurantSettings {
   notifyNewOrders       Boolean  @default(true)
   notifyDeliveryOutcome Boolean  @default(true)
   updatedAt             DateTime @updatedAt
+}
+
+// What the owner wrote for the home page. No row means the page shows its built-in texts and order.
+// Prices and products never live here, they always come from the menu
+model HomeContent {
+  // Only one row, the database refuses any other
+  id        String   @id @default("home")
+  // Follows homeContentSchema in home-content.schema.ts, checked on every save and read
+  content   Json
+  updatedAt DateTime @updatedAt
 }
 
 model DeliveryZone {

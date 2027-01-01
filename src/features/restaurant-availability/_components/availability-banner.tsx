@@ -2,6 +2,7 @@
 
 import { Clock, TriangleAlert } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
+import { clockToDate } from "@/shared/_utils/clock.utils";
 import { useRestaurantAvailability } from "../_hooks/use-restaurant-availability";
 import { RetryButton } from "./ordering-notice";
 
@@ -10,15 +11,8 @@ export function AvailabilityBanner() {
   const format = useFormatter();
   const { status, openingTime, closingTime } = useRestaurantAvailability();
 
-  // The times are already the restaurant's, so they are read and written as UTC to stay as they are
-  const toClock = (time: string) => {
-    const [hours, minutes] = time.split(":").map(Number);
-    return format.dateTime(new Date(Date.UTC(2000, 0, 1, hours, minutes)), {
-      hour: "numeric",
-      minute: "2-digit",
-      timeZone: "UTC",
-    });
-  };
+  const toClock = (time: string) =>
+    format.dateTime(clockToDate(time), { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
   const Icon = status === "closed" ? Clock : TriangleAlert;
 
   return (

@@ -8,14 +8,14 @@ import type { AdminProductResponse } from "@/shared/_types/admin-products.types"
 
 type Context = RouteContext<"/api/admin/products/[productId]/verify-price">;
 
-// Protected, admins only
+// Protected, staff with menu.manage
 
 async function verifyPrice(request: Request, { params }: Context) {
-    await requireAdminMutation();
+    const admin = await requireAdminMutation("menu.manage");
     const { productId } = productParamsSchema.parse(await params);
     const { updatedAt } = productVersionSchema.parse(await readJsonBody(request));
 
-    const body: AdminProductResponse = { success: true, data: await verifyProductPrice(productId, updatedAt) };
+    const body: AdminProductResponse = { success: true, data: await verifyProductPrice(admin, productId, updatedAt) };
     // The customer menu has this tag, products included
     revalidateTag("categories", { expire: 0 });
     return Response.json(body);

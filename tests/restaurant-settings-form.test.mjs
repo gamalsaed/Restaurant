@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { after, afterEach, beforeEach, test } from "node:test";
-import { environmentManager, MutationObserver, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { environmentManager, MutationObserver, notifyManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NextIntlClientProvider } from "next-intl";
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
@@ -86,7 +86,6 @@ after(async () => {
     if (hadMapKey) process.env.NEXT_PUBLIC_MAPTILER_API_KEY = savedMapKey;
     else delete process.env.NEXT_PUBLIC_MAPTILER_API_KEY;
     await stop({ $disconnect() {} });
-    for (const name of ["window", "HTMLIFrameElement", "IS_REACT_ACT_ENVIRONMENT"]) delete globalThis[name];
 });
 
 test("the form opens with what is saved, or with the database's defaults", () => {
@@ -349,6 +348,9 @@ test("the map opens on Alexandria only while no place is picked", () => {
 
 // The hook inside a real form, in a tree that draws nothing
 async function openLocation(t, opened = configured) {
+    const globals = ["window", "HTMLIFrameElement", "IS_REACT_ACT_ENVIRONMENT"].map(
+        (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)],
+    );
     globalThis.window = globalThis;
     globalThis.HTMLIFrameElement = class {};
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -363,15 +365,25 @@ async function openLocation(t, opened = configured) {
     }
     const node = { nodeType: 1, tagName: "DIV", nodeName: "DIV", namespaceURI: "http://www.w3.org/1999/xhtml", addEventListener() {} };
     const root = createRoot(Object.assign(node, { ownerDocument: { ...node, nodeType: 9 } }));
+    t.after(async () => {
+        try {
+            await act(async () => root.unmount());
+            await client.cancelQueries();
+            // Let queued query notifications finish while React still has window.
+            await new Promise((resolve) => notifyManager.schedule(resolve));
+        } finally {
+            for (const [key, original] of globals) {
+                if (original) Object.defineProperty(globalThis, key, original);
+                else delete globalThis[key];
+            }
+        }
+    });
     await act(async () =>
         root.render(
             h(NextIntlClientProvider, { locale: "en", messages: catalog("en"), timeZone: "UTC" },
                 h(QueryClientProvider, { client }, h(Form))),
         ),
     );
-    // The window globals stay until the file ends. React reads them, and it can still have work
-    // queued after a test is over
-    t.after(() => act(async () => root.unmount()));
     return {
         get location() {
             return current.location;

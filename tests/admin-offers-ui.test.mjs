@@ -26,6 +26,7 @@ const { getChanges, getFormValues, getRequired, hasInput, toProductsQuery } = aw
 const { categoriesOptions } = await load("app/[locale]/(admin)/admin/categories/_hooks/use-categories.ts");
 const { buildProductSchema } = await load("shared/_schemas/admin-products.schema.ts");
 const { NotificationItem } = await load("features/notifications/_components/notification-item.tsx");
+const { ComboCard } = await load("app/[locale]/(customer)/(home)/_components/combo-card.tsx");
 const { ComboContents } = await load("app/[locale]/(customer)/products/_components/combo-contents.tsx");
 const { getComboSaving } = await load("app/[locale]/(customer)/products/_utils/product.utils.ts");
 
@@ -365,4 +366,11 @@ test("the customer sees what is in the combo, and a saving that is true now", ()
     for (const text of ["In this combo", "2 × Rice", "1 × Juice", "Large"]) assert.ok(html.includes(text), text);
     assert.ok(render(h(ComboContents, { product: sold }), "ar").includes("الكومبو فيه"));
     assert.equal(render(h(ComboContents, { product: { ...sold, comboItems: [] } })), "");
+});
+
+test("a combo without a photo gets a picture of its own on the home page, not an empty space", () => {
+    const combo = { ...sold, slug: "combo", nameAr: "كومبو", nameEn: "Combo", descriptionAr: null, descriptionEn: null, pricingType: "FIXED", priceVerified: true, variants: [], extras: [], discountStartsAt: null, discountEndsAt: null };
+    const card = (imageUrl) => render(h(ComboCard, { product: { ...combo, imageUrl } }));
+    assert.ok(card(null).includes("lucide-utensils-crossed") && !card(null).includes("<img"));
+    assert.ok(card("/images/combo.jpg").includes('src="/images/combo.jpg"') && !card("/images/combo.jpg").includes("lucide-utensils-crossed"));
 });

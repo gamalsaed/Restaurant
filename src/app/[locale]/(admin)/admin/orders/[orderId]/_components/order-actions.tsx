@@ -24,6 +24,7 @@ import { OrderActionSuccess } from "./order-action-success";
 export function OrderActions({
   userId,
   order,
+  canCancel,
   backHref,
   onRefresh,
   isRefreshing,
@@ -43,7 +44,7 @@ export function OrderActions({
   const boxRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLElement>(null);
 
-  const actions = getOrderActions(order);
+  const actions = getOrderActions(order, canCancel);
   const saved = result && request && request.action !== "accept" ? { result, request } : null;
   const latestAttemptId = order.deliveryAttempts.at(-1)?.id;
   const isStillPossible = (name: OrderActionName) =>

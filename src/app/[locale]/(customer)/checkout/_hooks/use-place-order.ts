@@ -33,6 +33,7 @@ import {
   hasEarlierAttempt,
   hasSubmission,
   isAddressProblem,
+  isCouponProblem,
   isRefused,
   isSameCart,
   isUnsuccessful,
@@ -41,6 +42,7 @@ import {
   PlaceOrderError,
   reserveSubmission,
 } from "../_utils/place-order.utils";
+import { getCouponKey } from "./use-coupon";
 import { getQuoteKey } from "./use-delivery-quote";
 
 type PlaceOrderOptions = {
@@ -54,6 +56,8 @@ type PlaceOrderOptions = {
   onPlaced?: (order: PlacedOrder, isCartCleared: boolean) => void;
   // Says why a new order would be refused right now
   checkRestaurant?: () => Promise<OrderingRefusal | undefined>;
+  // The menu on the screen has old prices
+  reloadPrices?: () => void;
 };
 
 // One submission from this checkout, and the customer who sent it. Never saved or sent anywhere
@@ -66,7 +70,7 @@ const getConfirmationPath = (orderId: string) =>
 
 export const placeOrderOptions = (
   client: QueryClient,
-  { userId, getLatestItems, removeItems, onPlaced, checkRestaurant }: PlaceOrderOptions,
+  { userId, getLatestItems, removeItems, onPlaced, checkRestaurant, reloadPrices }: PlaceOrderOptions,
 ) => {
   // The saved key goes away together with the items, so they are removed only once,
   // even when two tabs get the answer. The order is safe by now, so nothing here may fail it
@@ -92,10 +96,12 @@ export const placeOrderOptions = (
     mutationFn: async (variables: PlaceOrderVariables): Promise<PlaceOrderResult> => {
       const { values, items, isConfirmed, blockedBy } = variables;
       const { expectedDeliveryFee, expectedAddressVersion } = variables;
+      const { expectedSubtotal, expectedLineTotals, couponCode, expectedDiscount } = variables;
       if (!userId) throw new PlaceOrderError("signedOut");
       if (!canOrderSafely()) throw new PlaceOrderError("unsupported");
 
-      const request = buildOrderRequest(values, items);
+      // The same cart with another coupon is another order
+      const request = { ...buildOrderRequest(values, items), couponCode };
       const fingerprint = await getFingerprint(request);
 
       // Only a new order is stopped here. One that was sent before may already be saved,
@@ -103,7 +109,7 @@ export const placeOrderOptions = (
       if ((checkRestaurant || blockedBy) && !hasEarlierAttempt(userId, fingerprint)) {
         const refusal = await checkRestaurant?.();
         if (refusal) throw new PlaceOrderError(refusal);
-        // Nothing new goes out before the customer has seen the address and its fee
+        // Nothing new goes out before the customer has seen the address, its fee and the discount
         if (blockedBy) throw new PlaceOrderError(blockedBy);
       }
 
@@ -124,6 +130,9 @@ export const placeOrderOptions = (
             submissionKey,
             expectedDeliveryFee,
             expectedAddressVersion,
+            expectedSubtotal,
+            expectedLineTotals,
+            expectedDiscount,
             ...request,
           });
           return { order, submissionKey };
@@ -166,11 +175,19 @@ export const placeOrderOptions = (
         // Reset and not only invalidated, so the old fee leaves the screen while the new one loads
         client.resetQueries({ queryKey: getQuoteKey(userId) });
       }
+      if (problem === "ORDER_PRICE_CHANGED") reloadPrices?.();
+      if (problem === "ORDER_PRICE_CHANGED" || isCouponProblem(problem)) {
+        client.resetQueries({ queryKey: getCouponKey(userId) });
+      }
     },
   });
 };
 
-export function usePlaceOrder(userId: string | undefined, getLatestItems: () => CartItem[]) {
+export function usePlaceOrder(
+  userId: string | undefined,
+  getLatestItems: () => CartItem[],
+  onPlaced?: () => void,
+) {
   const t = useTranslations("CheckoutPage");
   const tStatus = useTranslations("OrderStatus");
   const client = useQueryClient();
@@ -265,7 +282,10 @@ export function usePlaceOrder(userId: string | undefined, getLatestItems: () => 
       userId,
       getLatestItems,
       removeItems,
+      onPlaced,
       checkRestaurant: () => getRefusalNow(client),
+      // The products come with the page, so this asks the server for them again
+      reloadPrices: () => router.refresh(),
     }),
   );
   const mutationKey = getMutationKey(userId);

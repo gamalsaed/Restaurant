@@ -34,7 +34,7 @@ export default function DriverPage({
 }
 
 async function Driver({ driverId }: { driverId: string }) {
-  const { id } = await getAdmin();
+  const { id } = await getAdmin("drivers.manage");
   const { timeZone, currency } = await getRestaurantSettings();
   return (
     <DriverDetails

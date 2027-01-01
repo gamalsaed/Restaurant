@@ -67,7 +67,7 @@ test("legacy orders support null address, no items, incomplete history and decim
     });
     assert.deepEqual((await read(row.id)).body, { success: true, data: {
         id: row.id, number: row.number, status: "DELIVERED", deliveredAt: deliveredAt.toISOString(),
-        subtotal: "17.35", deliveryFee: "0.75", total: "18.10", paymentMethod: "CASH_ON_DELIVERY",
+        subtotal: "17.35", couponCode: null, discount: "0.00", deliveryFee: "0.75", total: "18.10", paymentMethod: "CASH_ON_DELIVERY",
         paymentStatus: "UNPAID", createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(),
         deliveryAddress: null, items: [], statusHistory: [],
     } });
@@ -117,7 +117,7 @@ test("real checkout and admin acceptance keep immutable snapshots and the existi
     assert.deepEqual(await counts(), before);
     assert.deepEqual(Object.keys(data).sort(), [
         "id","number","status","createdAt","updatedAt","deliveredAt","paymentMethod","paymentStatus","subtotal",
-        "deliveryFee","total","deliveryAddress","items","statusHistory",
+        "couponCode","discount","deliveryFee","total","deliveryAddress","items","statusHistory",
     ].sort());
     assert.deepEqual(data.deliveryAddress, {
         formattedAddress: "12 Test Street", buildingNumber: "12", floor: "3", apartment: null,

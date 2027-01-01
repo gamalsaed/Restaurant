@@ -57,9 +57,12 @@ export type CustomerOrderStateDetails =
 
 export type CustomerOrderDetails = Pick<
   Order,
-  "id" | "number" | "status" | "paymentMethod" | "paymentStatus"
+  "id" | "number" | "status" | "paymentMethod" | "paymentStatus" | "couponCode"
 > & {
+  // The food before the coupon
   subtotal: string;
+  // "0.00" without a coupon
+  discount: string;
   deliveryFee: string;
   total: string;
   createdAt: string;

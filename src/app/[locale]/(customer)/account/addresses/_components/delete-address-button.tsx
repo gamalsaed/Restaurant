@@ -40,7 +40,7 @@ export function DeleteAddressButton({ id, label }: DeleteAddressButtonProps) {
         <Trash2 aria-hidden="true" />
       </AlertDialogTrigger>
 
-      <AlertDialogContent>
+      <AlertDialogContent className="customer-theme">
         <AlertDialogHeader>
           <AlertDialogTitle>{t("deleteOf", { label })}</AlertDialogTitle>
           <AlertDialogDescription>{t("deleteDescription")}</AlertDialogDescription>

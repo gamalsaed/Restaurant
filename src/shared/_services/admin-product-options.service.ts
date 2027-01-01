@@ -3,8 +3,10 @@ import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
 import { maxExtras, type SentChoice } from "../_schemas/admin-products.schema";
+import type { AuditActor } from "../_types/admin-activity.types";
 import type { AdminProductExtra } from "../_types/admin-products.types";
 import { ConflictError, ServiceError } from "../_utils/service-error.utils";
+import { getChanges, saveAuditEvent } from "./audit.service";
 import { lockProducts } from "./product-order.service";
 
 type Transaction = Prisma.TransactionClient;
@@ -180,7 +182,7 @@ export async function saveExtras(tx: Transaction, productId: string, ids: string
 
 // Offers the add-on with every product that doesn't have it yet, last in its list.
 // Only the products there are now, a later one picks its own. Check requireAdmin before calling it
-export async function linkExtraToAll(extraId: string, exceptId?: string) {
+export async function linkExtraToAll(actor: AuditActor, extraId: string, exceptId?: string) {
   return prisma.$transaction(
     async (tx) => {
       await lockProducts(tx);
@@ -212,6 +214,15 @@ export async function linkExtraToAll(extraId: string, exceptId?: string) {
       });
       // A form opened before this has an old list of add-ons, so it must not save over it
       await tx.product.updateMany({ where: { id: { in: ids } }, data: { updatedAt: new Date() } });
+      if (count > 0) {
+        await saveAuditEvent(tx, actor, {
+          action: "LINKED_TO_ALL",
+          entity: "PRODUCT",
+          id: extraId,
+          name: extra.nameAr,
+          changes: getChanges(null, { linkedProducts: count }),
+        });
+      }
       return count;
     },
     { timeout: 15_000 },

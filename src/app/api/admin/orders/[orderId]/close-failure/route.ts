@@ -8,10 +8,10 @@ import { handleApiError } from "@/lib/api-error";
 
 type Context = RouteContext<"/api/admin/orders/[orderId]/close-failure">;
 
-// Protected, admins only
+// Protected, staff with orders.cancel
 
 async function runCloseDeliveryFailure(request: Request, { params }: Context) {
-    const { id: adminId } = await requireAdminMutation();
+    const { id: adminId } = await requireAdminMutation("orders.cancel");
 
     const { orderId } = adminOrderParamsSchema.parse(await params);
     const { reason } = orderReasonSchema.parse(await readJsonBody(request));

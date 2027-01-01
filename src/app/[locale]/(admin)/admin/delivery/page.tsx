@@ -41,12 +41,12 @@ export default async function DeliveryPage() {
 }
 
 async function AddDriver() {
-  const { id } = await getAdmin();
+  const { id } = await getAdmin("drivers.manage");
   return <CreateDriverDialog userId={id} />;
 }
 
 async function Drivers() {
-  const { id } = await getAdmin();
+  const { id } = await getAdmin("drivers.manage");
   const { timeZone } = await getRestaurantSettings();
   return <DriversManagement userId={id} timeZone={timeZone} />;
 }

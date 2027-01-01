@@ -50,13 +50,15 @@ export function AccountNav() {
       collapsible="none"
       className="h-auto w-full shrink-0 border-b [--sidebar-accent-foreground:var(--primary-hover)] [--sidebar-accent:var(--cream)] [--sidebar-border:var(--border)] [--sidebar-foreground:var(--primary-hover)] [--sidebar-primary-foreground:var(--primary-hover)] [--sidebar-primary:var(--error-surface)] [--sidebar:var(--card)] md:w-64 md:border-b-0 md:border-s lg:w-79"
     >
-      <SidebarGroup className="gap-2 p-3 md:py-10">
-        <nav aria-label={t("nav.label")}>
-          <SidebarMenu className="gap-2">
+      {/* One row that scrolls sideways on phones, so the page itself starts near the top */}
+      <SidebarGroup className="gap-2 p-3 [scrollbar-width:none] max-md:flex-row max-md:overflow-x-auto md:py-10">
+        <nav aria-label={t("nav.label")} className="max-md:shrink-0">
+          <SidebarMenu className="gap-2 max-md:flex-row">
             {links.map(({ href, label }) => (
               <SidebarMenuItem key={href}>
                 <SidebarMenuButton
                   isActive={isCurrent(href)}
+                  className="font-bold max-md:w-auto max-md:px-4 max-md:whitespace-nowrap"
                   render={
                     <Link
                       href={href}
@@ -70,12 +72,16 @@ export function AccountNav() {
             ))}
           </SidebarMenu>
         </nav>
-        <SidebarSeparator className="mx-0" />
+        <SidebarSeparator className="mx-0 max-md:hidden" />
         <Button variant="outline" loading={isPending} disabled={isPending} onClick={() => signOut()}>
           {t("signOut")}
         </Button>
-        <ErrorBox error={error?.message} />
       </SidebarGroup>
+      {error && (
+        <div className="px-3 pb-3">
+          <ErrorBox error={error.message} />
+        </div>
+      )}
     </Sidebar>
   );
 }

@@ -23,7 +23,7 @@ export default function NewProductPage() {
 }
 
 async function NewProduct() {
-  const { id } = await getAdmin();
+  const { id } = await getAdmin("menu.manage");
   const { currency } = await getRestaurantSettings();
   return <ProductEditor userId={id} currency={currency} combosCategory={await getCombosCategory()} />;
 }

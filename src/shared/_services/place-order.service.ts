@@ -8,9 +8,9 @@ import {
 import type { DeliveryQuote } from "@/features/delivery-pricing/_types/delivery-pricing.types";
 import { isQuoteCurrent } from "@/features/delivery-pricing/_utils/delivery-pricing.utils";
 import { Prisma } from "@/generated/prisma/client";
-import { activeWithRole, isAccountBlocked } from "@/lib/permissions";
+import { activeStaffWith, isAccountBlocked } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
-import type { CheckoutItem } from "../_types/checkout.types";
+import type { CheckoutItem, CheckoutPrices } from "../_types/checkout.types";
 import type { PlacedOrder, PlaceOrderRequest } from "../_types/place-order.types";
 import {
   CheckoutError,
@@ -24,6 +24,7 @@ import {
   parseCheckoutInput,
   validateAndPriceCheckout,
 } from "./checkout.service";
+import { lockCoupon, requireCoupon } from "./coupon.service";
 import { getOpenRestaurant } from "./open-restaurant.service";
 
 const orderSelect = {
@@ -33,6 +34,8 @@ const orderSelect = {
   paymentMethod: true,
   paymentStatus: true,
   subtotal: true,
+  couponCode: true,
+  discount: true,
   deliveryFee: true,
   total: true,
   createdAt: true,
@@ -43,6 +46,7 @@ type OrderRow = Prisma.OrderGetPayload<{ select: typeof orderSelect }>;
 const toPlacedOrder = (order: OrderRow, replayed: boolean): PlacedOrder => ({
   ...order,
   subtotal: order.subtotal.toFixed(2),
+  discount: order.discount.toFixed(2),
   deliveryFee: order.deliveryFee.toFixed(2),
   total: order.total.toFixed(2),
   createdAt: order.createdAt.toISOString(),
@@ -98,9 +102,10 @@ const toOrderItem = (item: CheckoutItem) => ({
   },
 });
 
+// Whoever works on orders
 async function notifyAdmins(tx: Prisma.TransactionClient, eventId: string) {
   const admins = await tx.user.findMany({
-    where: activeWithRole("admin"),
+    where: activeStaffWith("orders.view"),
     select: { id: true },
   });
   await tx.notification.createMany({
@@ -108,15 +113,42 @@ async function notifyAdmins(tx: Prisma.TransactionClient, eventId: string) {
   });
 }
 
+// The customer agreed to the amounts on the screen, so other ones are never charged silently
+function requireSeenPrices(
+  { items, subtotal, discount }: CheckoutPrices,
+  { expectedSubtotal, expectedLineTotals, couponCode, expectedDiscount }: PlaceOrderRequest,
+) {
+  const isNewSubtotal =
+    expectedSubtotal !== undefined && !new Prisma.Decimal(subtotal).equals(expectedSubtotal);
+  const isNewLineTotal =
+    expectedLineTotals !== undefined &&
+    (expectedLineTotals.length !== items.length ||
+      items.some(({ lineTotal }, index) => !new Prisma.Decimal(lineTotal).equals(expectedLineTotals[index])));
+  if (isNewSubtotal || isNewLineTotal) {
+    throw new ConflictError("ORDER_PRICE_CHANGED", "The prices have changed");
+  }
+  // Saying nothing is only fine without a coupon, as before coupons
+  const wasDiscountSeen =
+    expectedDiscount === undefined
+      ? couponCode === undefined
+      : new Prisma.Decimal(discount).equals(expectedDiscount);
+  if (!wasDiscountSeen) {
+    throw new ConflictError("COUPON_DISCOUNT_CHANGED", "The coupon discount has changed");
+  }
+}
+
 // Everything about a new order that doesn't need the routing provider.
 // Outside a transaction the lock ends at once, then this only reads
 async function checkOrder(
   db: Prisma.TransactionClient,
-  { customerId, input, expectedAddressVersion }: PlaceOrderRequest,
+  request: PlaceOrderRequest,
   quote?: DeliveryQuote,
 ) {
+  const { customerId, input, expectedAddressVersion, couponCode } = request;
   await lockActiveCustomer(db, customerId);
   const { minimumOrderAmount, notifyNewOrders } = await getOpenRestaurant(db);
+  const coupon =
+    couponCode === undefined ? undefined : await requireCoupon(customerId, couponCode, db);
   // The one the customer looked at, and the one the fee was worked out for
   const addressVersions = [expectedAddressVersion, quote?.addressVersion].filter(
     (version): version is string => version !== undefined,
@@ -124,9 +156,11 @@ async function checkOrder(
   const checkout = await validateAndPriceCheckout({ customerId, input }, db, {
     deliveryFee: quote?.deliveryFee,
     addressVersions,
+    coupon,
   });
+  requireSeenPrices(checkout, request);
 
-  // Only the food counts, a far address doesn't help to reach it
+  // Only the food counts, before the coupon. A far address doesn't help to reach it
   if (minimumOrderAmount.greaterThan(checkout.subtotal)) {
     throw new CheckoutError(
       "MINIMUM_ORDER_NOT_REACHED",
@@ -135,7 +169,7 @@ async function checkOrder(
     );
   }
 
-  return { notifyNewOrders, checkout };
+  return { notifyNewOrders, checkout, coupon };
 }
 
 // The fee was worked out before the transaction. It has to fit what is saved now,
@@ -168,12 +202,13 @@ async function createOrder(
   addressId: string,
   quote: DeliveryQuote,
 ): Promise<PlacedOrder> {
-  const { customerId, submissionKey } = request;
+  const { customerId, submissionKey, couponCode } = request;
   // A change of the prices or the opening state now waits until this order is saved
   await tx.$queryRaw`SELECT "id" FROM "RestaurantSettings" WHERE "id" = 'restaurant' FOR SHARE`;
   // Locked before it is read, so what gets checked is what gets saved
   await lockCustomerAddress(tx, customerId, addressId);
-  const { notifyNewOrders, checkout } = await checkOrder(tx, request, quote);
+  if (couponCode !== undefined) await lockCoupon(tx, couponCode);
+  const { notifyNewOrders, checkout, coupon } = await checkOrder(tx, request, quote);
   await requireReviewedQuote(tx, request, addressId, quote);
 
   const { deliveryAddress, zone, items } = checkout;
@@ -186,6 +221,9 @@ async function createOrder(
       paymentMethod: checkout.paymentMethod,
       paymentStatus: "UNPAID",
       subtotal: checkout.subtotal,
+      couponId: coupon?.id,
+      couponCode: coupon?.code,
+      discount: checkout.discount,
       deliveryFee: checkout.deliveryFee,
       total: checkout.total,
       submissionKey,

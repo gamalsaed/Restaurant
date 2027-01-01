@@ -17,6 +17,8 @@ const orderSelect = {
   paymentMethod: true,
   paymentStatus: true,
   subtotal: true,
+  couponCode: true,
+  discount: true,
   deliveryFee: true,
   total: true,
   createdAt: true,
@@ -148,6 +150,7 @@ function toOrderDetails({
   return {
     ...order,
     subtotal: order.subtotal.toFixed(2),
+    discount: order.discount.toFixed(2),
     deliveryFee: order.deliveryFee.toFixed(2),
     total: order.total.toFixed(2),
     createdAt: order.createdAt.toISOString(),

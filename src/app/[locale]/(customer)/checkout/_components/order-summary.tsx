@@ -8,7 +8,7 @@ import { getOrderTotal } from "../_utils/checkout";
 import { getProblem, isRetryableQuote } from "../_utils/place-order.utils";
 import { PlaceOrderErrorAlert } from "./place-order-error";
 
-export function OrderSummary({ lines, delivery, children }: OrderSummaryProps) {
+export function OrderSummary({ lines, discount = "0", delivery, children }: OrderSummaryProps) {
   const t = useTranslations("CheckoutPage.summary");
   const tError = useTranslations("ErrorPage");
   const tAvailability = useTranslations("RestaurantAvailability");
@@ -16,10 +16,11 @@ export function OrderSummary({ lines, delivery, children }: OrderSummaryProps) {
 
   // Only for the screen. The server works out what is charged
   const fee = quote ? Number(quote.deliveryFee) : null;
+  const couponDiscount = Number(discount);
 
   return (
     <Card className="gap-3 p-4 md:p-5.5">
-      <h2 className="text-[21px] leading-7.5 font-bold">{t("title")}</h2>
+      <h2 className="text-[21px] leading-7.5 font-black">{t("title")}</h2>
       <dl className="flex flex-col gap-3">
         {lines.map(({ id, name, quantity, total }) => (
           <div key={id} className="flex justify-between gap-4">
@@ -29,12 +30,20 @@ export function OrderSummary({ lines, delivery, children }: OrderSummaryProps) {
             </dd>
           </div>
         ))}
-        {/* Without a fee the line at the bottom is already the subtotal */}
-        {fee !== null && (
+        {/* Without a fee and a coupon the line at the bottom is already the subtotal */}
+        {(fee !== null || couponDiscount > 0) && (
           <div className="flex justify-between gap-4">
             <dt className="text-muted-foreground">{t("subtotal")}</dt>
             <dd className="shrink-0 font-bold">
               {t("price", { price: getOrderTotal(lines, null) })}
+            </dd>
+          </div>
+        )}
+        {couponDiscount > 0 && (
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">{t("discount")}</dt>
+            <dd className="shrink-0 font-bold text-success">
+              <bdi>{t("minusPrice", { price: couponDiscount })}</bdi>
             </dd>
           </div>
         )}
@@ -54,10 +63,10 @@ export function OrderSummary({ lines, delivery, children }: OrderSummaryProps) {
           </dd>
         </div>
         <Separator />
-        <div className="flex justify-between gap-4 font-bold">
+        <div className="flex justify-between gap-4 text-lg leading-7 font-black">
           <dt>{t(fee === null ? "totalBeforeDelivery" : "total")}</dt>
-          <dd className="shrink-0 text-secondary-foreground">
-            {t("price", { price: getOrderTotal(lines, fee) })}
+          <dd className="shrink-0 text-primary">
+            {t("price", { price: getOrderTotal(lines, fee) - couponDiscount })}
           </dd>
         </div>
       </dl>

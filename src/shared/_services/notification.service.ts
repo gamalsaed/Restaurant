@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 import { type ComboAction, Prisma } from "@/generated/prisma/client";
+import { can, type Role } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 import type { MissingComponent } from "../_types/admin-products.types";
 import type {
@@ -86,16 +87,19 @@ const deliveryOutcomes = (adminId: string) =>
     event: { order: { customerId: { not: adminId } } },
   }) satisfies Prisma.NotificationWhereInput;
 
+// From requireAdmin, never from the request
+type Admin = { id: string; role: Role };
+
 // What the page knows how to show. An app from before one of these doesn't get it or count it
 type AdminFeed = { withCombos: boolean; withOutcomes: boolean };
 
-const forAdmin = (adminId: string, { withCombos, withOutcomes }: AdminFeed) =>
+// By what the role may see now, so older ones are hidden after a change of role. Prisma finds nothing for an empty OR
+const forAdmin = ({ id, role }: Admin, { withCombos, withOutcomes }: AdminFeed) =>
   ({
-    recipientId: adminId,
+    recipientId: id,
     OR: [
-      newOrders(adminId),
-      ...(withOutcomes ? [deliveryOutcomes(adminId)] : []),
-      ...(withCombos ? [{ comboEventId: { not: null } }] : []),
+      ...(can(role, "orders.view") ? [newOrders(id), ...(withOutcomes ? [deliveryOutcomes(id)] : [])] : []),
+      ...(withCombos && can(role, "menu.manage") ? [{ comboEventId: { not: null } }] : []),
     ],
   }) satisfies Prisma.NotificationWhereInput;
 
@@ -151,11 +155,11 @@ function getRecovery(event: SavedEvent, before: unknown): ComboNotification["rec
 }
 
 export async function getAdminNotifications(
-  adminId: string,
+  admin: Admin,
   cursor: string | null,
   feed: AdminFeed,
 ): Promise<NotificationsPage> {
-  const where = forAdmin(adminId, feed);
+  const where = forAdmin(admin, feed);
   if (cursor && !(await prisma.notification.count({ where: { ...where, id: cursor } }))) {
     throw new ServiceError("not-found", "Notification not found");
   }
@@ -296,8 +300,8 @@ export function markNotificationRead(customerId: string, id: string) {
   return markRead({ ...ownedBy(customerId), id });
 }
 
-export function markAdminNotificationRead(adminId: string, id: string) {
-  return markRead({ ...forAdmin(adminId, { withCombos: true, withOutcomes: true }), id });
+export function markAdminNotificationRead(admin: Admin, id: string) {
+  return markRead({ ...forAdmin(admin, { withCombos: true, withOutcomes: true }), id });
 }
 
 async function markRead(where: Prisma.NotificationWhereInput) {

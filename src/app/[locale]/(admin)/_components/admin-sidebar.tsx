@@ -6,7 +6,7 @@ import { SidebarHeader } from "./sidebar-header";
 import { SidebarNavigation } from "./sidebar-navigation";
 
 // The same content for the desktop sidebar and the mobile drawer
-export function AdminSidebar({ onNavigate }: SidebarNavigationProps) {
+export function AdminSidebar({ role, onNavigate }: SidebarNavigationProps) {
   const t = useTranslations("Admin.Sidebar");
 
   return (
@@ -14,8 +14,8 @@ export function AdminSidebar({ onNavigate }: SidebarNavigationProps) {
       <SidebarHeader />
       <p className="pt-4 pb-3.5 text-xs leading-5 font-bold text-[#C9B1A1]">{t("section")}</p>
       {/* It reads the URL, which isn't known at build time on pages like an order's details */}
-      <Suspense fallback={<div className="h-120.5" />}>
-        <SidebarNavigation onNavigate={onNavigate} />
+      <Suspense fallback={<div className="h-134" />}>
+        <SidebarNavigation role={role} onNavigate={onNavigate} />
       </Suspense>
       <div className="mt-3.5 border-t border-cream/20 pt-4">
         <SidebarEnvironmentInfo />

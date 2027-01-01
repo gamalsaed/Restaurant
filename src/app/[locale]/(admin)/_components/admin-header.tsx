@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NotificationsPopover } from "@/features/notifications/_components/notifications-popover";
-import { requireUser } from "@/lib/api-auth";
-import { ApiError } from "@/lib/api-error";
+import { can, notificationPermissions } from "@/lib/permissions";
+import { getSignedInUser } from "../_services/admin.service";
 import { AdminBreadcrumbs } from "./admin-breadcrumbs";
 import { AdminLanguageSwitch } from "./admin-language-switch";
 import { AdminUserInfo } from "./admin-user-info";
@@ -13,7 +13,9 @@ export function AdminHeader() {
   return (
     <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b bg-card px-4 lg:px-5">
       <div className="lg:hidden">
-        <MobileSidebar />
+        <Suspense fallback={<MobileSidebar />}>
+          <StaffMobileSidebar />
+        </Suspense>
       </div>
       {/* It reads the URL, which isn't known at build time on pages like an order's details */}
       <Suspense fallback={<Skeleton className="h-4 w-32" />}>
@@ -32,24 +34,26 @@ export function AdminHeader() {
   );
 }
 
+async function StaffMobileSidebar() {
+  return <MobileSidebar role={(await getSignedInUser())?.role} />;
+}
+
 async function AdminAccount() {
-  const user = await requireUser().catch((error) => {
-    // Guests and blocked accounts have nothing to show here
-    if (error instanceof ApiError) return null;
-    throw error;
-  });
+  const user = await getSignedInUser();
   if (!user) return null;
 
   return (
     <>
-      <NotificationsPopover
-        key={user.id}
-        userId={user.id}
-        audience="admin"
-        variant="admin"
-        viewAllHref="/admin/notifications"
-        ordersHref="/admin/orders"
-      />
+      {can(user.role, ...notificationPermissions) && (
+        <NotificationsPopover
+          key={user.id}
+          userId={user.id}
+          audience="admin"
+          variant="admin"
+          viewAllHref="/admin/notifications"
+          ordersHref="/admin/orders"
+        />
+      )}
       <AdminUserInfo name={user.name} />
       <SignOutButton />
     </>

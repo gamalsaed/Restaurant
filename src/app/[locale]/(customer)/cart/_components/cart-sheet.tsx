@@ -32,9 +32,9 @@ export function CartSheet({ products, open, onOpenChange, staysOnPage }: CartShe
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       {/* Same side as the cart button in the navbar */}
-      <SheetContent side={isEnglish ? "right" : "left"} showCloseButton={false}>
+      <SheetContent side={isEnglish ? "right" : "left"} showCloseButton={false} className="customer-theme">
         <SheetHeader className="flex-row items-center justify-between pe-5 pb-0">
-          <SheetTitle>{t("title")}</SheetTitle>
+          <SheetTitle className="font-black">{t("title")}</SheetTitle>
           <SheetClose render={<Button variant="outline" className="min-w-0" />}>
             {t("close")}
             <X aria-hidden="true" />

@@ -10,10 +10,10 @@ import { handleApiError } from "@/lib/api-error";
 
 type Context = RouteContext<"/api/admin/drivers/[driverId]/history">;
 
-// Protected, admins only
+// Protected, staff with drivers.manage
 
 async function listAttempts({ nextUrl }: NextRequest, { params }: Context) {
-    await requireAdmin();
+    await requireAdmin("drivers.manage");
 
     const { driverId } = adminDriverParamsSchema.parse(await params);
     const query = adminDriverHistoryQuerySchema.parse(Object.fromEntries(nextUrl.searchParams));

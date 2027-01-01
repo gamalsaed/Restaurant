@@ -60,7 +60,7 @@ async function getContact(customerId: string, db: Prisma.TransactionClient) {
 export async function validateAndPriceCheckout(
   { customerId, input }: CheckoutRequest,
   db: Prisma.TransactionClient = prisma,
-  { deliveryFee, addressVersions = [] }: CheckoutOptions = {},
+  { deliveryFee, addressVersions = [], coupon }: CheckoutOptions = {},
 ): Promise<CheckoutResult> {
   const { addressId, items, ...details } = parseCheckoutInput(input);
   const contact = await getContact(customerId, db);
@@ -82,7 +82,7 @@ export async function validateAndPriceCheckout(
   // One time for the whole order, so a discount can't end between two items
   // A saved amount has 2 decimals, which a number keeps exactly. The sum is done in piasters
   const fee = deliveryFee?.toNumber() ?? zone.deliveryFee;
-  const prices = priceCheckout(items, products, fee, Date.now());
+  const prices = priceCheckout(items, products, fee, Date.now(), coupon);
 
   return {
     ...prices,

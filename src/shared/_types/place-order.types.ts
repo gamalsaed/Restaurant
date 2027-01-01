@@ -5,16 +5,21 @@ export type PlaceOrderRequest = CheckoutRequest & {
   submissionKey: string;
   // Never used as the fee, only compared with it
   expectedDeliveryFee?: string;
+  expectedSubtotal?: string;
+  expectedLineTotals?: string[];
+  couponCode?: string;
+  expectedDiscount?: string;
   // The version of the saved address the customer looked at
   expectedAddressVersion?: string;
 };
 
 export type PlacedOrder = Pick<
   Order,
-  "id" | "number" | "status" | "paymentMethod" | "paymentStatus"
+  "id" | "number" | "status" | "paymentMethod" | "paymentStatus" | "couponCode"
 > & {
   // Money is text like "164.00"
   subtotal: string;
+  discount: string;
   deliveryFee: string;
   total: string;
   createdAt: string;

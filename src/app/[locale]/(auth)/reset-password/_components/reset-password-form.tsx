@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useSearchParams } from "next/navigation";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -38,8 +38,8 @@ export default function ResetPasswordForm() {
                     {t("customerAccount")}
                 </span>
 
-                <CardTitle className="text-3xl font-bold md:text-5xl">
-                    {t("resetPassword.title")}
+                <CardTitle className="text-[28px] leading-10.25 font-black md:text-[40px] md:leading-14.5">
+                    <h1>{t("resetPassword.title")}</h1>
                 </CardTitle>
 
                 <CardDescription className="text-base md:text-lg">
@@ -103,16 +103,12 @@ export default function ResetPasswordForm() {
 
             <div className="flex flex-wrap items-center gap-2 md:gap-6">
                 {!isSuccess && (
-                    <Link href="/forget-password">
-                        <Button type="button" variant="link">
-                            {t("resetPassword.requestNewLink")}
-                        </Button>
+                    <Link href="/forget-password" className={buttonVariants({ variant: "link", className: "self-start" })}>
+                        {t("resetPassword.requestNewLink")}
                     </Link>
                 )}
-                <Link href="/sign-in">
-                    <Button type="button" variant="link">
-                        {t("resetPassword.backToSignIn")}
-                    </Button>
+                <Link href="/sign-in" className={buttonVariants({ variant: "link", className: "self-start" })}>
+                    {t("resetPassword.backToSignIn")}
                 </Link>
             </div>
 

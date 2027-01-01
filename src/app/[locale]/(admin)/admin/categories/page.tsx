@@ -35,6 +35,6 @@ export default async function CategoriesPage() {
 }
 
 async function Categories() {
-  const { id } = await getAdmin();
+  const { id } = await getAdmin("menu.manage");
   return <CategoriesTable userId={id} />;
 }

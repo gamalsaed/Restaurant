@@ -2,7 +2,7 @@ import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
 import { runTransaction } from "@/features/admin-orders/_services/admin-order-actions.service";
-import { activeWithRole } from "@/lib/permissions";
+import { activeStaffWith, activeWithRole } from "@/lib/permissions";
 import type { DeliveryFailureInput, DeliveryReceipt } from "../_types/driver-orders.types";
 import { ConflictError } from "../_utils/service-error.utils";
 import { deliveryNotFound } from "./driver-orders.service";
@@ -84,7 +84,7 @@ async function saveOutcome(
       ? []
       : await tx.user.findMany({
           // An old account can be an admin and this order's customer. It gets the customer's one
-          where: { ...activeWithRole("admin"), id: { not: order.customerId } },
+          where: { ...activeStaffWith("orders.view"), id: { not: order.customerId } },
           select: { id: true },
         });
   await tx.notification.createMany({

@@ -16,6 +16,8 @@ type RefusalCode =
   | DeliveryQuoteProblem
   | "DELIVERY_FEE_CHANGED"
   | "DELIVERY_ADDRESS_CHANGED"
+  | "ORDER_PRICE_CHANGED"
+  | "COUPON_DISCOUNT_CHANGED"
   | "not-found";
 
 // Where the customer can fix it. Null when it's on this page, or can only wait
@@ -47,6 +49,13 @@ const refusals: Record<RefusalCode, "/cart" | "/account/profile" | "/add-new-add
   DELIVERY_PRICING_UNAVAILABLE: null,
   DELIVERY_FEE_CHANGED: null,
   DELIVERY_ADDRESS_CHANGED: null,
+  ORDER_PRICE_CHANGED: null,
+  COUPON_NOT_AVAILABLE: null,
+  COUPON_ALREADY_USED: null,
+  COUPON_MINIMUM_NOT_REACHED: "/cart",
+  COUPON_NOT_APPLICABLE: null,
+  COUPON_RATE_LIMITED: null,
+  COUPON_DISCOUNT_CHANGED: null,
 };
 
 export type PlaceOrderProblem =
@@ -59,8 +68,11 @@ export type PlaceOrderProblem =
   | "noAnswer"
   // Only from asking for the delivery fee
   | "quoteFailed"
+  // Only from asking what a coupon takes off
+  | "couponFailed"
   // The ones below never reach the server
   | "noQuote"
+  | "noCoupon"
   | "cartChanged"
   | "unconfirmed"
   | "tooManyUnconfirmed"
@@ -81,6 +93,8 @@ export const isRefusal = (problem: string): problem is RefusalCode =>
 
 export const isAddressProblem = (problem: PlaceOrderProblem) =>
   isRefusal(problem) && refusals[problem] === "/add-new-address";
+
+export const isCouponProblem = (problem: PlaceOrderProblem) => problem.startsWith("COUPON_");
 
 export function getRecoveryPage(problem: PlaceOrderProblem) {
   if (problem === "signedOut") return "/sign-in";
@@ -118,6 +132,16 @@ export const isUnsuccessful = (status: PlacedOrder["status"]) =>
 const clean = (value: string | null) => value?.trim() || null;
 
 // Fields are picked one by one, so nothing else in the cart or the form can be sent
+export const getOrderItems = (items: CartItem[]) =>
+  items.map((item) => ({
+    productSlug: item.productSlug,
+    variantId: item.variantId,
+    weightGrams: item.weightGrams,
+    extraSlugs: item.extraSlugs,
+    customerNotes: clean(item.customerNotes),
+    quantity: item.quantity,
+  }));
+
 export function buildOrderRequest(values: CheckoutSchemaType, items: CartItem[]): CheckoutInput {
   return {
     addressId: values.addressId,
@@ -126,20 +150,14 @@ export function buildOrderRequest(values: CheckoutSchemaType, items: CartItem[])
     apartment: clean(values.apartment),
     landmark: clean(values.landmark),
     deliveryNotes: clean(values.deliveryNotes),
-    items: items.map((item) => ({
-      productSlug: item.productSlug,
-      variantId: item.variantId,
-      weightGrams: item.weightGrams,
-      extraSlugs: item.extraSlugs,
-      customerNotes: clean(item.customerNotes),
-      quantity: item.quantity,
-    })),
+    items: getOrderItems(items),
   };
 }
 
 // A hash, so the address and the notes are not saved in the browser.
 // The place of an item in the cart doesn't make it a different order
-export async function getFingerprint({ items, ...details }: CheckoutInput) {
+// Without a coupon it stays what it was before there were any, the empty field isn't written
+export async function getFingerprint({ items, ...details }: CheckoutInput & { couponCode?: string }) {
   const text = JSON.stringify([details, items.map((item) => JSON.stringify(item)).sort()]);
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");

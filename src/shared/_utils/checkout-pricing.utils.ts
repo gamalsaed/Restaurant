@@ -4,7 +4,12 @@ import {
   supportedWeights,
 } from "@/app/[locale]/(customer)/products/_utils/product.utils";
 import type { CheckoutInputItem } from "../_schemas/checkout.schema";
-import type { CheckoutItem, CheckoutPrices, CheckoutProduct } from "../_types/checkout.types";
+import type {
+  CheckoutItem,
+  CheckoutPrices,
+  CheckoutProduct,
+  CouponTerms,
+} from "../_types/checkout.types";
 import { CheckoutError, type CheckoutErrorCode } from "./service-error.utils";
 
 // Prices are added up in piasters. Whole numbers don't have the 0.1 + 0.2 problem
@@ -32,7 +37,7 @@ function priceItem(
   product: CheckoutProduct | undefined,
   now: number,
   itemIndex: number,
-): { item: CheckoutItem; linePiasters: number } {
+): { item: CheckoutItem; linePiasters: number; takesCoupon: boolean } {
   const problem = (code: CheckoutErrorCode) => new CheckoutError(code, itemIndex);
   const { variantId, weightGrams, extraSlugs, customerNotes, quantity } = item;
 
@@ -83,6 +88,8 @@ function priceItem(
 
   return {
     linePiasters,
+    // One discount per item: a sale price and a combo price already are one
+    takesCoupon: !discountPercent && !product.isCombo,
     item: {
       productId: product.productId,
       productSlug: product.slug,
@@ -109,12 +116,28 @@ function priceItem(
   };
 }
 
+// Whole pounds, like the discounts on the menu, and never more than the items it applies to
+function getCouponDiscount(coupon: CouponTerms, subtotal: number, eligible: number) {
+  const { type, value, maxDiscount, minimumOrder } = coupon;
+  if (minimumOrder !== null && subtotal < minimumOrder * 100) {
+    throw new CheckoutError("COUPON_MINIMUM_NOT_REACHED", undefined, minimumOrder.toFixed(2));
+  }
+
+  const pounds = type === "PERCENT" ? Math.round((eligible * value) / 10_000) : value;
+  const discount = Math.min(Math.min(pounds, maxDiscount ?? pounds) * 100, eligible);
+  // Nothing to take off, so the order must not use the coupon up
+  if (discount <= 0) throw new CheckoutError("COUPON_NOT_APPLICABLE");
+  return discount;
+}
+
+// The only place that works out what an order costs, for the coupon preview too.
 // Throws on the first item with a problem. Leaving it out would charge for a different order
 export function priceCheckout(
   items: CheckoutInputItem[],
   products: CheckoutProduct[],
   deliveryFee: number,
   now: number,
+  coupon?: CouponTerms,
 ): CheckoutPrices {
   const lines = items.map((item, index) =>
     priceItem(item, products.find(({ slug }) => slug === item.productSlug), now, index),
@@ -126,10 +149,17 @@ export function priceCheckout(
     throw new CheckoutError("INVALID_CHECKOUT_TOTAL");
   }
 
+  const eligible = lines.reduce(
+    (sum, { linePiasters, takesCoupon }) => sum + (takesCoupon ? linePiasters : 0),
+    0,
+  );
+  const discount = coupon ? getCouponDiscount(coupon, subtotal, eligible) : 0;
+
   return {
     items: lines.map(({ item }) => item),
     subtotal: toMoney(subtotal),
+    discount: toMoney(discount),
     deliveryFee: toMoney(deliveryPiasters),
-    total: toMoney(subtotal + deliveryPiasters),
+    total: toMoney(subtotal - discount + deliveryPiasters),
   };
 }

@@ -13,7 +13,12 @@ import {
 } from "@/features/admin-orders/_utils/admin-orders-query.utils";
 import type { CategoriesOrder, CategoryData } from "@/shared/_schemas/admin-categories.schema";
 import type { AdminCategoriesResponse, AdminCategory } from "@/shared/_types/admin-categories.types";
-import { fetchCategories, reorderCategories, saveCategory } from "../_services/categories-client.service";
+import {
+  fetchCategories,
+  reorderCategories,
+  saveCategory,
+  saveCategoryStatus,
+} from "../_services/categories-client.service";
 
 export const categoriesOptions = (userId: string) =>
   queryOptions({
@@ -43,6 +48,37 @@ export const saveCategoryOptions = (client: QueryClient, opened?: AdminCategory)
 
 export function useSaveCategory(opened?: AdminCategory) {
   return useMutation(saveCategoryOptions(useQueryClient(), opened));
+}
+
+// Turns the opened category on or off
+export const categoryStatusOptions = (client: QueryClient, userId: string) =>
+  mutationOptions({
+    mutationFn: (opened: AdminCategory) => saveCategoryStatus(opened, !opened.isActive),
+    networkMode: "always",
+    // The row has the new state and date at once, not only when the list is back
+    onSuccess: ({ data: saved }) => {
+      client.setQueryData(
+        categoriesOptions(userId).queryKey,
+        (old) =>
+          old && {
+            ...old,
+            data: old.data.map((category) =>
+              category.id === saved.id ? { ...saved, displayOrder: category.displayOrder } : category,
+            ),
+          },
+      );
+    },
+    // The menu's lists and pickers show it too. Not the product that is open, a form can be on it
+    onSettled: () => {
+      void client.invalidateQueries({
+        predicate: ({ queryKey: [, owner, name, part] }) =>
+          owner === userId && (name === "categories" || (name === "products" && part !== "detail")),
+      });
+    },
+  });
+
+export function useCategoryStatus(userId: string) {
+  return useMutation(categoryStatusOptions(useQueryClient(), userId));
 }
 
 // The same numbers the server gives them

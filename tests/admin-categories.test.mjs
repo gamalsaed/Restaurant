@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
-import { adminCategories, prisma, signUp } from "./helpers.mjs";
+import { adminCategories, categoryStatus, prisma, signUp } from "./helpers.mjs";
 import { load, stop } from "./setup.mjs";
 
 const { getAdminCategories } = await load("shared/_services/admin-categories.service.ts");
@@ -527,6 +527,91 @@ test("only an active admin changes the order", async () => {
     assert.equal((await reorder(move, admin.cookie)).status, 200);
 });
 
+// ---------- On and off ----------
+
+const setStatus = (id, body, headers = admin.bearer) => categoryStatus(id, { headers, body });
+const statusOf = (category, isActive) => ({ isActive, updatedAt: category.updatedAt.toISOString() });
+
+test("an admin turns a category off and on, and nothing else in it changes", async () => {
+    const products = { create: [{ sku: "S1", slug: "p1", nameAr: "ساندوتش", isAvailable: true }, { sku: "S2", slug: "p2", nameAr: "بطاطس", isAvailable: false }] };
+    const old = await addOld("liver", { products });
+    const other = await addOld("other");
+    const before = await prisma.product.findMany({ orderBy: { sku: "asc" } });
+    let saved = old;
+    for (const isActive of [false, true]) {
+        globalThis.revalidatedTags = [];
+        const { status, data, headers } = await setStatus(old.id, statusOf(saved, isActive));
+        assert.equal(status, 200);
+        assert.equal(headers.get("cache-control"), "private, no-store");
+        assert.ok(new Date(data.data.updatedAt) > saved.updatedAt);
+        saved = await find(old.id);
+        const { id, nameAr, nameEn, displayOrder } = old;
+        assert.deepEqual(data, { success: true, data: { id, nameAr, nameEn, displayOrder, isActive, updatedAt: saved.updatedAt.toISOString() } });
+        assert.deepEqual(saved, { ...old, isActive, updatedAt: saved.updatedAt });
+        assert.deepEqual(globalThis.revalidatedTags, [["categories", { expire: 0 }]]);
+    }
+    assert.deepEqual(await prisma.product.findMany({ orderBy: { sku: "asc" } }), before);
+    assert.deepEqual(await find(other.id), other);
+    await prisma.product.deleteMany();
+});
+
+test("the same state again changes nothing, an old copy can't change it back", async () => {
+    const old = await addOld("liver");
+    const first = await setStatus(old.id, statusOf(old, false));
+    // The answer was lost, so the app sends it again with the old date
+    const again = await setStatus(old.id, statusOf(old, false));
+    assert.deepEqual([again.status, again.data], [200, first.data]);
+
+    const late = await setStatus(old.id, statusOf(old, true));
+    assert.deepEqual([late.status, late.data.code], [409, "CATEGORY_CHANGED"]);
+    assert.equal((await find(old.id)).isActive, false);
+    // A window with the names that was open since before
+    assert.equal((await update(old.id, changes(old))).data.code, "CATEGORY_CHANGED");
+});
+
+test("two admins decide at once: the same decision counts once", async () => {
+    const old = await addOld("liver");
+    const both = await Promise.all([admin.bearer, admin.cookie].map((headers) => setStatus(old.id, statusOf(old, false), headers)));
+    assert.deepEqual(both.map(({ status }) => status), [200, 200]);
+    assert.deepEqual(both[0].data, both[1].data);
+});
+
+test("a new status needs a real category, a true or false, and a date, and takes nothing else", async () => {
+    const old = await addOld("liver");
+    const gone = await setStatus("made-up", statusOf(old, false));
+    assert.equal(gone.status, 404);
+    for (const body of [
+        undefined, [], {}, statusOf(old), { isActive: false },
+        ...["false", 0, null].map((isActive) => statusOf(old, isActive)),
+        ...[null, "", "yesterday", "0000-01-01T00:00:00Z"].map((updatedAt) => ({ isActive: false, updatedAt })),
+    ]) {
+        const { status, data } = await setStatus(old.id, body);
+        assert.deepEqual([status, data], [400, { error: "Invalid data" }], JSON.stringify(body));
+    }
+    assert.equal((await setStatus("a".repeat(300), statusOf(old, false))).status, 400);
+    assert.deepEqual(await find(old.id), old);
+
+    const forged = { id: "mine", slug: "mine", nameAr: "mine", displayOrder: 99, products: { deleteMany: {} } };
+    assert.equal((await setStatus(old.id, { ...statusOf(old, false), ...forged })).status, 200);
+    const saved = await find(old.id);
+    assert.deepEqual({ ...saved, updatedAt: old.updatedAt }, { ...old, isActive: false });
+});
+
+test("only an active admin turns a category on or off", async () => {
+    const old = await addOld("liver");
+    const { cookie: expired, id } = await signUp({ role: "admin" });
+    await prisma.session.updateMany({ where: { userId: id }, data: { expiresAt: new Date(0) } });
+    // A guest can't learn which categories exist either
+    for (const target of [old.id, "made-up"]) {
+        for (const headers of [{}, { authorization: "Bearer made-up" }, expired]) assert.equal((await setStatus(target, statusOf(old, false), headers)).status, 401);
+    }
+    for (const data of [{}, { role: "driver" }, { role: "admin", banned: true }, { role: "admin", archivedAt: new Date() }]) {
+        const { cookie, bearer } = await signUp(data);
+        for (const headers of [cookie, bearer]) assert.equal((await setStatus(old.id, { ...statusOf(old, false), role: "admin" }, headers)).status, 403);
+    }
+    assert.deepEqual(await find(old.id), old);
+});
+
 // Every request that changes something goes through the same checks
 const mutations = {
     POST: async () => ({ body: draft, done: 201 }),
@@ -540,11 +625,16 @@ const mutations = {
         const expectedIds = await savedIds();
         return { body: { ids: expectedIds.toReversed(), expectedIds }, done: 200 };
     },
+    "PATCH status": async () => {
+        const old = await addOld(`status-${crypto.randomUUID()}`);
+        return { path: old.id, body: statusOf(old, false), done: 200 };
+    },
 };
 for (const [method, prepare] of Object.entries(mutations)) {
     const setUp = async () => {
-        const { query = "", body, done } = await prepare();
-        const send = (options) => adminCategories(method, query, { body, ...options });
+        const { path, query = "", body, done } = await prepare();
+        const send = (options) =>
+            path ? categoryStatus(path, { body, ...options }) : adminCategories(method, query, { body, ...options });
         const old = await rows();
         const assertRefused = async (options, ...answer) => {
             const { status, data, headers } = await send(options);

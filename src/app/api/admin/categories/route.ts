@@ -20,42 +20,42 @@ import type {
     AdminCategoryResponse,
 } from "@/shared/_types/admin-categories.types";
 
-// Protected, admins only
+// Protected, staff with menu.manage
 
 // The next customer gets the new menu. updateTag only works in Server Actions
 const refreshMenu = () => revalidateTag("categories", { expire: 0 });
 
 async function listCategories() {
-    await requireAdmin();
+    await requireAdmin("menu.manage");
 
     const body: AdminCategoriesResponse = { success: true, data: await getAdminCategories() };
     return Response.json(body);
 }
 
 async function addCategory(request: NextRequest) {
-    await requireAdminMutation();
+    const admin = await requireAdminMutation("menu.manage");
     const data = categorySchema.parse(await readJsonBody(request));
 
-    const body: AdminCategoryResponse = { success: true, data: await createCategory(data) };
+    const body: AdminCategoryResponse = { success: true, data: await createCategory(admin, data) };
     refreshMenu();
     return Response.json(body, { status: 201 });
 }
 
 async function editCategory(request: NextRequest) {
-    await requireAdminMutation();
+    const admin = await requireAdminMutation("menu.manage");
     const id = categoryIdSchema.parse(request.nextUrl.searchParams.get("id"));
     const changes = categoryChangesSchema.parse(await readJsonBody(request));
 
-    const body: AdminCategoryResponse = { success: true, data: await updateCategory(id, changes) };
+    const body: AdminCategoryResponse = { success: true, data: await updateCategory(admin, id, changes) };
     refreshMenu();
     return Response.json(body);
 }
 
 async function orderCategories(request: NextRequest) {
-    await requireAdminMutation();
+    const admin = await requireAdminMutation("menu.manage");
     const order = categoriesOrderSchema.parse(await readJsonBody(request));
 
-    const body: AdminCategoriesResponse = { success: true, data: await reorderCategories(order) };
+    const body: AdminCategoriesResponse = { success: true, data: await reorderCategories(admin, order) };
     refreshMenu();
     return Response.json(body);
 }

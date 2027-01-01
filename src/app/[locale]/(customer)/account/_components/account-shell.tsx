@@ -12,7 +12,7 @@ export function AccountShell({ title, children }: AccountShellProps) {
     <SidebarProvider className="min-h-0 flex-1 flex-col md:flex-row-reverse">
       {/* It reads the URL, which isn't known at build time on the order details page */}
       <Suspense
-        fallback={<Skeleton className="h-97.5 w-full shrink-0 rounded-none md:h-auto md:w-64 lg:w-79" />}
+        fallback={<Skeleton className="h-17 w-full shrink-0 rounded-none md:h-auto md:w-64 lg:w-79" />}
       >
         <AccountNav />
       </Suspense>
@@ -20,7 +20,7 @@ export function AccountShell({ title, children }: AccountShellProps) {
       {/* Same side spaces as the home page */}
       <div className="min-w-0 flex-1 px-4 py-6 md:px-7 md:py-10 xl:px-14">
         <Card className="gap-3.5 p-4 md:p-6.5">
-          <h1 className="text-[28px] leading-10.25 font-bold md:text-[40px] md:leading-14.5">
+          <h1 className="text-[28px] leading-10.25 font-black md:text-[40px] md:leading-14.5">
             {title}
           </h1>
 

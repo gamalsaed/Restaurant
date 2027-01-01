@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getRestaurantSettings } from "@/features/admin-orders/_services/restaurant-settings.service";
 import { Link } from "@/i18n/navigation";
+import { can } from "@/lib/permissions";
 import { buildReportPageSchema } from "@/shared/_schemas/admin-report.schema";
 import { getAdminReport } from "@/shared/_services/admin-report.service";
 import type { ReportQuery } from "@/shared/_types/admin-report.types";
@@ -48,26 +49,31 @@ const ReportSkeleton = () => (
 );
 
 async function Reports({ searchParams }: Pick<PageProps<"/[locale]/admin/reports">, "searchParams">) {
-  await getAdmin();
+  const { role } = await getAdmin("reports.view");
   const settings = await getRestaurantSettings();
   const today = getToday(settings.timeZone);
   const query = buildReportPageSchema(today).parse(await searchParams);
 
   return (
     <>
-      <ReportHeading {...query} />
+      <ReportHeading query={query} canExport={can(role, "reports.export")} />
       <div className="mt-5">
         <ReportFilters {...query} today={today} />
       </div>
       {/* A new key shows the skeleton, so old numbers never sit under a new period */}
       <Suspense key={getReportSearch(query)} fallback={<ReportSkeleton />}>
-        <Report query={query} settings={settings} today={today} />
+        <Report
+          query={query}
+          settings={settings}
+          today={today}
+          canOpenOrders={can(role, "orders.view")}
+        />
       </Suspense>
     </>
   );
 }
 
-async function ReportHeading(query: ReportQuery) {
+async function ReportHeading({ query, canExport }: { query: ReportQuery; canExport: boolean }) {
   const t = await getTranslations("Admin.Reports");
 
   return (
@@ -76,10 +82,12 @@ async function ReportHeading(query: ReportQuery) {
         <h1 className="text-2xl leading-9 font-bold">{t("title")}</h1>
         <ReportSubtitle {...query} />
       </div>
-      <Link href={`/admin/reports/export${getReportSearch(query)}`} className={buttonVariants()}>
-        <Download aria-hidden="true" />
-        {t("export")}
-      </Link>
+      {canExport && (
+        <Link href={`/admin/reports/export${getReportSearch(query)}`} className={buttonVariants()}>
+          <Download aria-hidden="true" />
+          {t("export")}
+        </Link>
+      )}
     </div>
   );
 }
@@ -96,15 +104,16 @@ function ReportSubtitle({ date, period }: ReportQuery) {
 async function Report({
   query,
   settings,
-  today,
+  ...view
 }: {
   query: ReportQuery;
   settings: { timeZone: string; currency: string };
   today: string;
+  canOpenOrders: boolean;
 }) {
   return (
     <div className="mt-5">
-      <ReportView report={await getAdminReport(query, settings)} today={today} />
+      <ReportView report={await getAdminReport(query, settings)} {...view} />
     </div>
   );
 }

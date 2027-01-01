@@ -6,8 +6,9 @@ import {
 } from "@/features/admin-orders/_utils/admin-order-actions.utils";
 import { getOrderState } from "./order-details.utils";
 
-// Which buttons to show. The API has the last word on what is allowed
-export function getOrderActions(order: AdminOrderDetails): OrderActionName[] {
+// Which buttons to show. The API has the last word on what is allowed.
+// Cancelling and closing a failed delivery have a permission of their own, the rest come with the page
+export function getOrderActions(order: AdminOrderDetails, canCancel = true): OrderActionName[] {
   const latest = order.deliveryAttempts.at(-1);
   const active = order.deliveryAttempts.filter(({ status }) => status === "ASSIGNED").length;
   // A driver has it, so all the API may allow is giving it to another one
@@ -21,9 +22,10 @@ export function getOrderActions(order: AdminOrderDetails): OrderActionName[] {
     case "PENDING":
       return ["accept", "reject"];
     case "IN_PROGRESS":
-      return ["assign", "cancel"];
+      return canCancel ? ["assign", "cancel"] : ["assign"];
     case "FAILED_DELIVERY":
-      return latest?.status === "FAILED" && !latest.resolution ? ["reassign", "close-failure"] : [];
+      if (latest?.status !== "FAILED" || latest.resolution) return [];
+      return canCancel ? ["reassign", "close-failure"] : ["reassign"];
     default:
       return [];
   }

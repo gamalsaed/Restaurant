@@ -8,14 +8,14 @@ import type { AdminProductResponse } from "@/shared/_types/admin-products.types"
 
 type Context = RouteContext<"/api/admin/products/[productId]/publish">;
 
-// Protected, admins only. With "product" in the body it saves those changes in the same step
+// Protected, staff with menu.manage. With "product" in the body it saves those changes in the same step
 
 async function publish(request: Request, { params }: Context) {
-    await requireAdminMutation();
+    const admin = await requireAdminMutation("menu.manage");
     const { productId } = productParamsSchema.parse(await params);
     const { updatedAt, product } = productPublishSchema.parse(await readJsonBody(request));
 
-    const body: AdminProductResponse = { success: true, data: await publishProduct(productId, updatedAt, product) };
+    const body: AdminProductResponse = { success: true, data: await publishProduct(admin, productId, updatedAt, product) };
     // The customer menu has this tag, products included
     revalidateTag("categories", { expire: 0 });
     return Response.json(body);

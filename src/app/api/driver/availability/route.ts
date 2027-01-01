@@ -9,6 +9,6 @@ export function PATCH(request: Request) {
   return privateResponse(async () => {
     const { id } = await requireDriverMutation();
     const data = driverAvailabilitySchema.parse(await readJsonBody(request));
-    return Response.json(await updateDriverAvailability(id, data));
+    return Response.json(await updateDriverAvailability(null, id, data));
   });
 }

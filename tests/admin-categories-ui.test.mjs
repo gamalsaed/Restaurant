@@ -15,7 +15,7 @@ const { CategoriesTable } = await load(`${folder}/_components/categories-table.t
 const { default: CategoriesPage, generateMetadata } = await load(`${folder}/page.tsx`);
 const { CategoryForm } = await load(`${folder}/_components/category-form.tsx`);
 const { CreateCategoryDialog } = await load(`${folder}/_components/create-category-dialog.tsx`);
-const { categoriesOptions, reorderCategoriesOptions, saveCategoryOptions } = await load(`${folder}/_hooks/use-categories.ts`);
+const { categoriesOptions, categoryStatusOptions, reorderCategoriesOptions, saveCategoryOptions } = await load(`${folder}/_hooks/use-categories.ts`);
 const { buildCategorySchema } = await load("shared/_schemas/admin-categories.schema.ts");
 
 // No test may reach a real server
@@ -106,7 +106,7 @@ const texts = (html, tag) =>
 test("the table shows the saved values, in both languages", () => {
     assert.deepEqual(texts(show([category]), "th"), ["الترتيب", "الاسم العربي", "English name", "الإجراءات"]);
     assert.deepEqual(texts(show([category], "en"), "th"), ["Order", "Arabic name", "English name", "Actions"]);
-    assert.deepEqual(texts(show([category]), "td"), ["12", "الكبدة", "Liver", "عرض"]);
+    assert.deepEqual(texts(show([category]), "td"), ["12", "الكبدة", "Liver", "عرضإيقاف"]);
     // Each name keeps its own direction
     assert.ok(show([category]).includes("<bdi>Liver</bdi>") && show([category], "en").includes("<bdi>الكبدة</bdi>"));
 });
@@ -124,15 +124,20 @@ test("a missing English name is a dash, and only an inactive category has a badg
     }
 });
 
-test("every row has a handle to move it and a button to open it, both with its name", () => {
+test("every row has a handle to move it and buttons to open it and turn it on or off, all with its name", () => {
     const rows = [category, { ...category, id: "category-2", nameAr: "الحواوشي", isActive: false }];
     for (const [locale, label, move] of [["ar", "عرض قسم", "تغيير ترتيب قسم"], ["en", "View category", "Move category"]]) {
         const html = show(rows, locale);
-        assert.equal(html.match(/<button/g).length, 4);
+        assert.equal(html.match(/<button/g).length, 6);
         for (const { id } of rows) assert.ok(html.includes(`data-drag-id="${id}"`));
         for (const { nameAr } of rows) assert.ok(html.includes(`aria-label="${move} ${nameAr}`));
         for (const { nameAr } of rows) assert.ok(html.includes(`aria-label="${label} ${nameAr}"`));
         assert.ok(!html.includes("<form"));
+    }
+    // The button says what it does, not what the category is now
+    for (const [locale, off, on] of [["ar", "إيقاف قسم الكبدة", "تشغيل قسم الحواوشي"], ["en", "Turn off category الكبدة", "Turn on category الحواوشي"]]) {
+        const html = show(rows, locale);
+        for (const label of [off, on]) assert.ok(html.includes(`aria-label="${label}"`), label);
     }
 });
 
@@ -255,6 +260,33 @@ test("saving sends the category once and asks for the list again, whatever the a
             assert.equal(requests[0].headers["content-type"], "application/json");
             assert.equal(client.getQueryState(categoriesOptions("admin-1").queryKey).isInvalidated, true);
         }
+    }
+});
+
+test("a new status is sent once with the copy that was opened, and the menu's lists load again", async () => {
+    const key = (...rest) => ["admin", "admin-1", ...rest];
+    const stale = [key("categories"), key("products", "list", {}), key("products", "extras"), key("products", "component", "p1")];
+    // A form can be open on this one. The others have nothing to do with it
+    const kept = [key("products", "detail", "p1"), key("orders"), ["admin", "admin-2", "products", "list", {}]];
+    const opened = { ...category, id: "a&b" };
+    const saved = { ...opened, isActive: false, updatedAt: "2026-12-30T10:00:00.000Z" };
+    for (const status of [200, 401, 403, 404, 409, 500]) {
+        requests = [];
+        client.clear();
+        for (const queryKey of [...stale, ...kept]) client.setQueryData(queryKey, { success: true, data: [] });
+        show([opened, { ...category, id: "other" }]);
+        const body = status === 200 ? { success: true, data: saved } : { error: "private detail" };
+        answer = () => Response.json(body, { status });
+        const change = client.getMutationCache().build(client, categoryStatusOptions(client, "admin-1")).execute(opened);
+        if (status === 200) assert.deepEqual(await change, body);
+        else await assert.rejects(change, (error) => error.cause === status && !error.message.includes("private"));
+
+        const [{ method, url, body: sent }] = requests;
+        assert.equal(requests.length, 1);
+        assert.deepEqual([method, url, JSON.parse(sent)], ["PATCH", "/api/admin/categories/a%26b/status", { isActive: false, updatedAt: category.updatedAt }]);
+        assert.deepEqual(client.getQueryData(key("categories")).data[0], status === 200 ? saved : opened);
+        for (const queryKey of stale) assert.equal(client.getQueryState(queryKey).isInvalidated, true, queryKey.join());
+        for (const queryKey of kept) assert.equal(client.getQueryState(queryKey).isInvalidated, false, queryKey.join());
     }
 });
 

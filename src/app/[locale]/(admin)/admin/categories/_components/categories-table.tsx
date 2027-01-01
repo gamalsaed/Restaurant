@@ -14,6 +14,7 @@ import { DataTable } from "@/shared/components/data-table/data-table";
 import { useCategories, useReorderCategories } from "../_hooks/use-categories";
 import { useDragOrder } from "../_hooks/use-drag-order";
 import { CategoryDialog } from "./category-dialog";
+import { CategoryStatusButton } from "./category-status-button";
 
 const column = createColumnHelper<DataTableFeatures, AdminCategory>();
 // The held row looks lifted, and the place it will drop into is the tinted gap behind the others
@@ -94,22 +95,26 @@ export function CategoriesTable({ userId }: { userId: string }) {
           id: "actions",
           header: t("actions"),
           cell: ({ row: { original: category } }) => (
-            <Button
-              variant="outline"
-              className="min-w-0 px-3 text-xs lg:h-9"
-              aria-haspopup="dialog"
-              aria-label={t("viewCategory", { name: category.nameAr })}
-              onClick={() => {
-                setOpened(category);
-                setIsOpen(true);
-              }}
-            >
-              {t("view")}
-            </Button>
+            // Under each other on phones, so the names keep their space
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                variant="outline"
+                className="min-w-0 px-3 text-xs lg:h-9"
+                aria-haspopup="dialog"
+                aria-label={t("viewCategory", { name: category.nameAr })}
+                onClick={() => {
+                  setOpened(category);
+                  setIsOpen(true);
+                }}
+              >
+                {t("view")}
+              </Button>
+              <CategoryStatusButton userId={userId} category={category} />
+            </div>
           ),
         }),
       ]),
-    [t],
+    [t, userId],
   );
 
   return (

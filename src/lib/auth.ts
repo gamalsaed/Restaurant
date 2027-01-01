@@ -6,7 +6,7 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { sendPasswordResetEmail } from "@/lib/email";
-import { isAccountBlocked, isRole, roles } from "@/lib/permissions";
+import { isAccountBlocked, isRole, isStaffRole, roles } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 
 // Same rules as the sign-up and account forms, for requests that skip the forms
@@ -34,8 +34,8 @@ const dropBlockedSession = async ({ id, userId }: { id: string; userId: string }
     }
 };
 
-// The admin plugin's endpoints that change an account. Customers and drivers have pages of their own,
-// with rules it doesn't know about
+// The admin plugin's endpoints that change an account. Customers, drivers and staff have pages of their
+// own, with rules it doesn't know about
 const accountPaths = ["/admin/ban-user", "/admin/unban-user", "/admin/update-user"];
 const rolePath = "/admin/set-role";
 
@@ -50,35 +50,26 @@ const checkRoleValue = (role: unknown) => {
     }
 };
 
-// `role` and `banned` are the new ones, when the request changes them. Admins, and driver accounts
-// without a profile, have no page of their own, so these endpoints still work for them
-const checkAdminChange = async (
-    path: string,
-    userId: string,
-    { role, banned }: { role?: unknown; banned?: unknown },
-) => {
+const forbidStaff = () => forbid("Manage staff accounts from the staff page");
+
+// `role` is the new one, when the request changes it. Only driver accounts without a profile have no
+// page of their own, so these endpoints still work for them
+const checkAdminChange = async (path: string, userId: string, role: unknown) => {
     const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: {
-            role: true,
-            driverProfile: {
-                select: { _count: { select: { attempts: { where: { status: "ASSIGNED" } } } } },
-            },
-        },
+        select: { role: true, driverProfile: { select: { userId: true } } },
     });
     if (!user) return;
+
+    // The staff page protects the last owner, and nobody becomes staff from here
+    if (isStaffRole(user.role) || isStaffRole(role)) forbidStaff();
 
     if (user.role === "user" && accountPaths.includes(path)) {
         forbid("Manage customer accounts from the customers page");
     }
-    const profile = user.driverProfile;
-    if (profile && user.role !== "admin") forbid("Manage driver accounts from the delivery pages");
-    // An admin with an old driver profile has no driver page, but a delivery in hand still protects them
-    if (banned && profile?._count.attempts) forbid("The account has a delivery in hand");
-    // The driver role and a driver profile go together, or the account is only half a driver
-    if (role !== undefined && (role === "driver") !== (profile !== null)) {
-        forbid("The driver role can't be given or taken away");
-    }
+    if (user.driverProfile) forbid("Manage driver accounts from the delivery pages");
+    // Without a profile the account would be only half a driver
+    if (role === "driver") forbid("The driver role can't be given");
 };
 
 // Runs when a session is about to be saved, so only after the password was checked
@@ -129,6 +120,7 @@ export const auth = betterAuth({
                     checkRoleValue(role);
                     // Drivers are made from the delivery page, with their profile
                     if (role === "driver") forbid("Create drivers from the delivery page");
+                    if (isStaffRole(role)) forbidStaff();
                     return checkUser({ ...user, role });
                 },
             },
@@ -140,10 +132,7 @@ export const auth = betterAuth({
                         forbid("The restaurant manages driver details");
                     }
                     if (ctx && [...accountPaths, rolePath].includes(ctx.path)) {
-                        await checkAdminChange(ctx.path, ctx.body.userId, {
-                            role: user.role,
-                            banned: user.banned,
-                        });
+                        await checkAdminChange(ctx.path, ctx.body.userId, user.role);
                     }
                     return checkUser(user);
                 },

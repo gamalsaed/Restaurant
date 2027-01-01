@@ -96,7 +96,10 @@ export function NotificationsPopover({
 
             <PopoverContent
                 align="end"
-                className="max-h-(--available-height) w-90 max-w-(--available-width) overflow-y-auto p-3.5"
+                className={cn(
+                    "max-h-(--available-height) w-90 max-w-(--available-width) overflow-y-auto p-3.5",
+                    variant === "customer" && "customer-theme",
+                )}
             >
                 <div className="flex items-center justify-between">
                     <PopoverTitle className="text-lg font-bold">{t("title")}</PopoverTitle>

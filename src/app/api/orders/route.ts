@@ -16,13 +16,26 @@ async function runPlaceOrder(request: Request) {
         throw isKey ? new ApiError(400, "The submission key must be a UUID") : body.error;
     }
 
-    // The expected values are only compared, the server reads the address and works out the fee
-    const { submissionKey, expectedDeliveryFee, expectedAddressVersion, ...input } = body.data;
+    // The expected values are only compared, the server reads the address and works out the amounts
+    const {
+        submissionKey,
+        expectedDeliveryFee,
+        expectedAddressVersion,
+        expectedSubtotal,
+        expectedLineTotals,
+        couponCode,
+        expectedDiscount,
+        ...input
+    } = body.data;
     const order = await placeOrder({
         customerId,
         submissionKey,
         expectedDeliveryFee,
         expectedAddressVersion,
+        expectedSubtotal,
+        expectedLineTotals,
+        couponCode,
+        expectedDiscount,
         input,
     });
     return Response.json({ success: true, data: order } satisfies PlaceOrderResponse, {

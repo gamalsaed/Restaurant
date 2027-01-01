@@ -27,6 +27,15 @@ test("an admin goes to the admin panel from every customer and guest page, in th
     }
 });
 
+test("each staff role goes to its own first page", async () => {
+    const homes = { manager: "/admin", cashier: "/admin", menu_manager: "/admin/menu", accountant: "/admin/overview" };
+    for (const [role, home] of Object.entries(homes)) {
+        const user = await signUp({ role });
+        for (const page of ["", "/menu", "/sign-in", "/driver"]) assert.equal(await open(`/en${page}`, user), `/en${home}`, role);
+        assert.equal(await open("/en/not-allowed", user), null);
+    }
+});
+
 test("an admin still opens the admin pages and the pages everyone needs", async () => {
     const admin = await signUp({ role: "admin" });
     for (const page of ["/admin", "/admin/orders/any", "/not-allowed", "/session-expired", "/reset-password", "/offline"]) {

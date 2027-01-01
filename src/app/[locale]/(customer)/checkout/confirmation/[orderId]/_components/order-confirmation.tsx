@@ -36,7 +36,7 @@ export function OrderConfirmation({
         <div className={`flex size-13 items-center justify-center rounded-xl ${tone}`}>
           <Icon aria-hidden="true" className="size-6" />
         </div>
-        <h1 className="text-[28px] leading-10.25 font-bold md:text-[40px] md:leading-14.5">
+        <h1 className="text-[28px] leading-10.25 font-black md:text-[40px] md:leading-14.5">
           {/* The page can be opened again later, when the order has moved on */}
           {isPending ? t("title") : t("status", { status: tStatus(order.status) })}
         </h1>

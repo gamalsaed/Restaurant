@@ -13,7 +13,9 @@ import {
 import { Link } from "@/i18n/navigation";
 import { cn } from "cn";
 import { WhatsAppIcon } from "../_components/whatsapp-icon";
-import { contact } from "../_services/contact.service";
+import { OpeningHours } from "../_components/opening-hours";
+import { getContact } from "../_services/contact.service";
+import { getMapUrl, getWhatsAppUrl } from "../_utils/contact.utils";
 
 const itemClass = "gap-3.5 bg-card p-4 md:p-5";
 // shadcn puts the icon at the top, and here it should line up with the text
@@ -30,74 +32,79 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ContactPage() {
     const t = await getTranslations("ContactPage");
-    const tFooter = await getTranslations("Footer");
-    const address = (await getLocale()) === "en" ? contact.addressEn : contact.addressAr;
+    const { phoneNumber, addressAr, addressEn, hours } = await getContact();
+    const address = ((await getLocale()) === "en" && addressEn) || addressAr;
+    const whatsAppUrl = phoneNumber && getWhatsAppUrl(phoneNumber);
 
     return (
         <div className="flex flex-col gap-3.5 px-4 py-6 md:px-7 md:py-10 xl:px-18">
-            <h1 className="text-[28px] leading-10.25 font-bold md:text-[40px] md:leading-14.5">
+            <h1 className="text-[28px] leading-10.25 font-black md:text-[40px] md:leading-14.5">
                 {t("title")}
             </h1>
             <p className="mb-2 text-[15px] leading-5.5 text-muted-foreground">
                 {t("description")}
             </p>
 
-            <Item variant="outline" className={itemClass}>
-                <ItemMedia variant="icon" className={iconClass}>
-                    <Phone aria-hidden="true" className="size-5" />
-                </ItemMedia>
-                <ItemContent>
-                    <ItemTitle className={titleClass}>{t("phone")}</ItemTitle>
-                    <ItemDescription>
-                        <bdi dir="ltr">{contact.phoneNumber}</bdi>
-                    </ItemDescription>
-                </ItemContent>
-                <ItemActions className={actionsClass}>
-                    <a href={`tel:${contact.phoneNumber}`} className={cn(buttonVariants())}>
-                        {t("call")}
-                    </a>
-                    {/* WhatsApp needs the country code, and 2 + 010... makes 2010... */}
-                    <a
-                        href={`https://wa.me/2${contact.phoneNumber}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className={outlineButton}
-                    >
-                        <WhatsAppIcon />
-                        {t("whatsapp")}
-                    </a>
-                </ItemActions>
-            </Item>
+            {phoneNumber && (
+                <Item variant="outline" className={itemClass}>
+                    <ItemMedia variant="icon" className={iconClass}>
+                        <Phone aria-hidden="true" className="size-5" />
+                    </ItemMedia>
+                    <ItemContent>
+                        <ItemTitle className={titleClass}>{t(whatsAppUrl ? "phone" : "phoneOnly")}</ItemTitle>
+                        <ItemDescription>
+                            <bdi dir="ltr">{phoneNumber}</bdi>
+                        </ItemDescription>
+                    </ItemContent>
+                    <ItemActions className={actionsClass}>
+                        <a href={`tel:${phoneNumber}`} className={cn(buttonVariants())}>
+                            {t("call")}
+                        </a>
+                        {whatsAppUrl && (
+                            <a href={whatsAppUrl} target="_blank" rel="noreferrer" className={outlineButton}>
+                                <WhatsAppIcon />
+                                {t("whatsapp")}
+                            </a>
+                        )}
+                    </ItemActions>
+                </Item>
+            )}
 
-            <Item variant="outline" className={itemClass}>
-                <ItemMedia variant="icon" className={iconClass}>
-                    <MapPin aria-hidden="true" className="size-5" />
-                </ItemMedia>
-                <ItemContent>
-                    <ItemTitle className={titleClass}>{t("address")}</ItemTitle>
-                    <ItemDescription className="line-clamp-none">{address}</ItemDescription>
-                </ItemContent>
-                <ItemActions className={actionsClass}>
-                    <a
-                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className={outlineButton}
-                    >
-                        {t("openMap")}
-                    </a>
-                </ItemActions>
-            </Item>
+            {address && (
+                <Item variant="outline" className={itemClass}>
+                    <ItemMedia variant="icon" className={iconClass}>
+                        <MapPin aria-hidden="true" className="size-5" />
+                    </ItemMedia>
+                    <ItemContent>
+                        <ItemTitle className={titleClass}>{t("address")}</ItemTitle>
+                        <ItemDescription className="line-clamp-none">{address}</ItemDescription>
+                    </ItemContent>
+                    <ItemActions className={actionsClass}>
+                        <a
+                            href={getMapUrl(address)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className={outlineButton}
+                        >
+                            {t("openMap")}
+                        </a>
+                    </ItemActions>
+                </Item>
+            )}
 
-            <Item variant="outline" className={itemClass}>
-                <ItemMedia variant="icon" className={iconClass}>
-                    <Clock aria-hidden="true" className="size-5" />
-                </ItemMedia>
-                <ItemContent>
-                    <ItemTitle className={titleClass}>{t("hours")}</ItemTitle>
-                    <ItemDescription>{tFooter("hours")}</ItemDescription>
-                </ItemContent>
-            </Item>
+            {hours && (
+                <Item variant="outline" className={itemClass}>
+                    <ItemMedia variant="icon" className={iconClass}>
+                        <Clock aria-hidden="true" className="size-5" />
+                    </ItemMedia>
+                    <ItemContent>
+                        <ItemTitle className={titleClass}>{t("hours")}</ItemTitle>
+                        <ItemDescription>
+                            <OpeningHours {...hours} />
+                        </ItemDescription>
+                    </ItemContent>
+                </Item>
+            )}
 
             <Item variant="outline" className={itemClass}>
                 <ItemMedia variant="icon" className={iconClass}>

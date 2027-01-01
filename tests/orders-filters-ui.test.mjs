@@ -50,16 +50,20 @@ test("the timezone and currency come from the restaurant's settings", async () =
     await prisma.restaurantSettings.deleteMany();
 });
 
-test("only an active admin opens the page", async () => {
-    const goesTo = (headers, href) => assert.rejects(run(headers, getAdmin), (error) => error.href === href);
+test("only active staff with orders.view open the page", async () => {
+    const openOrders = () => getAdmin("orders.view");
+    const goesTo = (headers, href) => assert.rejects(run(headers, openOrders), (error) => error.href === href);
     await goesTo({}, "/sign-in");
     await goesTo({ cookie: "better-auth.session_token=made-up" }, "/session-expired");
     for (const data of [{}, { role: "driver" }, { role: "admin", banned: true }, { role: "admin", archivedAt: new Date() }]) {
         await goesTo((await signUp(data)).cookie, "/not-allowed");
     }
-    const admin = await signUp({ role: "admin" });
-    // The page sends this to the browser, so only the id
-    assert.deepEqual(await run(admin.cookie, getAdmin), { id: admin.id });
+    await goesTo((await signUp({ role: "menu_manager" })).cookie, "/admin/menu");
+    await goesTo((await signUp({ role: "accountant" })).cookie, "/admin/overview");
+    for (const role of ["admin", "manager", "cashier"]) {
+        const staff = await signUp({ role });
+        assert.deepEqual(await run(staff.cookie, openOrders), { id: staff.id, role });
+    }
 });
 
 test("every field has a label and starts with everything", () => {

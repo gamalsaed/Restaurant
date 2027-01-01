@@ -2,6 +2,8 @@ import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
+import { getChanges, saveAuditEvent } from "@/shared/_services/audit.service";
+import type { ActivityValues, AuditActor } from "@/shared/_types/admin-activity.types";
 import { ConflictError } from "@/shared/_utils/service-error.utils";
 import {
   newSettingsSchema,
@@ -84,6 +86,38 @@ const changedError = () =>
 const hasCode = (error: unknown, code: string) =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
 
+// How to reach the restaurant and where it is are only compared, the history doesn't keep them
+const getAuditValues = (settings: SettingsRow): ActivityValues => ({
+  name: settings.nameAr,
+  nameEn: settings.nameEn,
+  isOpen: settings.isOpen,
+  openingTime: settings.openingTime,
+  closingTime: settings.closingTime,
+  minimumOrderAmount: settings.minimumOrderAmount.toFixed(2),
+  pricePerKm: settings.pricePerKm?.toFixed(2) ?? null,
+  minimumDeliveryFee: settings.minimumDeliveryFee?.toFixed(2) ?? null,
+  notifyNewOrders: settings.notifyNewOrders,
+  notifyDeliveryOutcome: settings.notifyDeliveryOutcome,
+  phoneNumber: settings.phoneNumber,
+  contactEmail: settings.contactEmail,
+  address: JSON.stringify([settings.addressAr, settings.addressEn]),
+  location: JSON.stringify([settings.formattedAddress, settings.latitude, settings.longitude]),
+});
+
+const saveSettingsEvent = (
+  tx: Prisma.TransactionClient,
+  actor: AuditActor,
+  before: SettingsRow | null,
+  after: SettingsRow,
+) =>
+  saveAuditEvent(tx, actor, {
+    action: before ? "UPDATED" : "CREATED",
+    entity: "SETTINGS",
+    id: where.id,
+    name: null,
+    changes: getChanges(before && getAuditValues(before), getAuditValues(after)),
+  });
+
 // Check requireAdmin before calling any of these
 
 export async function getAdminSettings(): Promise<AdminSettings> {
@@ -91,10 +125,10 @@ export async function getAdminSettings(): Promise<AdminSettings> {
   return settings ? toAdminSettings(settings) : { isConfigured: false, version: null };
 }
 
-export async function updateAdminSettings({
-  expectedVersion,
-  ...changes
-}: SettingsUpdate): Promise<ConfiguredSettings> {
+export async function updateAdminSettings(
+  actor: AuditActor,
+  { expectedVersion, ...changes }: SettingsUpdate,
+): Promise<ConfiguredSettings> {
   const saved = await prisma.restaurantSettings.findUnique({ where, select: settingsSelect });
   // null means the admin saw no settings yet
   if ((saved?.updatedAt.toISOString() ?? null) !== expectedVersion) throw changedError();
@@ -107,11 +141,14 @@ export async function updateAdminSettings({
     const { nameAr } = newSettingsSchema.parse(data);
     try {
       // The database fills in the rest: Cairo time, EGP, open, no minimum
-      const created = await prisma.restaurantSettings.create({
-        data: { ...data, ...where, nameAr },
-        select: settingsSelect,
+      return await prisma.$transaction(async (tx) => {
+        const created = await tx.restaurantSettings.create({
+          data: { ...data, ...where, nameAr },
+          select: settingsSelect,
+        });
+        await saveSettingsEvent(tx, actor, null, created);
+        return toAdminSettings(created);
       });
-      return toAdminSettings(created);
     } catch (error) {
       // Another save made them first
       if (hasCode(error, "P2002")) throw changedError();
@@ -120,13 +157,16 @@ export async function updateAdminSettings({
   }
 
   try {
-    // The version is checked in the same query, so two saves at once can't both pass
-    const updated = await prisma.restaurantSettings.update({
-      where: { ...where, updatedAt: saved.updatedAt },
-      data,
-      select: settingsSelect,
+    return await prisma.$transaction(async (tx) => {
+      // The version is checked in the same query, so two saves at once can't both pass
+      const updated = await tx.restaurantSettings.update({
+        where: { ...where, updatedAt: saved.updatedAt },
+        data,
+        select: settingsSelect,
+      });
+      await saveSettingsEvent(tx, actor, saved, updated);
+      return toAdminSettings(updated);
     });
-    return toAdminSettings(updated);
   } catch (error) {
     // P2025 means no row has that date anymore
     if (hasCode(error, "P2025")) throw changedError();

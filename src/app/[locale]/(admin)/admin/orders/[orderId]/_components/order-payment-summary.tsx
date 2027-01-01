@@ -12,6 +12,13 @@ export function OrderPaymentSummary({ order, ...settings }: OrderSectionProps) {
     <OrderSection title={t("title")}>
       <dl className="flex flex-col gap-3">
         <DetailRow label={t("subtotal")}>{price(order.subtotal)}</DetailRow>
+        {order.couponCode && (
+          <DetailRow
+            label={t.rich("discount", { code: order.couponCode, bdi: (chunks) => <bdi>{chunks}</bdi> })}
+          >
+            <bdi>-{price(order.discount)}</bdi>
+          </DetailRow>
+        )}
         <DetailRow label={t("deliveryFee")}>{price(order.deliveryFee)}</DetailRow>
         <DetailRow label={<span className="font-bold text-foreground">{t("total")}</span>}>
           <span className="text-base">{price(order.total)}</span>

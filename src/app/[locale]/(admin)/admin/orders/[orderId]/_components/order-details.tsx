@@ -21,7 +21,7 @@ import { OrderPaymentSummary } from "./order-payment-summary";
 import { OrderProblem } from "./order-problem";
 import { OrderStatusBanner } from "./order-status-banner";
 
-export function OrderDetails({ userId, orderId, ...format }: OrderDetailsProps) {
+export function OrderDetails({ userId, orderId, canCancel, ...format }: OrderDetailsProps) {
   const t = useTranslations("Admin.Orders.Details");
   // The list's filters, they came along in the URL
   const [url] = useQueryStates(ordersUrlParsers);
@@ -70,6 +70,7 @@ export function OrderDetails({ userId, orderId, ...format }: OrderDetailsProps) 
               <OrderActions
                 userId={userId}
                 order={order}
+                canCancel={canCancel}
                 backHref={backHref}
                 onRefresh={refetch}
                 isRefreshing={isFetching}

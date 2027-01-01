@@ -83,13 +83,13 @@ const address = {
 const order = {
     id: "order-1", number: 1042, status: "PENDING", createdAt: "2026-06-27T11:26:00.000Z", updatedAt: "2026-06-27T11:26:00.000Z",
     deliveredAt: null, customer: { name: "نور أحمد", phone: "01012345678" }, deliveryAddress: address, items: [item],
-    subtotal: "130.00", deliveryFee: "34.00", total: "164.00", paymentMethod: "CASH_ON_DELIVERY", paymentStatus: "UNPAID",
+    subtotal: "130.00", couponCode: null, discount: "0.00", deliveryFee: "34.00", total: "164.00", paymentMethod: "CASH_ON_DELIVERY", paymentStatus: "UNPAID",
     driver: null, deliveryAttempts: [], events: [event("CREATED", { actor: { id: "c1", name: "نور أحمد" } })],
 };
 
 const open = ({ locale = "en", orderId = "order-1", userId = "admin-1", searchParams = "", currency = "EGP" } = {}) =>
     intl(locale, h(QueryClientProvider, { client }, h(NuqsTestingAdapter, { searchParams },
-        h(OrderDetails, { userId, orderId, timeZone: "Africa/Cairo", currency }))));
+        h(OrderDetails, { userId, orderId, timeZone: "Africa/Cairo", currency, canCancel: true }))));
 const show = (data, options) => {
     client.setQueryData(keys.detail("admin-1", "order-1"), { success: true, data: { ...order, ...data } });
     return open(options);

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getRestaurantSettings } from "@/features/admin-orders/_services/restaurant-settings.service";
+import { can } from "@/lib/permissions";
 import { getAdmin } from "../../../_services/admin.service";
 import { OrderDetails } from "./_components/order-details";
 import { OrderDetailsSkeleton } from "./_components/order-details-skeleton";
@@ -32,13 +33,14 @@ export default function OrderPage({ params }: PageProps<"/[locale]/admin/orders/
 }
 
 async function Order({ orderId }: { orderId: string }) {
-  const { id } = await getAdmin();
+  const { id, role } = await getAdmin("orders.view");
   const { timeZone, currency } = await getRestaurantSettings();
   return (
     <OrderDetails
       key={orderId}
       orderId={orderId}
       userId={id}
+      canCancel={can(role, "orders.cancel")}
       timeZone={timeZone}
       currency={currency}
     />

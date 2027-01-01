@@ -11,6 +11,7 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { Link } from "@/i18n/navigation";
+import { OrderStatusBadge } from "@/shared/components/order-status-badge";
 import { AccountShell } from "../_components/account-shell";
 import { getUser } from "../_services/account.service";
 import { getCustomerOrders } from "./_services/order.service";
@@ -34,7 +35,6 @@ async function Orders() {
   const { id } = await getUser();
   const orders = await getCustomerOrders(id);
   const t = await getTranslations("AccountPage.orders");
-  const tStatus = await getTranslations("OrderStatus");
   const format = await getFormatter();
 
   if (!orders.length) return <p className="text-sm text-muted-foreground">{t("empty")}</p>;
@@ -44,11 +44,12 @@ async function Orders() {
       {orders.map(({ number, status, createdAt, total }) => (
         <Item key={number} role="listitem" variant="outline" className="gap-2 bg-background p-4">
           <ItemContent className="basis-full">
-            <ItemTitle className="text-base font-bold">
-              <bdi>{t("number", { number: String(number) })}</bdi>
-              <span aria-hidden="true">/</span>
-              {tStatus(status)}
-            </ItemTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <ItemTitle className="text-lg font-black">
+                <bdi>{t("number", { number: String(number) })}</bdi>
+              </ItemTitle>
+              <OrderStatusBadge status={status} />
+            </div>
             <ItemDescription className="text-[13px]">
               {format.dateTime(createdAt, { day: "numeric", month: "long" })}
               {" • "}

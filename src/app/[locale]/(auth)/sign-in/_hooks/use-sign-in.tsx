@@ -2,10 +2,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-clinet";
+import { getHome } from "@/lib/permissions";
 import { isEmail, type SignInSchemaType } from "../_schema/sign-in.schema";
-
-// A customer isn't here, they go to the home page
-const homes: Record<string, string> = { admin: "/admin", driver: "/driver" };
 
 export function useSignIn() {
     const router = useRouter();
@@ -21,7 +19,7 @@ export function useSignIn() {
             return "role" in data.user ? String(data.user.role) : "user";
         },
         onSuccess: (role) => {
-            const home = homes[role];
+            const home = getHome(role);
             if (!home) return router.push("/");
             router.push(home);
             // Forget the customer pages the browser loaded before signing in

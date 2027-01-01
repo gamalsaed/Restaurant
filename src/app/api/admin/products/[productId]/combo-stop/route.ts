@@ -9,10 +9,10 @@ import type { AdminProductResponse } from "@/shared/_types/admin-products.types"
 
 type Context = RouteContext<"/api/admin/products/[productId]/combo-stop">;
 
-// Protected, admins only. What to do with a combo that stopped because an item was missing
+// Protected, staff with menu.manage. What to do with a combo that stopped because an item was missing
 
 async function decide(request: Request, { params }: Context) {
-    const admin = await requireAdminMutation();
+    const admin = await requireAdminMutation("menu.manage");
     const { productId } = productParamsSchema.parse(await params);
     const decision = comboDecisionSchema.parse(await readJsonBody(request));
 

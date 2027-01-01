@@ -2,9 +2,9 @@ import { maxImageBytes, photoSize } from "@/shared/_utils/product-image.utils";
 
 // Draws the picture again before the upload, at the size the server keeps. Phone photos get much smaller,
 // and hidden details like where it was taken are left behind. Throws when the file isn't a picture
-export async function preparePhoto(file: Blob): Promise<Blob> {
+export async function preparePhoto(file: Blob, size = photoSize): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, photoSize.width / bitmap.width, photoSize.height / bitmap.height);
+  const scale = Math.min(1, size.width / bitmap.width, size.height / bitmap.height);
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));

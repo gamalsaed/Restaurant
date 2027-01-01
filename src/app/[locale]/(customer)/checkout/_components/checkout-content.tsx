@@ -17,10 +17,11 @@ import { useRestaurantAvailability } from "@/features/restaurant-availability/_h
 import { Link } from "@/i18n/navigation";
 import { ErrorBox } from "@/shared/components/error-box";
 import { CartContext } from "@/shared/providers/cart-provider";
+import { useCoupon } from "../_hooks/use-coupon";
 import { usePlaceOrder } from "../_hooks/use-place-order";
 import { useCheckout } from "../_hooks/use-checkout";
 import type { CheckoutContentProps } from "../_types/checkout.types";
-import { getSummary } from "../_utils/checkout";
+import { getOrderTotal, getSummary } from "../_utils/checkout";
 import {
   getProblem,
   hasUnconfirmedOrder,
@@ -44,9 +45,20 @@ export function CheckoutContent({ products, userId }: CheckoutContentProps) {
   const now = useContext(DiscountContext);
   const { removeItems } = useContext(CartContext);
   const { items, getLatestItems, addresses, isLoading, isError } = useCheckout(userId);
-  // Here and not in the form, which starts again when a new address is added
+  const { lines, hasUnavailable } = getSummary(
+    items,
+    products.map((product) => checkDiscount(product, now)),
+    isEnglish,
+  );
+  // These two are here and not in the form, which starts again when a new address is added
+  const coupon = useCoupon(
+    userId,
+    items,
+    getOrderTotal(lines, null).toFixed(2),
+    isOpen && !hasUnavailable,
+  );
   const { placeOrder, confirmOrder, reset, isPending, placed, error, sentItems } =
-    usePlaceOrder(userId, getLatestItems);
+    usePlaceOrder(userId, getLatestItems, coupon.remove);
 
   // Before everything else, so there is no confirm button left to press
   if (placed && !placed.isVerified) {
@@ -89,12 +101,6 @@ export function CheckoutContent({ products, userId }: CheckoutContentProps) {
 
   if (isLoading) return <div className="min-h-dvh" />;
   if (isError) return <ErrorBox error={t("loadError")} />;
-
-  const { lines, hasUnavailable } = getSummary(
-    items,
-    products.map((product) => checkDiscount(product, now)),
-    isEnglish,
-  );
 
   // Off the menu, or without a price we can charge
   const missingItems = items.filter(({ id }) => !lines.some((line) => line.id === id));
@@ -156,6 +162,22 @@ export function CheckoutContent({ products, userId }: CheckoutContentProps) {
         userId={userId}
         canRecover={canRecover}
         lines={lines}
+        coupon={
+          userId
+            ? {
+                ...coupon,
+                // The last error may be about the coupon that was there before
+                apply: (code) => {
+                  coupon.apply(code);
+                  reset();
+                },
+                remove: () => {
+                  coupon.remove();
+                  reset();
+                },
+              }
+            : undefined
+        }
         addresses={addresses}
         refusedProblem={addressRefusal}
         onSubmit={(values, delivery) => placeOrder(values, items, delivery)}

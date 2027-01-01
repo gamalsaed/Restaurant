@@ -2,11 +2,15 @@ import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
-import type { CategoriesOrder, CategoryChanges, CategoryData } from "../_schemas/admin-categories.schema";
+import type { CategoriesOrder, CategoryChanges, CategoryData, CategoryStatus } from "../_schemas/admin-categories.schema";
+import type { AuditActor } from "../_types/admin-activity.types";
 import type { AdminCategory } from "../_types/admin-categories.types";
 import { toSlug } from "../_utils/category-slug.utils";
 import { combosSlug } from "../_utils/combo.utils";
 import { ConflictError, ServiceError } from "../_utils/service-error.utils";
+import { getChanges, saveAuditEvent } from "./audit.service";
+import { syncCategoryCombos } from "./combo-stop.service";
+import { lockProducts } from "./product-order.service";
 
 const categorySelect = {
   id: true,
@@ -32,6 +36,8 @@ const toAdminCategory = (category: CategoryRow): AdminCategory => ({
   updatedAt: category.updatedAt.toISOString(),
 });
 
+const getAuditValues = ({ nameAr, nameEn, isActive }: CategoryRow) => ({ name: nameAr, nameEn, isActive });
+
 // Check requireAdmin before calling any of these
 
 // Includes inactive categories
@@ -55,11 +61,21 @@ const hasCode = (error: unknown, code: string) =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
 
 // A new category goes last
-export async function createCategory(data: CategoryData): Promise<AdminCategory> {
+export async function createCategory(actor: AuditActor, data: CategoryData): Promise<AdminCategory> {
   const { _max } = await prisma.category.aggregate({ _max: { displayOrder: true } });
   const displayOrder = (_max.displayOrder ?? 0) + 1;
   const save = (slug: string) =>
-    prisma.category.create({ data: { ...data, slug, displayOrder }, select: categorySelect });
+    prisma.$transaction(async (tx) => {
+      const category = await tx.category.create({ data: { ...data, slug, displayOrder }, select: categorySelect });
+      await saveAuditEvent(tx, actor, {
+        action: "CREATED",
+        entity: "CATEGORY",
+        id: category.id,
+        name: category.nameAr,
+        changes: getChanges(null, getAuditValues(category)),
+      });
+      return category;
+    });
 
   const slug = toSlug(data.nameEn ?? "");
   const uniqueSlug = `${slug || "category"}-${crypto.randomUUID().slice(0, 8)}`;
@@ -73,31 +89,73 @@ export async function createCategory(data: CategoryData): Promise<AdminCategory>
   return toAdminCategory(category);
 }
 
-// The slug stays the same after a rename, so old links keep working
-export async function updateCategory(
+async function saveChanges(
+  db: Prisma.TransactionClient,
+  actor: AuditActor,
   id: string,
-  { updatedAt, ...data }: CategoryChanges,
+  { updatedAt, ...data }: CategoryChanges | CategoryStatus,
 ): Promise<AdminCategory> {
+  const saved = await db.category.findUnique({ where: { id }, select: categorySelect });
+  if (!saved) throw new ServiceError("not-found", "Category not found");
   try {
-    // The date is checked in the same query, so two saves at once can't both pass
-    const category = await prisma.category.update({
+    // The date is checked in the same query, so two saves at once can't both pass.
+    // It also means "saved" is really what was there before
+    const category = await db.category.update({
       where: { id, updatedAt },
       data,
       select: categorySelect,
+    });
+    await saveAuditEvent(db, actor, {
+      action: "UPDATED",
+      entity: "CATEGORY",
+      id,
+      name: category.nameAr,
+      changes: getChanges(getAuditValues(saved), getAuditValues(category)),
     });
     return toAdminCategory(category);
   } catch (error) {
     // P2025 means no row matched: the category is gone, or it has a newer date
     if (!hasCode(error, "P2025")) throw error;
-    const exists = await prisma.category.findUnique({ where: { id }, select: { id: true } });
+    const exists = await db.category.findUnique({ where: { id }, select: { id: true } });
     throw exists
       ? new ConflictError("CATEGORY_CHANGED", "Category was changed by someone else")
       : new ServiceError("not-found", "Category not found");
   }
 }
 
+// The slug stays the same after a rename, so old links keep working
+export const updateCategory = (actor: AuditActor, id: string, changes: CategoryChanges) =>
+  prisma.$transaction((tx) => saveChanges(tx, actor, id, changes));
+
+// Shows or hides the category with everything in it. The products keep their own switches.
+// Combos that have something from it stop with it, and wait for an admin when it is back
+export async function setCategoryStatus(
+  actor: AuditActor,
+  id: string,
+  status: CategoryStatus,
+): Promise<AdminCategory> {
+  return prisma.$transaction(
+    async (tx) => {
+      // Before the category, in the same order as saving a product, so the two can't wait for each other
+      await lockProducts(tx);
+      const category = await tx.category.findUnique({ where: { id }, select: categorySelect });
+      // Already so: the same request again after its answer was lost, or another admin was faster
+      if (category?.isActive === status.isActive) return toAdminCategory(category);
+
+      await syncCategoryCombos(tx, id);
+      const saved = await saveChanges(tx, actor, id, status);
+      await syncCategoryCombos(tx, id);
+      return saved;
+    },
+    { timeout: 15_000 },
+  );
+}
+
 // Numbers the categories 1, 2, 3... in the order of the ids, if the saved order is still expectedIds
-export async function reorderCategories({ ids, expectedIds }: CategoriesOrder): Promise<AdminCategory[]> {
+export async function reorderCategories(
+  actor: AuditActor,
+  { ids, expectedIds }: CategoriesOrder,
+): Promise<AdminCategory[]> {
   return prisma.$transaction(async (tx) => {
     // Other moves, edits and new categories wait here until this one is saved, reading doesn't.
     // Locking only the rows would let a new category in after the check
@@ -113,6 +171,9 @@ export async function reorderCategories({ ids, expectedIds }: CategoriesOrder): 
       UPDATE "Category" SET "displayOrder" = sorted.place
       FROM unnest(${ids}::text[]) WITH ORDINALITY AS sorted(id, place)
       WHERE "Category".id = sorted.id`;
+    if (ids.join() !== expectedIds.join()) {
+      await saveAuditEvent(tx, actor, { action: "REORDERED", entity: "CATEGORY", id: null, name: null });
+    }
     return getAdminCategories(tx);
   });
 }

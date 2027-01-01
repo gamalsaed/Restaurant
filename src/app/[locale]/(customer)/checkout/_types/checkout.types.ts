@@ -26,18 +26,38 @@ export type SummaryDelivery = {
   onRetry: () => void;
 };
 
+// The coupon the customer typed, and what is known about it
+export type CheckoutCoupon = {
+  // Undefined until one is applied
+  code?: string;
+  // Missing while it loads and when the code can't be used
+  discount?: string;
+  isLoading: boolean;
+  error: Error | null;
+  apply: (code: string) => void;
+  remove: () => void;
+  onRetry: () => void;
+};
+
 // What goes with the form when it is sent
 export type SubmittedDelivery = {
   // The fee on the screen, the server refuses the order if it is not the real one
   expectedDeliveryFee?: string;
   // The version of the address the customer looked at
   expectedAddressVersion?: string;
+  // The food and the discount on the screen, compared like the fee
+  expectedSubtotal?: string;
+  expectedLineTotals?: string[];
+  couponCode?: string;
+  expectedDiscount?: string;
   // Why no new order may go yet. One that was sent before still can
-  blockedBy?: "noQuote" | "DELIVERY_ADDRESS_CHANGED" | "not-found";
+  blockedBy?: "noQuote" | "noCoupon" | "DELIVERY_ADDRESS_CHANGED" | "not-found";
 };
 
 export type OrderSummaryProps = {
   lines: OrderSummaryLine[];
+  // What the coupon takes off, for the screen
+  discount?: string;
   delivery: SummaryDelivery;
   // The confirm button on checkout, nothing on the accepted and rejected pages
   children?: ReactNode;
@@ -55,6 +75,8 @@ export type CheckoutFormProps = {
   // True while an earlier order has no answer
   canRecover?: boolean;
   lines: OrderSummaryLine[];
+  // Missing for guests, they have to sign in first
+  coupon?: CheckoutCoupon;
   addresses: VersionedAddress[];
   // The last order was refused because of the address
   refusedProblem?: "DELIVERY_ADDRESS_CHANGED" | "not-found";

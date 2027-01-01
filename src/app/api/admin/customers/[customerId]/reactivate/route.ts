@@ -10,17 +10,17 @@ import { handleApiError } from "@/lib/api-error";
 
 type Context = RouteContext<"/api/admin/customers/[customerId]/reactivate">;
 
-// Protected, admins only
+// Protected, staff with customers.manage
 
 async function runReactivate(request: Request, { params }: Context) {
-    const { id: adminId } = await requireAdminMutation();
+    const admin = await requireAdminMutation("customers.manage");
 
     const { customerId } = adminCustomerParamsSchema.parse(await params);
     const { expected } = accountActionSchema.parse(await readJsonBody(request));
 
     const body: AdminCustomerAccountResponse = {
         success: true,
-        data: await changeCustomerAccount(adminId, customerId, { action: "reactivate", expected }),
+        data: await changeCustomerAccount(admin, customerId, { action: "reactivate", expected }),
     };
     return Response.json(body);
 }

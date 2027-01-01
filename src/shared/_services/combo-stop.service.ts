@@ -1,7 +1,7 @@
 import "server-only";
 
-import type { ComboAction, ComboStop, NotificationType, Prisma } from "@/generated/prisma/client";
-import { activeWithRole } from "@/lib/permissions";
+import { type ComboAction, type ComboStop, type NotificationType, Prisma } from "@/generated/prisma/client";
+import { activeStaffWith } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 import type { ComboDecision } from "../_schemas/admin-products.schema";
 import type { MissingComponent } from "../_types/admin-products.types";
@@ -20,14 +20,24 @@ const notificationTypes = {
 } satisfies Record<AutomaticAction, NotificationType>;
 
 // Raw, so updatedAt stays: nothing the admin typed changed, and an open form can still be saved
-const setComboStop = (tx: Transaction, id: string, stop: ComboStop | null) =>
-  tx.$executeRaw`UPDATE "Product" SET "comboStop" = ${stop}::"ComboStop" WHERE "id" = ${id}`;
+async function setComboStop(tx: Transaction, ids: string[], stop: ComboStop | null) {
+  if (ids.length === 0) return;
+  await tx.$executeRaw`UPDATE "Product" SET "comboStop" = ${stop}::"ComboStop" WHERE "id" IN (${Prisma.join(ids)})`;
+}
 
-async function addEvent(tx: Transaction, comboId: string, action: AutomaticAction, components: MissingComponent[]) {
-  const { id: comboEventId } = await tx.comboEvent.create({ data: { comboId, action, components } });
-  const admins = await tx.user.findMany({ where: activeWithRole("admin"), select: { id: true } });
+type NewEvent = { comboId: string; action: AutomaticAction; components: MissingComponent[] };
+
+// All at once, a category can stop many combos
+async function addEvents(tx: Transaction, data: NewEvent[]) {
+  if (data.length === 0) return;
+  const events = await tx.comboEvent.createManyAndReturn({ data, select: { id: true, comboId: true } });
+  const admins = await tx.user.findMany({ where: activeStaffWith("menu.manage"), select: { id: true } });
+  const actions = new Map(data.map(({ comboId, action }) => [comboId, action]));
   await tx.notification.createMany({
-    data: admins.map(({ id }) => ({ recipientId: id, comboEventId, type: notificationTypes[action] })),
+    data: events.flatMap(({ id: comboEventId, comboId }) => {
+      const type = notificationTypes[actions.get(comboId)!];
+      return admins.map(({ id }) => ({ recipientId: id, comboEventId, type }));
+    }),
   });
 }
 
@@ -40,15 +50,14 @@ function getNewAction(stop: ComboStop | null, missing: MissingComponent[], known
 }
 
 // Stops the combos on sale that lost an item, and notices when their items are back. It never starts one again.
-// Call it before and after every change to a product, in the same transaction and with the products locked.
-// "Before" catches what changed without this code, like a category that was turned off in the database.
-// If the app gets a way to turn a category off, that has to call it for its products too
-export async function syncCombos(tx: Transaction, productId: string) {
+// Call one of the two below before and after every change, in the same transaction and with the products locked.
+// "Before" catches what changed without this code, like a category that was turned off in the database
+async function syncCombosWhere(tx: Transaction, affected: Prisma.ProductWhereInput) {
   const combos = await tx.product.findMany({
     where: {
       status: "PUBLISHED",
       AND: [
-        { OR: [{ id: productId, comboItems: { some: {} } }, { comboItems: { some: { productId } } }] },
+        affected,
         { OR: [{ isAvailable: true }, { comboStop: { not: null } }] },
       ],
     },
@@ -62,21 +71,38 @@ export async function syncCombos(tx: Transaction, productId: string) {
     },
   });
 
+  const turnedOff: string[] = [];
+  const events: NewEvent[] = [];
   for (const { id, isAvailable, comboStop, comboItems, comboEvents } of combos) {
     // An admin turned it off. That is their own decision now, not a stop
     if (!isAvailable) {
-      await setComboStop(tx, id, null);
+      turnedOff.push(id);
       continue;
     }
     if (comboStop === "KEPT_OFF") continue;
 
     const missing = getMissingComponents(comboItems);
     const action = getNewAction(comboStop, missing, (comboEvents[0]?.components ?? []) as MissingComponent[]);
-    if (!action) continue;
-    await addEvent(tx, id, action, missing);
-    await setComboStop(tx, id, action === "READY" ? "READY" : "BLOCKED");
+    if (action) events.push({ comboId: id, action, components: missing });
   }
+
+  await addEvents(tx, events);
+  const idsOf = (isReady: boolean) =>
+    events.filter(({ action }) => (action === "READY") === isReady).map(({ comboId }) => comboId);
+  await setComboStop(tx, turnedOff, null);
+  await setComboStop(tx, idsOf(true), "READY");
+  await setComboStop(tx, idsOf(false), "BLOCKED");
 }
+
+// The product itself if it is a combo, and every combo that has it
+export const syncCombos = (tx: Transaction, productId: string) =>
+  syncCombosWhere(tx, {
+    OR: [{ id: productId, comboItems: { some: {} } }, { comboItems: { some: { productId } } }],
+  });
+
+// Every combo with an item from this category. The combos inside it aren't missing anything, they are only hidden
+export const syncCategoryCombos = (tx: Transaction, categoryId: string) =>
+  syncCombosWhere(tx, { comboItems: { some: { product: { categoryId } } } });
 
 // The only way a stopped combo starts again. eventId is the last thing the admin saw,
 // so an answer to an old notification is refused. Check requireAdminMutation before calling it
@@ -108,6 +134,6 @@ export async function decideCombo(comboId: string, { eventId, decision }: ComboD
     else if (combo.comboStop !== "READY") throw changed();
 
     await tx.comboEvent.create({ data: { comboId, action, actorId } });
-    await setComboStop(tx, comboId, action === "REACTIVATED" ? null : "KEPT_OFF");
+    await setComboStop(tx, [comboId], action === "REACTIVATED" ? null : "KEPT_OFF");
   });
 }
