@@ -15,7 +15,7 @@ import {
 } from "../_utils/orders-filters.utils";
 
 export const searchDelay = 400;
-const noFilters = { status: null, driverId: null, date: null };
+const noFilters = { buyer: null, status: null, driverId: null, date: null, endDate: null };
 
 // Call it once per page and pass the values down, because each call has its own search text
 export function useOrdersFilters() {
@@ -69,11 +69,12 @@ export function useOrdersFilters() {
     setSearchInput,
     // undefined means all of them
     setStatus: (status: AdminOrdersQuery["status"]) => updateList({ status: status ?? null }),
+    setBuyer: (value: string) => updateList({ buyer: ordersUrlParsers.buyer.parse(value) }),
     setDriverId: (driverId: string | undefined) =>
       updateList({ driverId: ordersUrlParsers.driverId.parse(driverId ?? "") }),
     // "YYYY-MM-DD"
     setDate: (date: string | undefined) =>
-      updateList({ date: ordersUrlParsers.date.parse(date ?? "") }),
+      updateList({ date: ordersUrlParsers.date.parse(date ?? ""), endDate: null }),
     setPage: (page: number) =>
       updateUrl({ page: ordersUrlParsers.page.parse(String(page)) ?? defaultFilters.page }),
     setLimit: (limit: number) =>
@@ -85,7 +86,7 @@ export function useOrdersFilters() {
       if (changes) updateList(changes);
     },
     hasActiveFilters: Boolean(
-      filters.search || filters.status || filters.driverId || filters.date,
+      filters.search || filters.buyer || filters.status || filters.driverId || filters.date,
     ),
     // Keeps the sorting and the page size
     clearFilters: () => {

@@ -298,7 +298,7 @@ export const replaceDriver = ({
       data: [
         { recipientId: active.driverId, eventId: event.id, type: "ASSIGNMENT_CANCELLED" },
         { recipientId: driver.id, eventId: event.id, type: "DRIVER_ASSIGNED" },
-        { recipientId: customerId, eventId: event.id, type: "ASSIGNMENT_UPDATED" },
+        ...(customerId ? [{ recipientId: customerId, eventId: event.id, type: "ASSIGNMENT_UPDATED" as const }] : []),
       ],
     });
 

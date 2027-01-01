@@ -377,7 +377,7 @@ test("the real API, from choosing a driver to the new page", async () => {
         const html = show(real);
         const text = getText(html);
         // The only thing left to do with an order on the way
-        assert.deepEqual(buttons(html), ["Change driver"]);
+        assert.deepEqual(buttons(html), ["Kitchen ticket", "Cashier receipt", "Change driver"]);
         for (const part of ["Out for delivery", `Driver: ${name}`, "01033345678", action === "assign" ? "Driver assigned" : "Driver reassigned", "By Maryam"]) assert.ok(text.includes(part), part);
         assert.deepEqual([(await find()).availability, (await find()).canAssign], ["BUSY", false]);
         leave();

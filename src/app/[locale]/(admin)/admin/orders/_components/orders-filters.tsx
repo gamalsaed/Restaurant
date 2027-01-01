@@ -28,6 +28,7 @@ export function OrdersFilters({
   setSearchInput,
   setStatus,
   setDate,
+  setBuyer,
   setDriverId,
   hasActiveFilters,
   clearFilters,
@@ -110,8 +111,15 @@ export function OrdersFilters({
         </Select>
       </div>
 
-      <OrdersDateFilter date={filters.date} onChange={setDate} timeZone={timeZone} />
+      <OrdersDateFilter date={filters.date} endDate={filters.endDate} onChange={setDate} timeZone={timeZone} />
 
+      <Label className="grid gap-2">{t("buyer")}
+        <select className="h-10 rounded-md border bg-background px-3" value={filters.buyer ?? ""} onChange={event => setBuyer(event.target.value)}>
+          <option value="">{t("allBuyers")}</option>
+          <option value="guest">{t("guest")}</option>
+          <option value="registered">{t("registered")}</option>
+        </select>
+      </Label>
       <OrdersDriverFilter
         driverId={filters.driverId}
         onChange={setDriverId}

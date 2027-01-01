@@ -1,7 +1,7 @@
 // GET and PATCH /api/admin/settings, and the public GET /api/restaurant/settings
 import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
-import { prisma, send, signUp } from "./helpers.mjs";
+import { addZone, prisma, send, signUp } from "./helpers.mjs";
 import { load, stop } from "./setup.mjs";
 
 const adminRoute = await load("app/api/admin/settings/route.ts");
@@ -141,6 +141,7 @@ test("the first save needs the Arabic name and no version", async () => {
         minimumDeliveryFee: null,
         notifyNewOrders: true,
         notifyDeliveryOutcome: true,
+        automaticHours: false,
     });
     assert.deepEqual((await read()).data.data, answer.data.data);
 });
@@ -407,4 +408,42 @@ test("the public answer follows the admin's save right away", async () => {
     // A timezone that isn't real falls back to Cairo
     assert.equal(data.timezone, "Africa/Cairo");
     assert.deepEqual([data.openingTime, data.closingTime, data.nameEn], [null, null, null]);
+});
+test("area changes require settings access, preserve boundaries and reject stale versions", async () => {
+    const zones = await load("app/api/admin/settings/zones/route.ts");
+    const zone = await addZone(20, 30, 9);
+    const patch = (headers, body) => send(zones, "PATCH", "/admin/settings/zones", { headers, body });
+    const body = { id: zone.id, nameAr: "منطقة", nameEn: "", deliveryFee: "11.50", isActive: false,
+        expectedVersion: zone.updatedAt.toISOString() };
+    assert.equal((await patch({}, body)).status, 401);
+    for (const account of [customer, driver, suspended, archived]) {
+        assert.equal((await patch(account.bearer, body)).status, 403);
+    }
+    assert.equal((await patch(admin.cookie, { ...body, deliveryFee: "-1" })).status, 400);
+    assert.equal((await patch(admin.cookie, body)).status, 200);
+    assert.equal((await patch(admin.bearer, body)).status, 409);
+    const current = await prisma.deliveryZone.findUniqueOrThrow({ where: { id: zone.id } });
+    assert.equal(current.deliveryFee.toFixed(2), "11.50");
+    assert.deepEqual(current.boundary, zone.boundary);
+    assert.equal(current.isActive, false);
+});
+
+test("automatic hours require a complete schedule and the manual switch can close it", async () => {
+    await seed({});
+    await assertRefused({ automaticHours: true }, "openingTime");
+    const changed = await assertSaved({ automaticHours: true, openingTime: "21:00", closingTime: "02:00", isOpen: false });
+    assert.equal(changed.automaticHours, true);
+    assert.equal((await readPublic()).data.data.isOpen, false);
+    await assertRefused({ openingTime: null, closingTime: null }, "openingTime");
+});
+
+test("an active area cannot be moved over another active area", async () => {
+    const zones = await load("app/api/admin/settings/zones/route.ts");
+    const existing = await addZone(40, 42, 9);
+    const zone = await addZone(43, 45, 10);
+    const patch = boundary => send(zones, "PATCH", "/admin/settings/zones", { headers: admin.cookie,
+        body: { id: zone.id, expectedVersion: zone.updatedAt.toISOString(), nameAr: "Area",
+            nameEn: "", deliveryFee: "10", isActive: true, boundary } });
+    assert.equal((await patch(existing.boundary)).status, 409);
+    assert.equal((await patch({ type: "Polygon", coordinates: [[[44,44],[45,44],[45,45],[44,44]]] })).status, 200);
 });

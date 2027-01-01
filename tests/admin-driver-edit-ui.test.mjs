@@ -133,7 +133,7 @@ test("Edit is on, and not for an archived driver", () => {
         const card = (data) =>
             render(locale, h(DriverAccountCard, { userId: "a", driver: data, onReload: async () => data, listHref: "/admin/delivery" }));
         for (const data of [driver(), driver({ accountStatus: "SUSPENDED", suspension: { reason: "Late", until: null } })]) {
-            assert.deepEqual(buttons(card(data))[0], [t.edit, true]);
+            assert.deepEqual(buttons(card(data)).find(([label]) => label === t.edit), [t.edit, true]);
         }
         const html = card(driver({ accountStatus: "ARCHIVED", archivedAt: "2026-06-20T10:00:00.000Z" }));
         assert.deepEqual(buttons(html)[0], [t.edit, false]);

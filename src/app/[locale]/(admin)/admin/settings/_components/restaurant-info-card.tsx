@@ -120,6 +120,29 @@ export function RestaurantInfoCard({ currency, timeZone, isSaving }: RestaurantI
         <p id={`${id}-orders-hint`} className="text-xs leading-4.5 text-muted-foreground">
           {t("notifications.newOrdersHint")}
         </p>
+        <div className="flex items-center justify-between gap-3">
+          <Label htmlFor={`${id}-outcomes`}>
+            <Bell aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            {t("notifications.outcomes")}
+          </Label>
+          <Controller
+            control={control}
+            name="notifyDeliveryOutcome"
+            render={({ field }) => (
+              <Switch
+                id={`${id}-outcomes`}
+                inputRef={field.ref}
+                checked={field.value}
+                onCheckedChange={field.onChange}
+                readOnly={isSaving}
+                aria-describedby={`${id}-outcomes-hint`}
+              />
+            )}
+          />
+        </div>
+        <p id={`${id}-outcomes-hint`} className="text-xs leading-4.5 text-muted-foreground">
+          {t("notifications.outcomesHint")}
+        </p>
       </div>
     </Card>
   );

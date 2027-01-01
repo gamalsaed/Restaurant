@@ -1,5 +1,8 @@
 "use client";
 
+import { serializeAdminCustomersQuery } from "@/features/admin-customers/_utils/admin-customers-query.utils";
+import { PageExport } from "../../_components/page-export";
+
 import { useAdminCustomers } from "@/features/admin-customers/_hooks/use-admin-customers";
 import { useCustomersFilters } from "@/features/admin-customers/_hooks/use-customers-filters";
 import { AccountFilters } from "../../../_components/account-filters";
@@ -8,7 +11,7 @@ import type { CustomersManagementProps } from "../_types/customers.types";
 import { CustomerStatistics } from "./customer-statistics";
 import { CustomersTable } from "./customers-table";
 
-export function CustomersManagement({ userId, timeZone }: CustomersManagementProps) {
+export function CustomersManagement({ canExport, userId, timeZone }: CustomersManagementProps) {
   const { filters, setPage, ...filtersProps } = useCustomersFilters();
   const customers = useAdminCustomers(userId, filters);
 
@@ -29,6 +32,9 @@ export function CustomersManagement({ userId, timeZone }: CustomersManagementPro
         status={filters.status}
         {...filtersProps}
       />
+      {canExport && !customers.isError && !customers.isPlaceholderData && !!list?.data.length && (
+        <PageExport kind="customers" query={serializeAdminCustomersQuery(filters)} />
+      )}
       <CustomersTable
         customers={list?.data}
         pagination={

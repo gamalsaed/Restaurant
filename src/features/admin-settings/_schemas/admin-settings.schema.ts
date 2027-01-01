@@ -1,3 +1,4 @@
+import { boundarySchema } from "@/shared/_schemas/delivery-zone.schema";
 import { z } from "zod";
 import { toLatinDigits } from "@/shared/_schemas/admin-products.schema";
 import type {
@@ -58,6 +59,18 @@ const money = z
   .transform(toLatinDigits)
   .pipe(z.string().regex(/^\d{1,10}(\.\d{1,2})?$/));
 
+export const zoneUpdateSchema = z.strictObject({
+  boundary: boundarySchema.optional(),
+  id: z.string().min(1).max(128),
+  expectedVersion: z.iso.datetime(),
+  nameAr: text(100).min(1),
+  nameEn: text(100).transform(value => value || null),
+  deliveryFee: money,
+  isActive: z.boolean(),
+});
+
+export type ZoneUpdate = z.output<typeof zoneUpdateSchema>;
+
 // The database keeps 6 decimals, more would be rounded without telling anyone
 const coordinate = (limit: number) =>
   z
@@ -81,6 +94,7 @@ export const updateSettingsSchema = z
     contactEmail,
     addressAr: optionalText(500),
     addressEn: optionalText(500),
+    automaticHours: z.boolean().optional(),
     isOpen: z.boolean().optional(),
     openingTime: time,
     closingTime: time,
@@ -111,7 +125,8 @@ export const newSettingsSchema = z.object({ nameAr });
 
 // The next two are checked on what would be saved: the new values over the saved ones
 export const savedHoursSchema = z
-  .object({ openingTime: z.string().nullable(), closingTime: z.string().nullable() })
+  .object({ automaticHours: z.boolean().optional(), openingTime: z.string().nullable(), closingTime: z.string().nullable() })
+  .refine(({ automaticHours, openingTime }) => !automaticHours || !!openingTime, { path: ["openingTime"] })
   .refine(({ openingTime, closingTime }) => (openingTime === null) === (closingTime === null), {
     path: ["closingTime"],
   })
@@ -141,8 +156,10 @@ const fieldMessages = {
   minimumOrderAmount: "amount",
   pricePerKm: "amount",
   minimumDeliveryFee: "amount",
+  automaticHours: "required",
   isOpen: "required",
   notifyNewOrders: "required",
+  notifyDeliveryOutcome: "required",
   latitude: "location",
   longitude: "location",
   formattedAddress: "location",
@@ -168,6 +185,7 @@ export function buildSettingsFormSchema(opened: AdminSettings, messages: Setting
       phoneNumber: z.string(),
       addressAr: z.string(),
       addressEn: z.string(),
+      automaticHours: z.boolean(),
       isOpen: z.boolean(),
       openingTime: z.string(),
       closingTime: z.string(),
@@ -175,6 +193,7 @@ export function buildSettingsFormSchema(opened: AdminSettings, messages: Setting
       pricePerKm: z.string(),
       minimumDeliveryFee: z.string(),
       notifyNewOrders: z.boolean(),
+      notifyDeliveryOutcome: z.boolean(),
       latitude: z.number().nullable(),
       longitude: z.number().nullable(),
       formattedAddress: z.string(),
@@ -192,10 +211,10 @@ export function buildSettingsFormSchema(opened: AdminSettings, messages: Setting
         context.addIssue({ code: "custom", path: [name], message });
       }
 
-      if (changes.openingTime === undefined && changes.closingTime === undefined) return;
+      if (changes.automaticHours === undefined && changes.openingTime === undefined && changes.closingTime === undefined) return;
       const openingTime = values.openingTime || null;
       const closingTime = values.closingTime || null;
-      if (savedHoursSchema.safeParse({ openingTime, closingTime }).success) return;
+      if (savedHoursSchema.safeParse({ automaticHours: values.automaticHours, openingTime, closingTime }).success) return;
       context.addIssue({
         code: "custom",
         // Under the empty box, or under the closing time when both are the same

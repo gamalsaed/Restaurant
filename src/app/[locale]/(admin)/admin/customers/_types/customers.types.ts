@@ -8,6 +8,7 @@ import type { Pagination } from "@/features/admin-orders/_types/admin-orders.typ
 type CustomersFiltersState = ReturnType<typeof useCustomersFilters>;
 
 export type CustomersManagementProps = {
+  canExport?: boolean;
   // From the session the server checked
   userId: string;
   // The restaurant's, for every date

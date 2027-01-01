@@ -27,20 +27,24 @@ export const isPageInRange = ({ page, limit }: { page: number; limit: number }) 
 
 export const pageTooLarge = { path: ["page"], message: "Page is too large" };
 
+// Postgres has no year 0
+const orderDate = z.iso.date().refine((value) => value >= "0001-01-01", "Invalid date");
+
 export const adminOrdersQuerySchema = z
   .object({
     ...pageFields,
+    buyer: z.enum(["guest", "registered"]).optional(),
     status: z.enum(OrderStatus).optional(),
     // A driver's user id, or "unassigned"
     driverId: text.pipe(z.string().min(1).max(100)).optional(),
-    // Postgres has no year 0
-    date: z.iso
-      .date()
-      .refine((value) => value >= "0001-01-01", "Invalid date")
-      .optional(),
+    date: orderDate.optional(),
+    endDate: orderDate.optional(),
     // Counted back from now, so it isn't the same as today's date
     createdWithin: z.enum(["24h"]).optional(),
     sort: z.enum(["asc", "desc"]).default("desc"),
     sortBy: z.enum(["createdAt", "number", "total"]).default("createdAt"),
+  })
+  .refine(({ date, endDate }) => !endDate || (!!date && endDate >= date), {
+    path: ["endDate"], message: "Invalid date range",
   })
   .refine(isPageInRange, pageTooLarge);

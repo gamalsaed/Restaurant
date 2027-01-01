@@ -14,8 +14,18 @@ import { ItemGroup } from "@/components/ui/item";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NotificationItem } from "@/features/notifications/_components/notification-item";
 import { NotificationsError } from "@/features/notifications/_components/notifications-error";
-import { useNotifications } from "@/features/notifications/_hooks/use-notifications";
+import { useMarkAdminFeedRead, useNotifications } from "@/features/notifications/_hooks/use-notifications";
 import type { NotificationAudience, NotificationsProps } from "@/features/notifications/_types/notification.types";
+
+function MarkAll({ userId, through }: { userId: string; through: string }) {
+  const t = useTranslations("Notifications");
+  const action = useMarkAdminFeedRead(userId);
+  return (
+    <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(through)}>
+      {t("markAll")}
+    </Button>
+  );
+}
 
 const emptyTexts = {
   customer: "emptyDescription",
@@ -47,6 +57,9 @@ export function NotificationsList({ userId, audience = "customer" }: Notificatio
 
   return (
     <>
+      {!error && audience === "admin" && notifications[0] && !!data?.pages[0]?.unreadCount && (
+        <MarkAll userId={userId} through={notifications[0].id} />
+      )}
       {!error && notifications.length === 0 && (
         <Empty>
           <EmptyHeader>

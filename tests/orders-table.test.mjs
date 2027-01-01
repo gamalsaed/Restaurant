@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+// Load the store shim before Node installs the TypeScript hooks.
+import "@tanstack/react-table";
 import { after, test } from "node:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NextIntlClientProvider } from "next-intl";

@@ -1,4 +1,5 @@
 import "server-only";
+import { acceptsOrders } from "../_utils/opening-hours.utils";
 
 import { toTimeZone } from "@/features/admin-orders/_services/restaurant-settings.service";
 import prisma from "@/lib/prisma";
@@ -12,6 +13,7 @@ export async function getPublicRestaurantSettings(): Promise<PublicRestaurantSet
     select: {
       nameAr: true,
       nameEn: true,
+      automaticHours: true,
       isOpen: true,
       openingTime: true,
       closingTime: true,
@@ -26,7 +28,7 @@ export async function getPublicRestaurantSettings(): Promise<PublicRestaurantSet
     isConfigured: true,
     nameAr: settings.nameAr,
     nameEn: settings.nameEn,
-    isOpen: settings.isOpen,
+    isOpen: acceptsOrders(settings),
     openingTime: settings.openingTime,
     closingTime: settings.closingTime,
     minimumOrderAmount: settings.minimumOrderAmount.toFixed(2),

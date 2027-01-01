@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import type { AdminOverview } from "@/shared/_types/admin-report.types";
+import type { AdminOverview, ReportRange } from "@/shared/_types/admin-report.types";
 import { DriversPanel, Panel, ProductsPanel } from "../../reports/_components/report-panels";
 import { ReportAlerts, ReportNote } from "../../reports/_components/report-view";
 import { OverviewCards } from "./overview-cards";
@@ -25,7 +25,7 @@ export function OverviewView({ overview, today, canOpenOrders }: OverviewViewPro
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <StatusesPanel
           incoming={incoming}
-          day={canOpenOrders && report.period === "day" ? report.date : undefined}
+          range={canOpenOrders ? report.ranges[report.period] : undefined}
         />
         <div className="flex min-w-0 flex-col gap-4">
           <ProductsPanel report={report} />
@@ -36,10 +36,11 @@ export function OverviewView({ overview, today, canOpenOrders }: OverviewViewPro
   );
 }
 
-function StatusesPanel({ incoming, day }: { incoming: AdminOverview["incoming"]; day?: string }) {
+function StatusesPanel({ incoming, range }: { incoming: AdminOverview["incoming"]; range?: ReportRange }) {
   const t = useTranslations("Admin.Overview.statuses");
   const tReports = useTranslations("Admin.Reports");
   const tStatus = useTranslations("OrderStatus");
+  const dates = range && `date=${range.from}${range.from === range.to ? "" : `&endDate=${range.to}`}`;
 
   return (
     <Panel
@@ -47,11 +48,10 @@ function StatusesPanel({ incoming, day }: { incoming: AdminOverview["incoming"];
       description={t("description")}
       rows={incoming.map(({ status, orders }) => ({
         key: status,
-        // The orders page filters by one day only, a week or a month has no list of its own
-        label: day ? (
+        label: dates ? (
           <Link
-            href={`/admin/orders?status=${status}&date=${day}`}
-            className="rounded-sm underline underline-offset-4 outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+            href={`/admin/orders?status=${status}&${dates}`}
+            className="underline underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-sm hover:text-primary focus-visible:after:ring-2 focus-visible:after:ring-ring"
           >
             {tStatus(status)}
           </Link>

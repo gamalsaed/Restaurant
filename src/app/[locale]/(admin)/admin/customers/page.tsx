@@ -1,3 +1,4 @@
+import { can } from "@/lib/permissions";
 import { TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -35,7 +36,7 @@ export default async function CustomersPage() {
 }
 
 async function Customers() {
-  const { id } = await getAdmin("customers.manage");
+  const { id, role } = await getAdmin("customers.manage");
   const { timeZone } = await getRestaurantSettings();
-  return <CustomersManagement userId={id} timeZone={timeZone} />;
+  return <CustomersManagement canExport={can(role, "reports.export")} userId={id} timeZone={timeZone} />;
 }
