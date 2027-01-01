@@ -54,11 +54,11 @@ const toPlacedOrder = (order: OrderRow, replayed: boolean): PlacedOrder => ({
 });
 
 async function findSavedOrder(
-  { customerId, submissionKey }: PlaceOrderRequest,
+  { customerId, submissionKey, manual }: PlaceOrderRequest,
   db: Prisma.TransactionClient = prisma,
 ) {
   const order = await db.order.findUnique({
-    where: { customerId_submissionKey: { customerId, submissionKey } },
+    where: manual ? { operatorId_submissionKey: { operatorId: manual.operatorId, submissionKey } } : { customerId_submissionKey: { customerId, submissionKey } },
     select: orderSelect,
   });
   return order && toPlacedOrder(order, true);
@@ -66,13 +66,13 @@ async function findSavedOrder(
 
 // The session was checked before this, but an admin may be closing the account right now.
 // The lock makes a suspension or an archive wait for this order, or this order wait for it
-async function lockActiveCustomer(tx: Prisma.TransactionClient, customerId: string) {
+async function lockActiveCustomer(tx: Prisma.TransactionClient, customerId: string, phoneNumber?: string) {
   await tx.$queryRaw`SELECT "id" FROM "user" WHERE "id" = ${customerId} FOR SHARE`;
   const account = await tx.user.findUnique({
     where: { id: customerId },
-    select: { banned: true, banExpires: true, archivedAt: true },
+    select: { role: true, phoneNumber: true, banned: true, banExpires: true, archivedAt: true },
   });
-  if (!account || isAccountBlocked(account)) throw new CheckoutError("ACCOUNT_NOT_ACTIVE");
+  if (!account || (phoneNumber && (account.role !== "user" || account.phoneNumber !== phoneNumber)) || isAccountBlocked(account)) throw new CheckoutError("ACCOUNT_NOT_ACTIVE");
 }
 
 // Slugs have no column, so every field is written out
@@ -143,22 +143,36 @@ async function checkOrder(
   db: Prisma.TransactionClient,
   request: PlaceOrderRequest,
   quote?: DeliveryQuote,
+  preview = false,
 ) {
   const { customerId, input, expectedAddressVersion, couponCode } = request;
-  await lockActiveCustomer(db, customerId);
+  const manual = request.manual;
+  if (!manual?.guest) await lockActiveCustomer(db, customerId, manual?.phoneNumber);
+  if (manual?.guest?.id) {
+    const found = await db.guest.findFirst({
+      where: { id: manual.guest.id, phoneNumber: manual.phoneNumber, name: manual.guest.name },
+      select: { id: true },
+    });
+    if (!found) throw new ServiceError("not-found", "Guest not found");
+  }
   const { minimumOrderAmount, notifyNewOrders } = await getOpenRestaurant(db);
   const coupon =
     couponCode === undefined ? undefined : await requireCoupon(customerId, couponCode, db);
-  // The one the customer looked at, and the one the fee was worked out for
+  // A guest has no verified account for enforcing a per-customer limit.
+  if (manual?.guest && coupon && coupon.maxUsesPerCustomer !== null) {
+    throw new CheckoutError("COUPON_NOT_AVAILABLE");
+  }
   const addressVersions = [expectedAddressVersion, quote?.addressVersion].filter(
     (version): version is string => version !== undefined,
   );
   const checkout = await validateAndPriceCheckout({ customerId, input }, db, {
+    destination: manual?.destination,
+    guest: manual?.guest,
     deliveryFee: quote?.deliveryFee,
     addressVersions,
     coupon,
   });
-  requireSeenPrices(checkout, request);
+  if (!preview) requireSeenPrices(checkout, request);
 
   // Only the food counts, before the coupon. A far address doesn't help to reach it
   if (minimumOrderAmount.greaterThan(checkout.subtotal)) {
@@ -176,7 +190,7 @@ async function checkOrder(
 // and be the one the customer saw
 async function requireReviewedQuote(
   tx: Prisma.TransactionClient,
-  { customerId, expectedDeliveryFee, expectedAddressVersion }: PlaceOrderRequest,
+  { customerId, expectedDeliveryFee, expectedAddressVersion, manual }: PlaceOrderRequest,
   addressId: string,
   quote: DeliveryQuote,
 ) {
@@ -185,7 +199,7 @@ async function requireReviewedQuote(
   if (quote.pricingSource === "DISTANCE" && expectedAddressVersion === undefined) {
     throw addressChanged();
   }
-  const current = await readQuoteInputs({ customerId, addressId }, tx);
+  const current = await readQuoteInputs({ customerId, addressId, destination: manual?.destination }, tx);
   // Saying nothing is only fine for a zone price, as before distance pricing
   const wasSeen =
     expectedDeliveryFee === undefined
@@ -206,15 +220,23 @@ async function createOrder(
   // A change of the prices or the opening state now waits until this order is saved
   await tx.$queryRaw`SELECT "id" FROM "RestaurantSettings" WHERE "id" = 'restaurant' FOR SHARE`;
   // Locked before it is read, so what gets checked is what gets saved
-  await lockCustomerAddress(tx, customerId, addressId);
+  const { manual } = request;
+  if (!manual) await lockCustomerAddress(tx, customerId, addressId);
   if (couponCode !== undefined) await lockCoupon(tx, couponCode);
   const { notifyNewOrders, checkout, coupon } = await checkOrder(tx, request, quote);
   await requireReviewedQuote(tx, request, addressId, quote);
 
   const { deliveryAddress, zone, items } = checkout;
+  const guest = manual?.guest;
+  const guestId = guest && (guest.id ?? (await tx.guest.create({
+    data: { name: guest.name, phoneNumber: guest.phoneNumber }, select: { id: true },
+  })).id);
   const order = await tx.order.create({
     data: {
-      customerId,
+      guestId,
+      customerId: guest ? null : customerId,
+      operatorId: manual?.operatorId,
+      source: manual?.source,
       customerName: checkout.customerName,
       customerPhone: checkout.customerPhone,
       status: "PENDING",
@@ -236,7 +258,7 @@ async function createOrder(
   const event = await tx.orderEvent.create({
     data: {
       orderId: order.id,
-      actorId: customerId,
+      actorId: manual?.operatorId ?? customerId,
       action: "CREATED",
       toStatus: "PENDING",
       createdAt: order.createdAt,
@@ -252,7 +274,7 @@ async function createOrder(
 const sameSubmissionSchema = z.object({
   driverAdapterError: z.object({
     cause: z.object({
-      constraint: z.object({ index: z.literal("Order_customerId_submissionKey_key") }),
+      constraint: z.object({ index: z.enum(["Order_customerId_submissionKey_key", "Order_operatorId_submissionKey_key"]) }),
     }),
   }),
 });
@@ -265,7 +287,21 @@ const isSameSubmission = (error: unknown) =>
   error.code === "P2002" &&
   sameSubmissionSchema.safeParse(error.meta).success;
 
-// Check requireCustomerMutation before calling it.
+export async function previewManualOrder(request: PlaceOrderRequest) {
+  if (!request.manual) throw new Error("Missing operator");
+  await checkOrder(prisma, request, undefined, true);
+  const quote = await getDeliveryQuote({
+    customerId: request.manual.operatorId, addressId: "manual", destination: request.manual.destination,
+  });
+  const { checkout } = await checkOrder(prisma, request, quote, true);
+  return {
+    expectedSubtotal: checkout.subtotal, expectedDiscount: checkout.discount,
+    expectedDeliveryFee: checkout.deliveryFee, expectedLineTotals: checkout.items.map(item => item.lineTotal),
+    total: checkout.total,
+  };
+}
+
+// Protected by requireCustomerMutation or the manual order route.
 // The same customer and key always give the same order, however many times it is sent
 export async function placeOrder(request: PlaceOrderRequest): Promise<PlacedOrder> {
   // First of all, so a retry finds its order whatever changed since, even with the router down
@@ -277,7 +313,7 @@ export async function placeOrder(request: PlaceOrderRequest): Promise<PlacedOrde
     await checkOrder(prisma, request);
     const { addressId } = parseCheckoutInput(request.input);
     // Outside the transaction, the routing provider can take seconds
-    const quote = await getDeliveryQuote({ customerId: request.customerId, addressId });
+    const quote = await getDeliveryQuote({ customerId: request.manual?.operatorId ?? request.customerId, addressId, destination: request.manual?.destination });
 
     return await prisma.$transaction(
       // Looked for again, the same order can have been saved in the meantime

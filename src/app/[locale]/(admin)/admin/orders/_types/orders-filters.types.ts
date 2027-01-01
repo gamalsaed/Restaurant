@@ -4,6 +4,7 @@ import type { AdminOrderDriver } from "@/features/admin-orders/_types/admin-orde
 type OrdersFiltersState = ReturnType<typeof useOrdersFilters>;
 
 export type OrdersManagementProps = {
+  canExport?: boolean;
   userId: string;
   // The restaurant's, it decides which day is today
   timeZone: string;
@@ -23,6 +24,7 @@ export type DriverFilterProps = {
 export type DateFilterProps = {
   // "YYYY-MM-DD"
   date: string | undefined;
+  endDate?: string;
   onChange: OrdersFiltersState["setDate"];
   timeZone: string;
 };
@@ -34,6 +36,7 @@ export type OrdersFiltersProps = Pick<
   | "setSearchInput"
   | "setStatus"
   | "setDate"
+  | "setBuyer"
   | "setDriverId"
   | "hasActiveFilters"
   | "clearFilters"

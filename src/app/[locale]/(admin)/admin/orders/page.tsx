@@ -1,3 +1,4 @@
+import { can } from "@/lib/permissions";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { LayoutGrid } from "lucide-react";
@@ -40,7 +41,11 @@ export default async function OrdersPage() {
 }
 
 async function Orders() {
-  const { id } = await getAdmin("orders.view");
+  const { id, role } = await getAdmin("orders.view");
   const { timeZone, currency } = await getRestaurantSettings();
-  return <OrdersManagement userId={id} timeZone={timeZone} currency={currency} />;
+  const t = await getTranslations("Admin.Orders.Manual");
+  return <>
+    {can(role, "orders.process") && <Link className={buttonVariants({ className: "mb-4" })} href="/admin/orders/manual">{t("title")}</Link>}
+    <OrdersManagement canExport={can(role, "reports.export")} userId={id} timeZone={timeZone} currency={currency} />
+  </>;
 }

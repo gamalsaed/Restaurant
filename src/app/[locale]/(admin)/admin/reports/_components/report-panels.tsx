@@ -35,7 +35,7 @@ export function Panel({
         {rows?.length ? (
           <dl className="divide-y divide-border">
             {rows.map(({ key, label, value }) => (
-              <div key={key} className="flex items-center justify-between gap-4 py-2.5">
+              <div key={key} className="relative flex items-center justify-between gap-4 py-2.5">
                 <dt className="min-w-0 break-words">{label}</dt>
                 <dd className="shrink-0 text-end font-bold">{value}</dd>
               </div>

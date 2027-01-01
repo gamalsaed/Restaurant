@@ -156,11 +156,11 @@ test("the account buttons follow the status, the delivery in hand and the role",
         const all = (edit, suspend, reactivate, archive) =>
             [[t.edit, edit], [t.suspend, suspend], [t.reactivate, reactivate], [t.archive, archive]];
 
-        assert.deepEqual(buttons(card(driver())), all(true, true, false, true));
+        assert.deepEqual(buttons(card(driver())), [[messages(locale).Admin.Tools.reset, true], ...all(true, true, false, true)]);
         assert.deepEqual(buttons(card(suspended)), all(true, false, true, true));
         assert.deepEqual(buttons(card(archived)), [...all(false, false, false, false), [t.restore, true]]);
         for (const [data, expectedButtons, note] of [
-            [driver({ activeCount: 1, availability: "BUSY" }), all(true, false, false, false), t.activeDelivery],
+            [driver({ activeCount: 1, availability: "BUSY" }), [[messages(locale).Admin.Tools.reset, true], ...all(true, false, false, false)], t.activeDelivery],
             [driver({ canManage: false }), all(true, false, false, false), t.notManageable],
         ]) {
             const html = card(data);

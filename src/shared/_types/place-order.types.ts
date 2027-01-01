@@ -3,6 +3,13 @@ import type { CheckoutRequest } from "./checkout.types";
 
 export type PlaceOrderRequest = CheckoutRequest & {
   submissionKey: string;
+  manual?: {
+    operatorId: string;
+    source: "PHONE" | "WHATSAPP" | "IN_STORE";
+    phoneNumber: string;
+    guest?: { id?: string; name: string; phoneNumber: string };
+    destination: { formattedAddress: string; latitude: number; longitude: number; version: string };
+  };
   // Never used as the fee, only compared with it
   expectedDeliveryFee?: string;
   expectedSubtotal?: string;

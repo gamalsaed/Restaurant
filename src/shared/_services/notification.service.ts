@@ -77,14 +77,14 @@ export async function getCustomerNotifications(
 const newOrders = (adminId: string) =>
   ({
     type: "NEW_ORDER",
-    event: { action: "CREATED", order: { customerId: { not: adminId } } },
+    event: { action: "CREATED", order: { OR: [{ customerId: null }, { customerId: { not: adminId } }] } },
   }) satisfies Prisma.NotificationWhereInput;
 
 // How a delivery ended. The customer of the order gets the same types
 const deliveryOutcomes = (adminId: string) =>
   ({
     type: { in: ["ORDER_DELIVERED", "DELIVERY_FAILED"] },
-    event: { order: { customerId: { not: adminId } } },
+    event: { order: { OR: [{ customerId: null }, { customerId: { not: adminId } }] } },
   }) satisfies Prisma.NotificationWhereInput;
 
 // From requireAdmin, never from the request
@@ -302,6 +302,27 @@ export function markNotificationRead(customerId: string, id: string) {
 
 export function markAdminNotificationRead(admin: Admin, id: string) {
   return markRead({ ...forAdmin(admin, { withCombos: true, withOutcomes: true }), id });
+}
+
+export async function markAdminFeedRead(admin: Admin, through: string) {
+  const scope = forAdmin(admin, { withCombos: true, withOutcomes: true });
+  const last = await prisma.notification.findFirst({
+    where: { ...scope, id: through },
+    select: { createdAt: true },
+  });
+  if (!last) throw new ServiceError("not-found", "Notification not found");
+
+  // Leave notifications that arrived after the displayed feed unread.
+  return prisma.notification.updateMany({
+    where: {
+      AND: [scope, { OR: [
+        { createdAt: { lt: last.createdAt } },
+        { createdAt: last.createdAt, id: { lte: through } },
+      ] }],
+      readAt: null,
+    },
+    data: { readAt: new Date() },
+  });
 }
 
 async function markRead(where: Prisma.NotificationWhereInput) {

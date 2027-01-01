@@ -23,6 +23,7 @@ const settingsSelect = {
   addressEn: true,
   currency: true,
   timezone: true,
+  automaticHours: true,
   isOpen: true,
   openingTime: true,
   closingTime: true,
@@ -61,8 +62,9 @@ function checkRules(changes: SettingsChanges, saved: SettingsRow | null) {
   const merged = <T,>(sent: T | undefined, kept: T | null | undefined) =>
     sent === undefined ? (kept ?? null) : sent;
 
-  if (openingTime !== undefined || closingTime !== undefined) {
+  if (changes.automaticHours !== undefined || openingTime !== undefined || closingTime !== undefined) {
     savedHoursSchema.parse({
+      automaticHours: changes.automaticHours ?? saved?.automaticHours,
       openingTime: merged(openingTime, saved?.openingTime),
       closingTime: merged(closingTime, saved?.closingTime),
     });
@@ -90,6 +92,7 @@ const hasCode = (error: unknown, code: string) =>
 const getAuditValues = (settings: SettingsRow): ActivityValues => ({
   name: settings.nameAr,
   nameEn: settings.nameEn,
+  automaticHours: settings.automaticHours,
   isOpen: settings.isOpen,
   openingTime: settings.openingTime,
   closingTime: settings.closingTime,

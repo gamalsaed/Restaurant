@@ -1,3 +1,5 @@
+import { PendingOrderAlert } from "../_components/pending-order-alert";
+import { OperationsSummary } from "./_components/operations-summary";
 import { ChartColumn } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -48,7 +50,7 @@ const OverviewSkeleton = () => (
 );
 
 async function Overview({ searchParams }: Pick<PageProps<"/[locale]/admin/overview">, "searchParams">) {
-  const { role } = await getAdmin("reports.view");
+  const { id, role } = await getAdmin("reports.view");
   const t = await getTranslations("Admin.Overview");
   const settings = await getRestaurantSettings();
   const today = getToday(settings.timeZone);
@@ -70,6 +72,7 @@ async function Overview({ searchParams }: Pick<PageProps<"/[locale]/admin/overvi
       <div className="mt-5">
         <ReportFilters {...query} today={today} path="/admin/overview" />
       </div>
+      {can(role, "orders.view") && <div className="mt-4"><PendingOrderAlert userId={id} /></div>}
       {/* A new key shows the skeleton, so old numbers never sit under a new period */}
       <Suspense key={search} fallback={<OverviewSkeleton />}>
         <Figures
@@ -77,6 +80,7 @@ async function Overview({ searchParams }: Pick<PageProps<"/[locale]/admin/overvi
           settings={settings}
           today={today}
           canOpenOrders={can(role, "orders.view")}
+          canManageDrivers={can(role, "drivers.manage")}
         />
       </Suspense>
     </>
@@ -92,10 +96,13 @@ async function Figures({
   settings: { timeZone: string; currency: string };
   today: string;
   canOpenOrders: boolean;
+  canManageDrivers: boolean;
 }) {
+  const overview = await getAdminOverview(query, settings);
   return (
-    <div className="mt-5">
-      <OverviewView overview={await getAdminOverview(query, settings)} {...view} />
+    <div className="mt-5 flex flex-col gap-4">
+      <OperationsSummary overview={overview} canOpenOrders={view.canOpenOrders} canManageDrivers={view.canManageDrivers} />
+      <OverviewView overview={overview} {...view} />
     </div>
   );
 }

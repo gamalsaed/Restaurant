@@ -74,6 +74,20 @@ export function useNotifications(
   return isAccessError(result.error) ? { ...result, data: undefined } : result;
 }
 
+export function useMarkAdminFeedRead(userId: string) {
+  const t = useTranslations("Notifications");
+  const client = useQueryClient();
+  return useMutation({
+    networkMode: "always",
+    mutationFn: async (through: string) => {
+      const response = await fetch(`${feedUrls.admin}?through=${encodeURIComponent(through)}`, { method: "PATCH" });
+      if (!response.ok) throw new Error("Cannot update notifications");
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: getQueryKey("admin", userId) }),
+    onError: () => toast.error(t("markAllError")),
+  });
+}
+
 export function useMarkAsRead(userId: string, audience: NotificationAudience) {
   const t = useTranslations("Notifications");
   const queryClient = useQueryClient();

@@ -102,13 +102,14 @@ test("bad parameters give a 400 that names them", async () => {
         "page=0", "page=-1", "page=abc", "page=1.5", "page=1e2", "page=", "page=2147483648", "page=99999999999999999999",
         "limit=0", "limit=101", "limit=abc", "status=INVALID", "status=pending", "sort=invalid", "sortBy=invalid",
         "sortBy=customerName", "date=2026-02-30", "date=2026-2-3", "date=0000-01-01", "date=today", "driverId=",
-        "driverId=%00", "search=%00", `search=${"a".repeat(101)}`,
+        "endDate=2026-01-12", "date=2026-01-12&endDate=2026-01-11", "date=2026-01-12&endDate=2026-02-30",
+        "buyer=unknown", "driverId=%00", "search=%00", `search=${"a".repeat(101)}`,
     ];
     for (const query of bad) {
         const { status, data } = await adminOrders(`?${query}`, { headers: admin.cookie });
         assert.equal(status, 400, query);
         assert.equal(data.error, "Invalid data");
-        assert.deepEqual(Object.keys(data.fields), [query.split("=")[0]]);
+        assert.deepEqual(Object.keys(data.fields), [query.includes("endDate=") ? "endDate" : query.split("=")[0]]);
     }
     const tooFar = await adminOrders("?page=2147483647&limit=100", { headers: admin.cookie });
     assert.deepEqual([tooFar.status, Object.keys(tooFar.data.fields)], [400, ["page"]]);
@@ -187,6 +188,9 @@ test("filters work alone and together", async () => {
     assert.deepEqual(await find({ status: "IN_PROGRESS" }), only("cancelled", "cancelledLater"));
     assert.deepEqual(await find({ status: "REJECTED" }), []);
     assert.deepEqual(await find({ date: "2026-01-12" }), only("cancelled", "cancelledLater", "backAgain"));
+    assert.deepEqual(await find({ date: "2026-01-11", endDate: "2026-01-12" }),
+        only("reassigned", "cancelled", "cancelledLater", "backAgain"));
+    assert.deepEqual(await find({ date: "2026-01-11", endDate: "2026-01-12", status: "DELIVERED" }), only("backAgain"));
     const together = { date: "2026-01-12", status: "DELIVERED", driverId: driverB.userId, search: "test" };
     assert.deepEqual(await find(together), only("backAgain"));
     assert.deepEqual(await find({ ...together, search: "ahmed" }), []);

@@ -97,7 +97,9 @@ export type AdminOrderDetails = {
   createdAt: string;
   updatedAt: string;
   deliveredAt: string | null;
-  customer: { name: string; phone: string };
+  source: import("@/generated/prisma/enums").OrderSource;
+  operator: { name: string } | null;
+  customer: { guest: boolean; name: string; phone: string };
   deliveryAddress: AdminOrderAddress | null;
   items: AdminOrderItem[];
   // The food before the coupon

@@ -194,3 +194,19 @@ test("the admin item uses the localized new-order message and opens the order by
     }
     client.clear();
 });
+test("bulk read respects the visible feed boundary and the recipient", async () => {
+    const admin = await signUp({ role: "admin" });
+    const other = await signUp({ role: "admin" });
+    const customer = await signUp();
+    const order = await addOrder(customer.id);
+    const row = await alert(admin.id, order.id);
+    const later = await alert(admin.id, (await addOrder(customer.id)).id);
+    await prisma.notification.update({ where: { id: row.id }, data: { createdAt: new Date("2020-01-01") } });
+    const query = "?through=" + row.id;
+    assert.equal((await call({}, "PATCH", query)).status, 401);
+    assert.equal((await call(customer.cookie, "PATCH", query)).status, 403);
+    assert.equal((await call(other.cookie, "PATCH", query)).status, 404);
+    assert.deepEqual((await call(admin.bearer, "PATCH", query)).data, { count: 1 });
+    assert.deepEqual((await call(admin.cookie, "PATCH", query)).data, { count: 0 });
+    assert.equal((await prisma.notification.findUniqueOrThrow({ where: { id: later.id } })).readAt, null);
+});

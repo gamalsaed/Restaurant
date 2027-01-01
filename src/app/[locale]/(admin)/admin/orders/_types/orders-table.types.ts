@@ -4,6 +4,7 @@ import type { AdminOrderListItem, Pagination } from "@/features/admin-orders/_ty
 type OrdersFiltersState = ReturnType<typeof useOrdersFilters>;
 
 export type OrdersColumnsOptions = {
+  userId?: string;
   // The restaurant's settings
   timeZone: string;
   currency: string;

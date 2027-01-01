@@ -45,6 +45,7 @@ model User {
   // Restaurant relations
   driverProfile      DriverProfile?
   addresses          Address[]         @relation("CustomerAddresses")
+  enteredOrders      Order[]           @relation("EnteredOrders")
   orders             Order[]           @relation("CustomerOrders")
   assignedDeliveries DeliveryAttempt[] @relation("DeliveryAssignedBy")
   resolvedDeliveries DeliveryAttempt[] @relation("DeliveryResolvedBy")
@@ -307,11 +308,33 @@ enum PaymentStatus {
 
 // When changing status, always filter by the old one:
 //   updateMany({ where: { id, status: "PENDING" }, data: { ... } }) and check count.
+enum OrderSource {
+  WEBSITE
+  PHONE
+  WHATSAPP
+  IN_STORE
+}
+
+model Guest {
+  id          String   @id @default(cuid())
+  name        String
+  phoneNumber String
+  createdAt   DateTime @default(now())
+  orders      Order[]
+
+  @@index([phoneNumber])
+}
+
 model Order {
   id            String        @id @default(cuid())
   number        Int           @unique @default(autoincrement())
-  customerId    String
-  customer      User          @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
+  source        OrderSource @default(WEBSITE)
+  operatorId    String?
+  operator      User? @relation("EnteredOrders", fields: [operatorId], references: [id], onDelete: Restrict)
+  guestId       String?
+  guest         Guest? @relation(fields: [guestId], references: [id], onDelete: Restrict)
+  customerId    String?
+  customer      User?         @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
   // Store an immutable contact snapshot, not the live User/Profile values.
   customerName  String
   customerPhone String
@@ -340,6 +363,8 @@ model Order {
   events          OrderEvent[]
 
   @@unique([customerId, submissionKey])
+  @@unique([operatorId, submissionKey])
+  @@index([guestId, createdAt])
   @@index([customerId, createdAt])
   @@index([status, createdAt])
   @@index([deliveredAt])
@@ -665,6 +690,7 @@ model RestaurantSettings {
   currency              String   @default("EGP")
   defaultLanguage       String   @default("ar")
   // Opened and closed by the admin. Check it on the server before creating an order.
+  automaticHours        Boolean  @default(false)
   isOpen                Boolean  @default(true)
   // "HH:mm" in the restaurant's timezone, both or none. Only information, they don't open or close anything.
   // A closing time before the opening time means the next day.

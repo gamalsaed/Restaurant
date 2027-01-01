@@ -1,3 +1,4 @@
+import { OrderPreview } from "./order-preview";
 import { useMemo } from "react";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useFormatter, useTranslations } from "next-intl";
@@ -20,7 +21,7 @@ function LongText({ children, className }: { children: string; className: string
 }
 
 // Only the ids the API can sort by have enableSorting
-export function useOrdersColumns({ timeZone, currency, onViewOrder }: OrdersColumnsOptions) {
+export function useOrdersColumns({ timeZone, currency, onViewOrder, userId }: OrdersColumnsOptions) {
   const t = useTranslations("Admin.Orders.Table");
   const format = useFormatter();
 
@@ -118,7 +119,7 @@ export function useOrdersColumns({ timeZone, currency, onViewOrder }: OrdersColu
           id: "actions",
           header: t("actions"),
           cell: ({ row: { original: order } }) => (
-            <span title={onViewOrder ? undefined : t("viewUnavailable")}>
+            <span className="flex flex-wrap gap-1" title={onViewOrder ? undefined : t("viewUnavailable")}>
               <Button
                 variant="outline"
                 className="h-9 min-w-0 px-3 text-xs"
@@ -128,11 +129,15 @@ export function useOrdersColumns({ timeZone, currency, onViewOrder }: OrdersColu
               >
                 {t("view")}
               </Button>
+              {userId && onViewOrder && (
+                <OrderPreview userId={userId} orderId={order.id} number={order.number}
+                  timeZone={timeZone} currency={currency} onView={onViewOrder} />
+              )}
               {!onViewOrder && <span className="sr-only">{t("viewUnavailable")}</span>}
             </span>
           ),
         }),
       ]),
-    [t, format, timeZone, currency, onViewOrder],
+    [t, format, timeZone, currency, onViewOrder, userId],
   );
 }

@@ -60,12 +60,12 @@ async function getContact(customerId: string, db: Prisma.TransactionClient) {
 export async function validateAndPriceCheckout(
   { customerId, input }: CheckoutRequest,
   db: Prisma.TransactionClient = prisma,
-  { deliveryFee, addressVersions = [], coupon }: CheckoutOptions = {},
+  { deliveryFee, addressVersions = [], coupon, destination, guest }: CheckoutOptions = {},
 ): Promise<CheckoutResult> {
   const { addressId, items, ...details } = parseCheckoutInput(input);
-  const contact = await getContact(customerId, db);
+  const contact = guest ?? await getContact(customerId, db);
 
-  const address = await getVersionedAddress(customerId, addressId, db);
+  const address = destination ?? await getVersionedAddress(customerId, addressId, db);
   // A missing address and someone else's look the same
   if (!address) throw new ServiceError("not-found", "Address not found");
   // Before the zone, so a moved address is reported as changed and not as out of coverage

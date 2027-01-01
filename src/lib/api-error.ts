@@ -69,7 +69,7 @@ export function handleApiError(error: unknown) {
         return Response.json({ error: error.message, code }, { status, headers });
     }
 
-    console.error("API request failed", error);
+    console.error("API request failed", error instanceof Error ? error.name : "Unknown error");
     return Response.json({ error: "Something went wrong" }, { status: 500 });
 }
 

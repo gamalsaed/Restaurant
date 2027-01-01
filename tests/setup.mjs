@@ -35,6 +35,7 @@ const stubs = {
         "export const redirect = ({ href }) => { throw Object.assign(new Error('redirect'), { href }); };" +
         "export const Link = (props) => createElement('a', props);" +
         "export const useRouter = () => ({ push() {} });" +
+        "export const getPathname = ({ href, locale }) => '/' + locale + href;" +
         "export const usePathname = () => globalThis.testPathname;",
     // Lazy components only show their placeholder
     "next/dynamic": "export default (load, { loading }) => loading;",

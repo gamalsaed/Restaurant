@@ -16,12 +16,14 @@ import { OrderCustomerInfo } from "./order-customer-info";
 import { OrderDeliveryLocation } from "./order-delivery-location";
 import { OrderDetailsHeader } from "./order-details-header";
 import { OrderDetailsSkeleton } from "./order-details-skeleton";
+import { OrderPrint } from "./order-print";
 import { OrderItems } from "./order-items";
 import { OrderPaymentSummary } from "./order-payment-summary";
 import { OrderProblem } from "./order-problem";
 import { OrderStatusBanner } from "./order-status-banner";
 
 export function OrderDetails({ userId, orderId, canCancel, ...format }: OrderDetailsProps) {
+  const manual = useTranslations("Admin.Orders.Manual");
   const t = useTranslations("Admin.Orders.Details");
   // The list's filters, they came along in the URL
   const [url] = useQueryStates(ordersUrlParsers);
@@ -64,6 +66,11 @@ export function OrderDetails({ userId, orderId, canCancel, ...format }: OrderDet
                 <OrderStatusBadge status={order.status} />
               </div>
               <OrderStatusBanner order={order} {...format} />
+              {!error && !isFetching && <OrderPrint order={order} {...format} />}
+              {order.source && <p className="text-sm text-muted-foreground">
+                {manual(order.source)} · {manual(order.customer.guest ? "guest" : "registered")}
+                {order.operator && <> · <bdi>{order.operator.name}</bdi></>}
+              </p>}
               <OrderCustomerInfo order={order} />
               <OrderItems order={order} {...format} />
               <OrderPaymentSummary order={order} {...format} />

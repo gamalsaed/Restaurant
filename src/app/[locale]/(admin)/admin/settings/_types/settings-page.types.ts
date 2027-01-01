@@ -45,7 +45,7 @@ export type OperationsCardProps = {
 // The switches and the map are not typed into
 export type TextFieldName = Exclude<
   SettingsFormField,
-  "isOpen" | "notifyNewOrders" | LocationField
+  "automaticHours" | "isOpen" | "notifyNewOrders" | "notifyDeliveryOutcome" | LocationField
 >;
 
 export type TextFieldProps = Omit<React.ComponentProps<"input">, "name"> & {

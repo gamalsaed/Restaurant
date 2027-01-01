@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { connection, type NextRequest } from "next/server";
 import { requireCustomer } from "@/lib/api-auth";
 import { handleApiError } from "@/lib/api-error";
 import {
@@ -21,6 +21,7 @@ const readId = (request: NextRequest) =>
     addressIdSchema.parse(request.nextUrl.searchParams.get("id"));
 
 export async function GET() {
+    await connection();
     try {
         const { id: customerId } = await requireCustomer();
 

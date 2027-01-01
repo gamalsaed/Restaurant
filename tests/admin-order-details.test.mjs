@@ -143,7 +143,8 @@ test("the full order, field by field", async () => {
         createdAt: iso(26),
         updatedAt: iso(41),
         deliveredAt: null,
-        customer: { name: "نور أحمد", phone: "01012345678" },
+        source: "WEBSITE", operator: null,
+        customer: { guest: false, name: "نور أحمد", phone: "01012345678" },
         deliveryAddress: savedAddress,
         items: [{
             id: "item-1", ...lunch, unitPrice: "60.00", lineTotal: "130.00", weightGrams: null,

@@ -134,11 +134,12 @@ test("the toolbar and the table header show the same sorting from the URL", () =
     }
 });
 
-test("the page asks for the orders and the drivers once", () => {
+test("the page loads orders, drivers and the oldest pending alert once each", () => {
     renderPage();
     assert.deepEqual(
         client.getQueryCache().getAll().map(({ queryKey }) => queryKey),
-        [adminOrdersKeys.list("admin-1", base), adminOrdersKeys.deliveryOptions("admin-1")],
+        [adminOrdersKeys.list("admin-1", base), adminOrdersKeys.deliveryOptions("admin-1"),
+            adminOrdersKeys.list("admin-1", { ...base, limit: 1, sort: "asc", status: "PENDING" })],
     );
 });
 
