@@ -24,8 +24,15 @@ import { DriverDeliveryHistory } from "./driver-delivery-history";
 import { DriverDetailsSkeleton } from "./driver-details-skeleton";
 import { DriverPerformance } from "./driver-performance";
 import { DriverPersonalInfo } from "./driver-personal-info";
+import { DriverTrip } from "./driver-trip";
 
-export function DriverDetails({ userId, driverId, ...settings }: DriverDetailsProps) {
+export function DriverDetails({
+  userId,
+  driverId,
+  canViewOrders,
+  canProcess,
+  ...settings
+}: DriverDetailsProps) {
   const t = useTranslations("Admin.Drivers.Details");
   // The list's page and status, they came along in the URL
   const [url] = useQueryStates(driversUrlParsers);
@@ -90,6 +97,13 @@ export function DriverDetails({ userId, driverId, ...settings }: DriverDetailsPr
               <h2 className="sr-only">{t("profile")}</h2>
               <DriverPersonalInfo driver={driver} {...settings} />
               <DriverPerformance driver={driver} />
+              <DriverTrip
+                userId={userId}
+                driver={driver}
+                canViewOrders={canViewOrders}
+                canProcess={canProcess}
+                {...settings}
+              />
               <DriverDeliveryHistory userId={userId} driverId={driverId} {...settings} />
               <DriverAssignments driver={driver} {...settings}>
                 <AvailabilityControl userId={userId} driver={driver} onReload={reload} />

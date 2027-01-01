@@ -7,10 +7,16 @@ import {
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { getOrderActions, getProblemMessage } from "../orders/[orderId]/_utils/order-actions.utils";
 import { getOrderState } from "../orders/[orderId]/_utils/order-details.utils";
-import type { BoardDrop, BoardTransition, DropState } from "../_types/operations-board.types";
+import type {
+  BoardDrop,
+  BoardTransition,
+  BoardTripDrop,
+  BoardTripTransition,
+  DropState,
+} from "../_types/operations-board.types";
 
-// The moves a drag may ask for, the same ones the API allows. It's only for the screen,
-// the server still decides
+// The moves a drag may ask for. It's only for the screen, the server still decides.
+// Assigning doesn't move the card, the order leaves when its trip does
 const transitions: Partial<Record<OrderStatus, BoardTransition>> = {
   PENDING: { to: "IN_PROGRESS", action: "accept" },
   IN_PROGRESS: { to: "OUT_FOR_DELIVERY", action: "assign" },
@@ -21,26 +27,53 @@ const transitions: Partial<Record<OrderStatus, BoardTransition>> = {
 // order's details tell, so that is checked after the drop
 export const getBoardTransition = (status: OrderStatus) => transitions[status];
 
+// The trip an order waits in before the driver leaves, undefined when it doesn't wait
+export function getWaitingTripId({ status, activeDelivery }: AdminOrderListItem) {
+  if (status !== "IN_PROGRESS" || activeDelivery?.tripStatus !== "PREPARING") return undefined;
+  return activeDelivery.tripId ?? undefined;
+}
+
+// The status isn't enough: a driver can have the order while it is still in preparation
+export function getOrderTransition(
+  order: AdminOrderListItem,
+  canProcess: boolean,
+): BoardTransition | BoardTripTransition | undefined {
+  if (order.status === "IN_PROGRESS" && order.activeDelivery) {
+    const canGo = canProcess && getWaitingTripId(order) !== undefined;
+    return canGo ? { to: "OUT_FOR_DELIVERY", action: "go" } : undefined;
+  }
+  return getBoardTransition(order.status);
+}
+
 // What a released card asks for. undefined when it wasn't released on a column that takes it
 export function getBoardDrop(
-  { id, status }: AdminOrderListItem,
+  order: AdminOrderListItem,
   overId: string | number | undefined,
-): BoardDrop | undefined {
-  const transition = getBoardTransition(status);
+  canProcess: boolean,
+): BoardDrop | BoardTripDrop | undefined {
+  const transition = getOrderTransition(order, canProcess);
   if (!transition || transition.to !== overId) return undefined;
-  return { orderId: id, from: status, ...transition };
+
+  const { id: orderId, status: from, activeDelivery } = order;
+  const dropped = { orderId, from, ...(activeDelivery && { attemptId: activeDelivery.attemptId }) };
+  if (transition.action !== "go") return { ...dropped, ...transition };
+
+  const tripId = getWaitingTripId(order);
+  return tripId ? { ...dropped, ...transition, tripId } : undefined;
 }
 
 // What the latest board says happened to a dropped order. undefined when nothing did, or when
 // there is no data to tell. A failed refresh keeps the last data, so it can't look like "left"
 export function getBoardChange(
   orders: AdminOrderListItem[] | undefined,
-  { orderId, from }: Pick<BoardDrop, "orderId" | "from">,
+  { orderId, from, attemptId }: Pick<BoardDrop, "orderId" | "from" | "attemptId">,
 ) {
   if (!orders) return undefined;
   const order = orders.find(({ id }) => id === orderId);
   if (!order) return "left";
-  return order.status === from ? undefined : "changed";
+  // A driver given or taken back keeps the status
+  const isSame = order.status === from && order.activeDelivery?.attemptId === attemptId;
+  return isSame ? undefined : "changed";
 }
 
 // Why the latest details don't allow the drop, as the name of a message under "problems".

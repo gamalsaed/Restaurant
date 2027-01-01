@@ -7,6 +7,13 @@ import type {
   OrderActionRequest,
 } from "../_types/admin-order-actions.types";
 import type {
+  AdminDeliveryTripResponse,
+  DispatchedTrip,
+  DispatchTripResponse,
+  WithdrawAssignmentResponse,
+  WithdrawnAssignment,
+} from "../_types/admin-delivery-trips.types";
+import type {
   AssignDriverErrorResponse,
   AssignDriverResponse,
   DriverOptionsQuery,
@@ -21,6 +28,12 @@ import type {
 } from "../_types/admin-orders.types";
 import { OrderActionError } from "../_utils/admin-order-actions.utils";
 import { serializeAdminOrdersQuery, serializeDriverOptionsQuery } from "../_utils/admin-orders-query.utils";
+import {
+  DispatchError,
+  type DispatchConflictCode,
+  WithdrawalError,
+  type WithdrawalConflictCode,
+} from "../_utils/delivery-trip.utils";
 
 // Runs in the browser. The other services in this folder are server only
 
@@ -99,6 +112,55 @@ export const fetchDriverOptions = (
     `/api/admin/orders/${encodeURIComponent(orderId)}/driver-options?${serializeDriverOptionsQuery(query)}`,
     signal,
   );
+
+export const fetchDeliveryTrip = (tripId: string, signal?: AbortSignal) =>
+  getJson<AdminDeliveryTripResponse>(
+    `/api/admin/delivery-trips/${encodeURIComponent(tripId)}`,
+    signal,
+  );
+
+export async function sendDispatch(
+  tripId: string,
+  expectedAttemptIds: string[],
+): Promise<DispatchedTrip> {
+  const response = await fetch(`/api/admin/delivery-trips/${encodeURIComponent(tripId)}/dispatch`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ expectedAttemptIds }),
+  });
+
+  if (!response.ok) {
+    // A proxy can answer with a page instead of JSON
+    const error: { code?: DispatchConflictCode } | null = await response.json().catch(() => null);
+    throw new DispatchError(response.status, error?.code);
+  }
+
+  const result: DispatchTripResponse = await response.json();
+  // Not our API's answer, so we don't know what happened
+  if (result?.success !== true) throw new DispatchError(undefined);
+  return result.data;
+}
+
+export async function sendWithdrawal(
+  orderId: string,
+  body: { expectedAttemptId: string; expectedTripId: string; reason: string },
+): Promise<WithdrawnAssignment> {
+  const response = await fetch(
+    `/api/admin/orders/${encodeURIComponent(orderId)}/withdraw-assignment`,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+  );
+
+  if (!response.ok) {
+    // A proxy can answer with a page instead of JSON
+    const error: { code?: WithdrawalConflictCode } | null = await response.json().catch(() => null);
+    throw new WithdrawalError(response.status, error?.code);
+  }
+
+  const result: WithdrawAssignmentResponse = await response.json();
+  // Not our API's answer, so we don't know what happened
+  if (result?.success !== true) throw new WithdrawalError(undefined);
+  return result.data;
+}
 
 export const fetchDeliveryOptions = (signal?: AbortSignal) =>
   getJson<DeliveryOptionsResponse>("/api/admin/delivery-options", signal);

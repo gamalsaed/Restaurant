@@ -9,16 +9,23 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useIsDispatching } from "@/features/admin-orders/_hooks/use-delivery-trip";
 import { DriverDialog } from "../orders/[orderId]/_components/driver-dialog";
 import { useBoardAction } from "../_hooks/use-board-action";
 import type { BoardActionDialogProps } from "../_types/operations-board.types";
 import { AcceptOrderDialog } from "./accept-order-dialog";
 
-export function BoardActionDialog({ onClose, ...options }: BoardActionDialogProps) {
+export function BoardActionDialog({
+  onClose,
+  timeZone,
+  currency,
+  ...options
+}: BoardActionDialogProps) {
   const t = useTranslations("Admin.Board");
   const tActions = useTranslations("Admin.Orders.Details.Actions");
   const board = useBoardAction(options);
   const { userId, drop } = options;
+  const isDispatching = useIsDispatching(userId);
 
   function renderContent() {
     const { order } = board;
@@ -61,6 +68,8 @@ export function BoardActionDialog({ onClose, ...options }: BoardActionDialogProp
         action={drop.action}
         userId={userId}
         onConfirm={board.confirmDriver}
+        timeZone={timeZone}
+        currency={currency}
         refusal={board.refusal}
         {...shared}
       />
@@ -70,7 +79,7 @@ export function BoardActionDialog({ onClose, ...options }: BoardActionDialogProp
   return (
     <AlertDialog
       open={board.isOpen}
-      onOpenChange={(open) => !open && board.close()}
+      onOpenChange={(open) => !open && !isDispatching && board.close()}
       onOpenChangeComplete={(open) => !open && onClose()}
     >
       <AlertDialogContent

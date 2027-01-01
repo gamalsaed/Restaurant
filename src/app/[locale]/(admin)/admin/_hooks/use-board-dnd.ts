@@ -95,7 +95,7 @@ function scrollAtEdges(board: HTMLElement) {
   };
 }
 
-export function useBoardDnd({ orders, isError, onOrderDrop }: BoardDndOptions) {
+export function useBoardDnd({ orders, isError, canProcess, onOrderDrop }: BoardDndOptions) {
   const [drag, setDrag] = useState<Drag>();
   const boardRef = useRef<HTMLDivElement>(null);
   const sensors = useSensors(
@@ -131,7 +131,7 @@ export function useBoardDnd({ orders, isError, onOrderDrop }: BoardDndOptions) {
   }
 
   function onDragEnd({ over }: DragEndEvent) {
-    const drop = drag && getBoardDrop(drag.order, over?.id);
+    const drop = drag && getBoardDrop(drag.order, over?.id, canProcess);
     if (drop) onOrderDrop(drop);
     setDrag(undefined);
   }

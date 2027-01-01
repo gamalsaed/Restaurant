@@ -1,18 +1,28 @@
 import { useId } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { cn } from "cn";
+import { Send } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
 import { OrderStatusBadge } from "@/shared/components/order-status-badge";
 import type { OrdersColumnProps } from "../_types/operations-board.types";
-import { getBoardTransition } from "../_utils/board-transitions.utils";
+import { getOrderTransition, getWaitingTripId } from "../_utils/board-transitions.utils";
 import { columnClassName } from "../_utils/operations-board.utils";
 import { DraggableOrderCard } from "./draggable-order-card";
 import { OrderCard } from "./order-card";
 
-export function OrdersColumn({ status, orders, dragged, ...settings }: OrdersColumnProps) {
+export function OrdersColumn({
+  status,
+  orders,
+  dragged,
+  canProcess,
+  onGo,
+  ...settings
+}: OrdersColumnProps) {
   const t = useTranslations("Admin.Board");
+  const tDispatch = useTranslations("Admin.Orders.Dispatch");
   const headingId = useId();
-  const transition = dragged && getBoardTransition(dragged.status);
+  const transition = dragged && getOrderTransition(dragged, canProcess);
   const isTarget = transition?.to === status;
   // A column that doesn't take the order is turned off, so nothing can be dropped on it
   const { setNodeRef, isOver } = useDroppable({ id: status, disabled: !isTarget });
@@ -51,11 +61,23 @@ export function OrdersColumn({ status, orders, dragged, ...settings }: OrdersCol
       {orders.length ? (
         <ul className="board-scrollbar mt-3 -me-1.5 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pe-1.5">
           {orders.map((order) => (
-            <li key={order.id}>
-              {getBoardTransition(order.status) ? (
+            <li key={order.id} className="relative">
+              {getOrderTransition(order, canProcess) ? (
                 <DraggableOrderCard order={order} {...settings} />
               ) : (
                 <OrderCard order={order} {...settings} />
+              )}
+              {/* Beside the card and not in it, so a press on it can't open the order or drag it */}
+              {canProcess && getWaitingTripId(order) && (
+                <Button
+                  size="sm"
+                  className="absolute end-3 bottom-3 h-8 min-w-0 touch-manipulation"
+                  aria-label={tDispatch("goLabel", { name: order.driver?.name ?? "" })}
+                  onClick={(event) => onGo(order, event.currentTarget)}
+                >
+                  <Send aria-hidden="true" className="rtl:-scale-x-100" />
+                  {tDispatch("go")}
+                </Button>
               )}
             </li>
           ))}

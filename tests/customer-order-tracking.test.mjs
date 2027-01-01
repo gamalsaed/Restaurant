@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server.js";
 import { addOrder, orderAction, prisma, run, signUp } from "./helpers.mjs";
 import { load, requestHeaders, stop } from "./setup.mjs";
+import { dispatch } from "./trip.helpers.mjs";
 
 const tracking = "app/[locale]/(customer)/orders/[orderId]/tracking";
 const { GET } = await load("app/api/orders/[orderId]/route.ts");
@@ -67,6 +68,10 @@ test("the customer sees the name and phone of the driver the admin assigned, and
     assert.equal("driver" in (await getOrder(order)), false);
     const assigned = await orderAction("assign", order.id, { headers: admin.cookie, body: { driverId: driver.id } });
     assert.equal(assigned.status, 200);
+    // The order is still being prepared, so there is no driver to show yet
+    assert.equal("driver" in (await getOrder(order)), false);
+    const { id: attemptId, tripId } = assigned.data.data.deliveryAttempt;
+    assert.equal((await dispatch(admin, tripId, [attemptId])).status, 200);
 
     for (const headers of [customer.cookie, customer.bearer]) {
         const { status, body } = await readApi(order.id, headers);

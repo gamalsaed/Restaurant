@@ -14,8 +14,11 @@ export const driverKeys = {
     [...driverKeys.all(userId), "history", query] as const,
 };
 
-// Nothing polls here. The bell does, and it makes all of these load again when something arrives
+// The bell makes all of these load again when a notification arrives
 const common = { staleTime: 10 * 1000, retry: shouldRetry };
+
+// Asking again won't help after the session ended or the account was blocked
+const isRefused = (error: Error | null) => error?.cause === 401 || error?.cause === 403;
 
 // A failed refresh keeps the old data. After a 401, 403 or 404 it isn't theirs to see anymore
 const hideRefused = <T,>(result: UseQueryResult<T>) => ({
@@ -34,13 +37,19 @@ export const useDriverAccount = (userId: string) =>
     ),
   );
 
-export const useDriverOrders = (userId: string) =>
+// The dashboard is live and also asks by itself: nobody is notified when an order joins or leaves
+// a trip that hasn't left. Only while the page is visible, and one request at a time
+export const useDriverOrders = (userId: string, { live = false } = {}) =>
   hideRefused(
     useQuery(
       queryOptions({
         ...common,
         queryKey: driverKeys.orders(userId),
         queryFn: ({ signal }) => fetchOrders(signal),
+        refetchInterval: ({ state }) => live && !isRefused(state.error) && 10 * 1000,
+        refetchIntervalInBackground: false,
+        refetchOnWindowFocus: ({ state }) => !isRefused(state.error) && (live ? "always" : true),
+        refetchOnReconnect: ({ state }) => !isRefused(state.error) && (live ? "always" : true),
       }),
     ),
   );

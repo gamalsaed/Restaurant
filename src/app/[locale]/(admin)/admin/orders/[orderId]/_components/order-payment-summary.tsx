@@ -7,6 +7,8 @@ export function OrderPaymentSummary({ order, ...settings }: OrderSectionProps) {
   const t = useTranslations("Admin.Orders.Details.Payment");
   const { price } = useOrderFormat(settings);
   const { driver } = order;
+  // Accepted and with a driver: their trip hasn't started
+  const isWaitingForTrip = order.status === "IN_PROGRESS" && driver?.attemptStatus === "ASSIGNED";
 
   return (
     <OrderSection title={t("title")}>
@@ -37,7 +39,7 @@ export function OrderPaymentSummary({ order, ...settings }: OrderSectionProps) {
               )}
               {/* Only one of these drivers still has the order */}
               <span className="block text-xs font-normal text-muted-foreground">
-                {t(`attempts.${driver.attemptStatus}`)}
+                {t(`attempts.${isWaitingForTrip ? "WAITING" : driver.attemptStatus}`)}
               </span>
             </>
           ) : (

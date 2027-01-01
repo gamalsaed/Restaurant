@@ -7,6 +7,7 @@ import { createElement as h, useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { addOrder, adminOrderDetails, adminOrders, orderAction, prisma, signUp } from "./helpers.mjs";
 import { load, stop } from "./setup.mjs";
+import { dispatch } from "./trip.helpers.mjs";
 
 const board = "app/[locale]/(admin)/admin";
 const feature = "features/admin-orders";
@@ -420,7 +421,10 @@ async function confirm(dialog, request) {
 }
 const events = (orderId) => prisma.orderEvent.count({ where: { orderId } });
 
-test("each drop, checked and confirmed, moves the order to its new column", async () => {
+// Where the card is after each confirmation. An assigned order waits in preparation for its trip to leave
+const afterDrop = { PENDING: "IN_PROGRESS", IN_PROGRESS: "IN_PROGRESS", FAILED_DELIVERY: "OUT_FOR_DELIVERY" };
+
+test("each drop, checked and confirmed, is saved and shows where the order is", async () => {
     setupRealApi();
     for (const [status, request] of [
         ["PENDING", async () => ({ action: "accept" })],
@@ -431,8 +435,18 @@ test("each drop, checked and confirmed, moves the order to its new column", asyn
         const dialog = await openDrop(id);
         const { actionError, orders } = await confirm(dialog, await request(dialog));
         assert.equal(actionError, null, status);
-        assert.equal(orders.find((order) => order.id === id).status, allowed[status][0]);
+        const card = orders.find((order) => order.id === id);
+        assert.equal(card.status, afterDrop[status]);
         assert.equal(await events(id), 1);
+        if (status !== "IN_PROGRESS") continue;
+
+        // The same card dropped again now asks to send the trip out
+        assert.ok(card.driver);
+        const { attemptId, tripId } = card.activeDelivery;
+        assert.deepEqual(getBoardDrop(card, "OUT_FOR_DELIVERY", true), { orderId: id, from: status, attemptId, to: "OUT_FOR_DELIVERY", action: "go", tripId });
+        assert.equal((await dispatch(admin, tripId, [attemptId])).status, 200);
+        assert.equal((await readBoard()).find((order) => order.id === id).status, "OUT_FOR_DELIVERY");
+        assert.equal(await events(id), 2);
     }
 });
 
@@ -458,12 +472,20 @@ test("another admin assigns the order, or takes the chosen driver", async () => 
     const driverId = await addDriver();
     await asColleague("assign", order.id, { driverId });
     const taken = await confirm(dialog, { action: "assign", driverId: await addDriver() });
-    assert.deepEqual([taken.end, await events(order.id)], ["INVALID_ORDER_TRANSITION", 1]);
+    // The order is still in preparation, what changed is that it has a driver
+    assert.deepEqual([taken.problem, taken.end, await events(order.id)], ["ORDER_STATE_CONFLICT", "ORDER_STATE_CONFLICT", 1]);
+    assert.equal(await prisma.deliveryAttempt.count({ where: { orderId: order.id } }), 1);
 
-    // That driver is busy now. The order still needs one, so the dialog stays
+    // That driver hasn't left, so they can take more
     const other = await addOrder(customer.id, { status: "IN_PROGRESS" });
-    const refused = await confirm(await openDrop(other.id), { action: "assign", driverId });
-    assert.deepEqual([refused.problem, refused.end, await events(other.id)], ["DRIVER_BUSY", undefined, 0]);
+    assert.equal((await confirm(await openDrop(other.id), { action: "assign", driverId })).actionError, null);
+
+    // After leaving they are busy. The order still needs a driver, so the dialog stays
+    const waiting = await prisma.deliveryAttempt.findMany({ where: { driverId, status: "ASSIGNED" } });
+    assert.equal((await dispatch(admin, waiting[0].tripId, waiting.map(({ id }) => id))).status, 200);
+    const late = await addOrder(customer.id, { status: "IN_PROGRESS" });
+    const refused = await confirm(await openDrop(late.id), { action: "assign", driverId });
+    assert.deepEqual([refused.problem, refused.end, await events(late.id)], ["DRIVER_BUSY", undefined, 0]);
 });
 
 test("a failure that was closed, or happened again, can't be reassigned from the old dialog", async () => {

@@ -21,8 +21,15 @@ import { OrderItems } from "./order-items";
 import { OrderPaymentSummary } from "./order-payment-summary";
 import { OrderProblem } from "./order-problem";
 import { OrderStatusBanner } from "./order-status-banner";
+import { OrderTrip } from "./order-trip";
 
-export function OrderDetails({ userId, orderId, canCancel, ...format }: OrderDetailsProps) {
+export function OrderDetails({
+  userId,
+  orderId,
+  canCancel,
+  canProcess,
+  ...format
+}: OrderDetailsProps) {
   const manual = useTranslations("Admin.Orders.Manual");
   const t = useTranslations("Admin.Orders.Details");
   // The list's filters, they came along in the URL
@@ -74,6 +81,7 @@ export function OrderDetails({ userId, orderId, canCancel, ...format }: OrderDet
               <OrderCustomerInfo order={order} />
               <OrderItems order={order} {...format} />
               <OrderPaymentSummary order={order} {...format} />
+              <OrderTrip userId={userId} order={order} canProcess={canProcess} {...format} />
               <OrderActions
                 userId={userId}
                 order={order}
@@ -81,6 +89,7 @@ export function OrderDetails({ userId, orderId, canCancel, ...format }: OrderDet
                 backHref={backHref}
                 onRefresh={refetch}
                 isRefreshing={isFetching}
+                {...format}
               />
             </Card>
 

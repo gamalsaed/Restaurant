@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import type { DeliveryFailureInput } from "@/shared/_types/driver-orders.types";
+import type { DeliveryFailureInput, DriverOrders } from "@/shared/_types/driver-orders.types";
 import { driverKeys } from "../../../../_hooks/use-driver-queries";
 import { sendDelivered, sendFailed } from "../../../../_services/driver-client.service";
 
@@ -18,9 +18,15 @@ export function useDeliveryOutcome(userId: string, attemptId: string) {
       failure ? sendFailed(attemptId, failure) : sendDelivered(attemptId),
     onSuccess: async (receipt) => {
       // An answer from before the save must not bring the open order back
-      await queryClient.cancelQueries({ queryKey });
+      await queryClient.cancelQueries({ queryKey: driverKeys.all(userId) });
       queryClient.invalidateQueries({ queryKey: driverKeys.all(userId), refetchType: "none" });
       queryClient.setQueryData(queryKey, receipt);
+      // The server saved it, so it leaves the list now. The counts and the money come from the server
+      queryClient.setQueryData<DriverOrders>(
+        driverKeys.orders(userId),
+        (old) => old && { ...old, orders: old.orders.filter((order) => order.attemptId !== attemptId) },
+      );
+      void queryClient.refetchQueries({ queryKey: driverKeys.orders(userId) });
     },
     onError: ({ cause, message }) => {
       if (cause === 409) {

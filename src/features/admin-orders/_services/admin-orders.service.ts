@@ -83,7 +83,10 @@ const orderSelect = {
     orderBy: { attemptNumber: "desc" },
     take: 1,
     select: {
+      id: true,
       status: true,
+      tripId: true,
+      trip: { select: { status: true } },
       driver: { select: { userId: true, number: true, user: { select: { name: true } } } },
     },
   },
@@ -103,6 +106,12 @@ function getDriver([latest]: OrderRow["attempts"]) {
   return { id: userId, number, name: user.name };
 }
 
+// Only the latest attempt can be the active one
+function getActiveDelivery([latest]: OrderRow["attempts"]) {
+  if (latest?.status !== "ASSIGNED") return null;
+  return { attemptId: latest.id, tripId: latest.tripId, tripStatus: latest.trip?.status ?? null };
+}
+
 const toListItem = (order: OrderRow): AdminOrderListItem => ({
   id: order.id,
   number: order.number,
@@ -113,6 +122,8 @@ const toListItem = (order: OrderRow): AdminOrderListItem => ({
   paymentStatus: order.paymentStatus,
   deliveryAddress: order.deliveryAddress?.formattedAddress ?? null,
   driver: getDriver(order.attempts),
+  activeDelivery: getActiveDelivery(order.attempts),
+  isAssignmentWithdrawn: order.attempts[0]?.status === "CANCELLED",
   status: order.status,
   createdAt: order.createdAt.toISOString(),
 });

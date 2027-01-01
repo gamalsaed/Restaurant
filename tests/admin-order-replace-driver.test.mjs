@@ -108,7 +108,8 @@ test("saves a withdrawn attempt, a new one, one event and three notifications, a
     const now = await snapshot();
     const added = (table) => now[table].filter(({ id }) => !old[table].some((row) => row.id === id));
     const nothing = { completedAt: null, failureReason: null, failureNote: null, resolution: null, resolutionNote: null, resolvedAt: null, resolvedById: null };
-    assert.deepEqual(added(1), [{ id: deliveryAttempt.id, orderId: order.id, driverId: to.id, attemptNumber: 2, status: "ASSIGNED", assignedById: admin.id, assignedAt: updatedAt, ...nothing }]);
+    // A delivery from before trips is replaced without one
+    assert.deepEqual(added(1), [{ id: deliveryAttempt.id, orderId: order.id, driverId: to.id, attemptNumber: 2, status: "ASSIGNED", assignedById: admin.id, assignedAt: updatedAt, tripId: null, ...nothing }]);
     assert.deepEqual(added(2), [{ id: eventId, orderId: order.id, actorId: admin.id, action: "REASSIGNED", fromStatus: way, toStatus: way, reason: "تعطلت العربية", createdAt: updatedAt }]);
     assert.deepEqual(
         added(3).map(({ recipientId, type, eventId: event, readAt }) => [recipientId, type, event, readAt]).sort(),

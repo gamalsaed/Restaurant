@@ -5,6 +5,7 @@ import { runTransaction } from "@/features/admin-orders/_services/admin-order-ac
 import { activeStaffWith, activeWithRole } from "@/lib/permissions";
 import type { DeliveryFailureInput, DeliveryReceipt } from "../_types/driver-orders.types";
 import { ConflictError } from "../_utils/service-error.utils";
+import { completeTripIfDone, isDispatched } from "./delivery-trip.service";
 import { deliveryNotFound } from "./driver-orders.service";
 
 // driverId must come from requireDriverMutation, never from the request
@@ -40,7 +41,8 @@ async function saveOutcome(
   const [order] = await tx.order.updateManyAndReturn({
     where: {
       status: "OUT_FOR_DELIVERY",
-      attempts: { some: { id: attemptId, driverId, status: "ASSIGNED" } },
+      // An order still waiting in a trip can't be ended
+      attempts: { some: { id: attemptId, driverId, status: "ASSIGNED", ...isDispatched } },
     },
     data: { ...orderData, updatedAt: at },
     select: { id: true, number: true, customerId: true, total: true },
@@ -49,17 +51,20 @@ async function saveOutcome(
 
   // After waiting for the lock, Postgres checks the order again but not its attempts.
   // So ask again here: if the driver was replaced meanwhile, everything above is undone
-  const { count } = await tx.deliveryAttempt.updateMany({
+  const [attempt] = await tx.deliveryAttempt.updateManyAndReturn({
     where: {
       id: attemptId,
       orderId: order.id,
       driverId,
       status: "ASSIGNED",
       driver: { user: activeWithRole("driver") },
+      ...isDispatched,
     },
     data: { ...attemptData, completedAt: at },
+    select: { tripId: true },
   });
-  if (count === 0) throw await getRefusal(tx, driverId, attemptId);
+  if (!attempt) throw await getRefusal(tx, driverId, attemptId);
+  if (attempt.tripId) await completeTripIfDone(tx, attempt.tripId);
 
   // The driver's note stays on the attempt, where only the restaurant reads it
   const event = await tx.orderEvent.create({

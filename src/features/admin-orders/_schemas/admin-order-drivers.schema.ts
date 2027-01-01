@@ -18,6 +18,8 @@ export const replaceDriverSchema = z.strictObject({
   driverId: recordIdSchema,
   // The delivery the admin was looking at
   expectedAttemptId: recordIdSchema,
+  // Sent to move every order still in the trip: all the deliveries the admin reviewed
+  expectedTripAttemptIds: z.array(recordIdSchema).min(1).optional(),
   // Only admins see it
   reason: optionalReasonSchema,
 });

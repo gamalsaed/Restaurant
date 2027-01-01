@@ -6,7 +6,9 @@ import { Alert, AlertTitle } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogContent } from "@/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useAdminOrderActions } from "@/features/admin-orders/_hooks/use-admin-order-actions";
+import { useIsDispatching } from "@/features/admin-orders/_hooks/use-delivery-trip";
 import type { OrderActionName } from "@/features/admin-orders/_types/admin-order-actions.types";
+import type { ReplacedDriverResult } from "@/features/admin-orders/_types/admin-order-drivers.types";
 import {
   getOrderActionProblem,
   isDriverAction,
@@ -28,6 +30,8 @@ export function OrderActions({
   backHref,
   onRefresh,
   isRefreshing,
+  timeZone,
+  currency,
 }: OrderActionsProps) {
   const t = useTranslations("Admin.Orders.Details.Actions");
   const { run, reset, isPending, isOutdated, request, result, error } = useAdminOrderActions({
@@ -41,6 +45,7 @@ export function OrderActions({
   const [wasChanged, setWasChanged] = useState(false);
   // The latest delivery when the admin started. A newer one means they looked at something else
   const [reviewedAttemptId, setReviewedAttemptId] = useState<string>();
+  const isDispatching = useIsDispatching(userId);
   const boxRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLElement>(null);
 
@@ -86,13 +91,19 @@ export function OrderActions({
     setIsOpen(true);
   }
 
-  function confirmDriver(driverId: string, reason?: string) {
+  function confirmDriver(driverId: string, reason?: string, expectedTripAttemptIds?: string[]) {
     if (action === "assign") run({ action, driverId });
     // Not the latest one from a refresh. The server has to refuse if it isn't the same anymore
     else if (action === "reassign" && reviewedAttemptId) {
       run({ action, driverId, expectedAttemptId: reviewedAttemptId });
     } else if (action === "replace-driver" && reviewedAttemptId) {
-      run({ action, driverId, expectedAttemptId: reviewedAttemptId, ...(reason && { reason }) });
+      run({
+        action,
+        driverId,
+        expectedAttemptId: reviewedAttemptId,
+        ...(expectedTripAttemptIds && { expectedTripAttemptIds }),
+        ...(reason && { reason }),
+      });
     }
   }
 
@@ -119,7 +130,16 @@ export function OrderActions({
         return <OrderActionSuccess action={request.action} reason={request.reason} {...shared} />;
       }
       const driverName = isDriverResult(result) ? result.deliveryAttempt.driver.name : "";
-      return <OrderActionSuccess action={request.action} driverName={driverName} {...shared} />;
+      // Only a driver change of a trip order says what moved
+      const movedCount = (result as ReplacedDriverResult).transferredOrders?.length;
+      return (
+        <OrderActionSuccess
+          action={request.action}
+          driverName={driverName}
+          movedCount={movedCount}
+          {...shared}
+        />
+      );
     }
 
     const shared = { order, isPending, error: message, isOutdated, onRefresh, isRefreshing };
@@ -129,6 +149,8 @@ export function OrderActions({
           action={action}
           userId={userId}
           onConfirm={confirmDriver}
+          timeZone={timeZone}
+          currency={currency}
           refusal={(isRefused && !isPending && error) || undefined}
           {...shared}
         />
@@ -214,7 +236,7 @@ export function OrderActions({
       <AlertDialog
         open={isOpen}
         // Closing it now would look like the action was stopped
-        onOpenChange={(nextOpen) => !nextOpen && !isPending && setIsOpen(false)}
+        onOpenChange={(nextOpen) => !nextOpen && !isPending && !isDispatching && setIsOpen(false)}
       >
         <AlertDialogContent
           className={cn(

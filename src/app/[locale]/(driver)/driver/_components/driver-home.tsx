@@ -19,10 +19,11 @@ import { useDriverOrders } from "../../_hooks/use-driver-queries";
 import type { DriverPageProps } from "../../_types/driver.types";
 import { OrderCard } from "./order-card";
 import { ShiftCard } from "./shift-card";
+import { TripCard } from "./trip-card";
 
 export function DriverHome({ userId, ...format }: DriverPageProps) {
   const t = useTranslations("Driver.home");
-  const { data, error, refetch } = useDriverOrders(userId);
+  const { data, error, refetch } = useDriverOrders(userId, { live: true });
 
   if (!data && error) return <DriverProblem error={error} onRetry={() => refetch()} />;
 
@@ -34,13 +35,14 @@ export function DriverHome({ userId, ...format }: DriverPageProps) {
 
   return (
     <>
-      <ShiftCard userId={userId} />
+      <ShiftCard userId={userId} orders={data} />
       {!data || !stats ? (
         <Skeleton className="h-80 w-full" />
       ) : (
         <>
           {/* What is on the screen may be old */}
           {error && <ErrorBox error={t("outdated")} />}
+          {data.trip && <TripCard trip={data.trip} {...format} />}
           <dl className="grid grid-cols-3 gap-2.5">
             {stats.map(({ label, value, className }) => (
               <div
@@ -52,20 +54,16 @@ export function DriverHome({ userId, ...format }: DriverPageProps) {
               </div>
             ))}
           </dl>
-          <section aria-labelledby="orders-title" className="flex flex-col gap-3.5">
-            <div className="flex items-baseline justify-between gap-3">
-              <h1 id="orders-title" className="text-xl font-bold">
-                {t("title")}
-              </h1>
-              {data.orders.length > 0 && (
+          {data.orders.length > 0 ? (
+            <section aria-labelledby="orders-title" className="flex flex-col gap-3.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <h1 id="orders-title" className="text-xl font-bold">
+                  {t("title")}
+                </h1>
                 <p className="text-sm text-muted-foreground">
                   {t("count", { count: data.orders.length })}
                 </p>
-              )}
-            </div>
-            {data.orders.length === 0 ? (
-              <NoOrders />
-            ) : (
+              </div>
               <ul className="grid gap-3.5 md:grid-cols-2">
                 {data.orders.map((order) => (
                   <li key={order.attemptId}>
@@ -73,15 +71,21 @@ export function DriverHome({ userId, ...format }: DriverPageProps) {
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
+            </section>
+          ) : (
+            // The page keeps its heading when there is no list
+            <>
+              <h1 className="sr-only">{t("title")}</h1>
+              {!data.trip && <NoOrders isAvailable={data.isAvailable} />}
+            </>
+          )}
         </>
       )}
     </>
   );
 }
 
-function NoOrders() {
+function NoOrders({ isAvailable }: { isAvailable: boolean }) {
   const t = useTranslations("Driver.home.empty");
 
   return (
@@ -91,7 +95,7 @@ function NoOrders() {
           <Package aria-hidden="true" />
         </EmptyMedia>
         <EmptyTitle className="text-xl leading-8">{t("title")}</EmptyTitle>
-        <EmptyDescription>{t("description")}</EmptyDescription>
+        <EmptyDescription>{t(isAvailable ? "available" : "unavailable")}</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         <Link href="/driver/history" className={buttonVariants({ variant: "outline" })}>

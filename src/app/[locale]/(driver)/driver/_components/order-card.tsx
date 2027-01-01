@@ -1,4 +1,4 @@
-import { MapPin, UserRound } from "lucide-react";
+import { MapPin, Navigation, Phone, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,6 +8,7 @@ import type { DriverOrderCard } from "@/shared/_types/driver-orders.types";
 import { OrderStatusBadge } from "@/shared/components/order-status-badge";
 import { useDriverFormat } from "../../_hooks/use-driver-format";
 import type { DriverFormat } from "../../_types/driver.types";
+import { getDirectionsUrl } from "../../_utils/driver.utils";
 
 export function OrderCard({ order, ...settings }: DriverFormat & { order: DriverOrderCard }) {
   const t = useTranslations("Driver");
@@ -40,6 +41,11 @@ export function OrderCard({ order, ...settings }: DriverFormat & { order: Driver
               <p className="line-clamp-2 text-muted-foreground">
                 <bdi>{address.formattedAddress}</bdi>
               </p>
+              {address.landmark && (
+                <p className="text-muted-foreground">
+                  <bdi>{address.landmark}</bdi>
+                </p>
+              )}
             </>
           ) : (
             <p className="text-muted-foreground">{t("details.noAddress")}</p>
@@ -50,13 +56,40 @@ export function OrderCard({ order, ...settings }: DriverFormat & { order: Driver
       <dl className="mt-auto grid grid-cols-2 gap-3">
         <div>
           <dt className="text-xs text-muted-foreground">{t("home.toCollect")}</dt>
-          <dd className="text-lg font-bold text-primary">{format.price(order.total)}</dd>
+          <dd className="text-lg font-bold text-primary">{format.price(order.cashToCollect)}</dd>
+          <dd className="text-xs text-muted-foreground">{t(`home.payment.${order.paymentStatus}`)}</dd>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">{t("home.assignedAt")}</dt>
           <dd className="text-lg font-bold">{format.time(order.assignedAt)}</dd>
         </div>
       </dl>
+      <div className="flex gap-2.5">
+        <a
+          href={`tel:${order.customerPhone}`}
+          className={buttonVariants({ variant: "outline", className: "min-w-0 flex-1" })}
+        >
+          <Phone aria-hidden="true" className="text-primary" />
+          {t("home.call")}
+          <span className="sr-only">
+            <bdi>#B-{order.orderNumber}</bdi>
+          </span>
+        </a>
+        {address && (
+          <a
+            href={getDirectionsUrl(address.latitude, address.longitude)}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ variant: "outline", className: "min-w-0 flex-1" })}
+          >
+            <Navigation aria-hidden="true" className="text-primary" />
+            {t("home.map")}
+            <span className="sr-only">
+              <bdi>#B-{order.orderNumber}</bdi>
+            </span>
+          </a>
+        )}
+      </div>
       <Link
         href={`/driver/orders/${encodeURIComponent(order.attemptId)}`}
         className={buttonVariants({ className: "w-full" })}

@@ -34,6 +34,9 @@ export function AvailabilityForm({ userId }: { userId: string }) {
         (old) => old && { ...old, isAvailable, availability, availabilityVersion },
       );
       setChoice(null);
+      // The answer has no state, and the dashboard shows the switch too
+      void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: driverKeys.orders(userId) });
     },
     // Changed somewhere else, or the answer got lost. The next try needs the new version
     onError: () => {

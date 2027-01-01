@@ -33,12 +33,15 @@ test("the list has only this driver's orders on the way", async () => {
     const { status, data } = await get("orders", driver);
     assert.equal(status, 200);
     assert.deepEqual(data.today, { delivered: 0, failed: 0 });
+    // A delivery from before trips has already left, without one
+    assert.deepEqual([data.isAvailable, data.state, data.trip], [true, "ON_THE_WAY", null]);
     assert.equal(data.orders.length, 1);
     const [{ assignedAt, ...card }] = data.orders;
     assert.ok(Date.parse(assignedAt));
     assert.deepEqual(card, {
         attemptId: order.attemptId, orderNumber: order.number, customerName: "Mona Customer", customerPhone: "01112223334",
-        address: { formattedAddress: address.formattedAddress, landmark: address.landmark, zoneName: address.zoneName }, total: "120.00",
+        address: { formattedAddress: address.formattedAddress, latitude: address.latitude, longitude: address.longitude, landmark: address.landmark, zoneName: address.zoneName },
+        total: "120.00", paymentStatus: "UNPAID", cashToCollect: "120.00",
     });
 });
 

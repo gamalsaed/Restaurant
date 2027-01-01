@@ -14,8 +14,8 @@ import type {
 type Transition = {
   from: OrderStatus;
   to: OrderStatus;
-  // What the customer is told. Never the reason, that is for the restaurant
-  notification: NotificationType;
+  // What the customer is told. Never the reason, that is for the restaurant. Null: nothing changed for them
+  notification: NotificationType | null;
 };
 
 const transitions: Record<AdminOrderAction, Transition> = {
@@ -28,8 +28,9 @@ const transitions: Record<AdminOrderAction, Transition> = {
     to: "FAILED_DELIVERY",
     notification: "DELIVERY_REVIEW_CLOSED",
   },
-  // What these two do with the driver is in admin-order-drivers.service.ts
-  ASSIGNED: { from: "IN_PROGRESS", to: "OUT_FOR_DELIVERY", notification: "ORDER_OUT_FOR_DELIVERY" },
+  // What these two do with the driver is in admin-order-drivers.service.ts.
+  // An assigned order waits in the driver's trip until it leaves
+  ASSIGNED: { from: "IN_PROGRESS", to: "IN_PROGRESS", notification: null },
   REASSIGNED: {
     from: "FAILED_DELIVERY",
     to: "OUT_FOR_DELIVERY",
@@ -66,7 +67,7 @@ export async function moveOrder(
   });
   if (!order) throw orderChanged();
 
-  // A driver still has it, so the saved status is wrong
+  // A driver already has it. An accepted order waiting in a trip can't be cancelled or given again
   const active = await tx.deliveryAttempt.count({ where: { orderId, status: "ASSIGNED" } });
   if (active > 0) {
     throw new ConflictError("ORDER_STATE_CONFLICT", "The order still has an active delivery");
@@ -98,7 +99,7 @@ export async function saveEvent(
     },
     select: { id: true },
   });
-  if (customerId) await tx.notification.create({
+  if (customerId && notification) await tx.notification.create({
     data: { recipientId: customerId, eventId: event.id, type: notification },
   });
 

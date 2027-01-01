@@ -53,7 +53,12 @@ export function AccountMenu({ userId }: { userId: string }) {
             </ItemMedia>
             <ItemContent className="min-w-0">
               <ItemTitle className="font-bold">{t("availability.title")}</ItemTitle>
-              <ItemDescription>{t(`availability.states.${account.availability}`)}</ItemDescription>
+              <ItemDescription>
+                {t(`availability.states.${account.state}`)}
+                {!account.isAvailable && account.state !== "UNAVAILABLE" && (
+                  <> · {t("availability.offWhileWorking")}</>
+                )}
+              </ItemDescription>
             </ItemContent>
             {arrow}
           </Item>

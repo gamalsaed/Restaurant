@@ -26,6 +26,7 @@ const variants = {
 export function OrderActionSuccess(props: OrderActionSuccessProps) {
   const { action, result, isOutdated, backHref } = props;
   const isAssigned = "driverName" in props;
+  const count = "movedCount" in props ? (props.movedCount ?? 1) : 1;
   const t = useTranslations("Admin.Orders.Details.Actions");
   const titleRef = useRef<HTMLHeadingElement>(null);
 
@@ -49,11 +50,15 @@ export function OrderActionSuccess(props: OrderActionSuccessProps) {
 
       <Alert variant={variants[action]} role="note">
         {isAssigned ? <Check aria-hidden="true" /> : <TriangleAlert aria-hidden="true" />}
-        <AlertTitle>{t(`dialogs.${action}.doneNote`)}</AlertTitle>
+        <AlertTitle>
+          {t(count > 1 ? "dialogs.replace-driver.doneNoteOrders" : `dialogs.${action}.doneNote`)}
+        </AlertTitle>
         <AlertDescription className="wrap-anywhere">
-          {isAssigned
-            ? t(`dialogs.${props.action}.savedDriver`, { name: props.driverName })
-            : t("savedReason", { reason: props.reason })}
+          {!isAssigned
+            ? t("savedReason", { reason: props.reason })
+            : count > 1
+              ? t("dialogs.replace-driver.savedOrders", { count, name: props.driverName })
+              : t(`dialogs.${props.action}.savedDriver`, { name: props.driverName })}
         </AlertDescription>
       </Alert>
 

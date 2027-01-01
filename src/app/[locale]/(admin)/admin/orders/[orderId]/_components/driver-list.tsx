@@ -9,7 +9,7 @@ import { ErrorBox } from "@/shared/components/error-box";
 import type { DriverListProps } from "../_types/driver-dialog.types";
 import { DriverRow } from "./driver-row";
 
-export function DriverList({ picker, labelId, currentDriverId }: DriverListProps) {
+export function DriverList({ picker, labelId, currentDriverId, onGo }: DriverListProps) {
   const t = useTranslations("Admin.Orders.Details.Actions.drivers");
   const { drivers, pagination, isWaiting } = picker;
   const listRef = useRef<HTMLDivElement>(null);
@@ -65,6 +65,9 @@ export function DriverList({ picker, labelId, currentDriverId }: DriverListProps
               driver={driver}
               isSelected={driver.id === picker.selectedId}
               isCurrent={driver.id === currentDriverId}
+              onGo={onGo}
+              // Not from a list that is being asked again
+              isGoDisabled={isWaiting || picker.isFetching}
             />
           ))}
         </RadioGroup>

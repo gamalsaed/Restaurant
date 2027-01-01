@@ -3,15 +3,17 @@ import { after, before, test } from "node:test";
 import pg from "pg";
 import { addOrder, adminOrderDetails, adminOrders, deliveryOptions, driverOptions, notifications, orderAction, prisma, signUp } from "./helpers.mjs";
 import { load, stop } from "./setup.mjs";
+import { dispatch } from "./trip.helpers.mjs";
 
 const { OrderStatus } = await load("../generated/prisma/enums.ts");
 
+const way = "OUT_FOR_DELIVERY";
 const rules = {
-    assign: { from: "IN_PROGRESS", action: "ASSIGNED" },
-    reassign: { from: "FAILED_DELIVERY", action: "REASSIGNED" },
+    // The order waits in the driver's trip, and nobody is told until it leaves
+    assign: { from: "IN_PROGRESS", to: "IN_PROGRESS", action: "ASSIGNED" },
+    reassign: { from: "FAILED_DELIVERY", to: way, action: "REASSIGNED" },
 };
 const names = Object.keys(rules);
-const to = "OUT_FOR_DELIVERY";
 
 let admin, admin2, customer, oldDriver;
 before(async () => {
@@ -49,6 +51,7 @@ const snapshot = async () => {
     return JSON.parse(JSON.stringify(await Promise.all([
         prisma.order.findMany(byId), prisma.deliveryAttempt.findMany(byId), prisma.orderEvent.findMany(byId),
         prisma.notification.findMany(byId), prisma.user.findMany(byId), prisma.driverProfile.findMany({ orderBy: { userId: "asc" } }),
+        prisma.deliveryTrip.findMany(byId),
     ])));
 };
 const assertPrivate = ({ headers }) => assert.equal(headers.get("cache-control"), "private, no-store");
@@ -71,9 +74,10 @@ const forbidden = [403, { error: "Forbidden" }];
 const invalid = [400, { error: "Invalid data" }];
 
 for (const name of names) {
-    const { from, action } = rules[name];
+    const { from, to, action } = rules[name];
+    const isAssign = name === "assign";
 
-    test(`${name}: saves the attempt, the status, one event and two notifications, and nothing else`, async () => {
+    test(`${name}: saves the attempt, the order, one event${isAssign ? " and a waiting trip" : " and two notifications"}, and nothing else`, async () => {
         const driver = await addDriver();
         const order = await addFor(from);
         const old = await snapshot();
@@ -85,32 +89,37 @@ for (const name of names) {
         const now = await snapshot();
         const added = (table) => now[table].filter(({ id }) => !old[table].some((row) => row.id === id));
         const { updatedAt, eventId, deliveryAttempt } = result.data.data;
-        const attemptNumber = name === "assign" ? 1 : 2;
+        const attemptNumber = isAssign ? 1 : 2;
+        const trip = isAssign ? { tripId: deliveryAttempt.tripId } : {};
         assert.ok(Date.parse(updatedAt) >= start && Date.parse(updatedAt) <= Date.now());
         assert.deepEqual(result.data, {
             success: true,
             data: {
                 id: order.id, number: order.number, status: to, action, eventId, updatedAt,
                 deliveryAttempt: {
-                    id: deliveryAttempt.id, attemptNumber, status: "ASSIGNED", assignedAt: updatedAt,
+                    id: deliveryAttempt.id, attemptNumber, status: "ASSIGNED", assignedAt: updatedAt, ...trip,
                     driver: { id: driver.id, number: driver.number, name: "Karim", phone: "01033345678" },
                 },
             },
         });
 
         const nothing = { completedAt: null, failureReason: null, failureNote: null, resolution: null, resolutionNote: null, resolvedAt: null, resolvedById: null };
-        assert.deepEqual(added(1), [{ id: deliveryAttempt.id, orderId: order.id, driverId: driver.id, attemptNumber, status: "ASSIGNED", assignedById: admin.id, assignedAt: updatedAt, ...nothing }]);
+        assert.deepEqual(added(1), [{ id: deliveryAttempt.id, orderId: order.id, driverId: driver.id, attemptNumber, status: "ASSIGNED", assignedById: admin.id, assignedAt: updatedAt, tripId: trip.tripId ?? null, ...nothing }]);
         assert.deepEqual(added(2), [{ id: eventId, orderId: order.id, actorId: admin.id, action, fromStatus: from, toStatus: to, reason: null, createdAt: updatedAt }]);
         assert.deepEqual(
             added(3).map(({ recipientId, type, eventId: event, readAt }) => [recipientId, type, event, readAt]).sort(),
-            [[customer.id, "ORDER_OUT_FOR_DELIVERY", eventId, null], [driver.id, "DRIVER_ASSIGNED", eventId, null]].sort(),
+            isAssign ? [] : [[customer.id, "ORDER_OUT_FOR_DELIVERY", eventId, null], [driver.id, "DRIVER_ASSIGNED", eventId, null]].sort(),
+        );
+        assert.deepEqual(
+            added(6).map(({ id, driverId, status, createdById, createdAt, dispatchedAt }) => [id, driverId, status, createdById, createdAt, dispatchedAt]),
+            isAssign ? [[trip.tripId, driver.id, "PREPARING", admin.id, updatedAt, null]] : [],
         );
 
         // The failed attempt only gets its answer, and the driver's own switch stays as it was
         const wanted = structuredClone(old);
         Object.assign(wanted[0].find(({ id }) => id === order.id), { status: to, updatedAt });
         if (name === "reassign") Object.assign(wanted[1].find(({ id }) => id === order.attemptId), { resolution: "REASSIGNED", resolvedAt: updatedAt, resolvedById: admin.id });
-        for (const table of [1, 2, 3]) {
+        for (const table of [1, 2, 3, 6]) {
             const ids = added(table).map(({ id }) => id);
             now[table] = now[table].filter(({ id }) => !ids.includes(id));
         }
@@ -134,9 +143,15 @@ for (const name of names) {
         const { data: list } = await adminOrders(`?driverId=${driver.id}&status=${to}`, { headers });
         assert.deepEqual(list.data.map((row) => [row.id, row.driver]), [[order.id, { id: driver.id, number: driver.number, name: driver.name ?? `Shown ${name}` }]]);
 
+        const { attemptId, driverId, trip } = data.activeDelivery;
+        assert.deepEqual([attemptId, driverId], [saved.deliveryAttempt.id, driver.id]);
+        assert.deepEqual(trip, isAssign ? { id: saved.deliveryAttempt.tripId, status: "PREPARING", orderCount: 1, dispatchBlocker: null } : null);
+
         const { data: options } = await driverOptions(order.id, `?search=DRV-${driver.number}`, { headers });
-        const { activeOrders, availability, canAssign, isAvailable } = options.data.find(({ id }) => id === driver.id);
-        assert.deepEqual([activeOrders, availability, canAssign, isAvailable], [1, "BUSY", false, true]);
+        const { activeOrders, availability, canAssign, isAvailable, openTrip } = options.data.find(({ id }) => id === driver.id);
+        // A driver who hasn't left can take more orders
+        assert.deepEqual([activeOrders, availability, canAssign, isAvailable], isAssign ? [1, "PREPARING", true, true] : [1, "BUSY", false, true]);
+        assert.deepEqual(openTrip, isAssign ? { id: saved.deliveryAttempt.tripId, status: "PREPARING" } : null);
     });
 
     test(`${name}: every other status is refused`, async () => {
@@ -158,7 +173,7 @@ for (const name of names) {
     test(`${name}: only a free driver who still works here`, async () => {
         const order = await addFor(from);
         const busy = await addDriver();
-        await addFor(to, [attempt(1, { driverId: busy.id })]);
+        await addFor(way, [attempt(1, { driverId: busy.id })]);
         const off = await addDriver({}, false);
         const refused = [[busy, "DRIVER_BUSY"], [off, "DRIVER_UNAVAILABLE"]];
         for (const data of [
@@ -187,9 +202,11 @@ for (const name of names) {
         const driver = await addDriver();
         const order = await addFor(from);
         assert.equal((await post(name, order, driver)).status, 200);
-        await assertConflict(() => post(name, order, driver), "INVALID_ORDER_TRANSITION");
+        // An assigned order keeps its status, so what stops it is the delivery it already has
+        await assertConflict(() => post(name, order, driver), isAssign ? "ORDER_STATE_CONFLICT" : "INVALID_ORDER_TRANSITION");
         const other = await addFor(from);
-        await assertConflict(() => post(name, other, driver), "DRIVER_BUSY");
+        if (isAssign) assert.equal((await post(name, other, driver)).status, 200);
+        else await assertConflict(() => post(name, other, driver), "DRIVER_BUSY");
     });
 
     test(`${name}: only an active admin gets in, before anything else is looked at`, async () => {
@@ -250,10 +267,16 @@ for (const name of names) {
         await prisma.$executeRaw`ALTER TABLE "OrderEvent" ADD CONSTRAINT "broken" CHECK (false) NOT VALID`;
         await refused();
         await prisma.$executeRaw`ALTER TABLE "OrderEvent" DROP CONSTRAINT "broken"`;
-        // The driver's notification is the very last thing saved
-        await prisma.$executeRaw`ALTER TABLE "Notification" ADD CONSTRAINT "broken" CHECK ("type" <> 'DRIVER_ASSIGNED') NOT VALID`;
-        await refused();
-        await prisma.$executeRaw`ALTER TABLE "Notification" DROP CONSTRAINT "broken"`;
+        if (isAssign) {
+            await prisma.$executeRaw`ALTER TABLE "DeliveryTrip" ADD CONSTRAINT "broken" CHECK (false) NOT VALID`;
+            await refused();
+            await prisma.$executeRaw`ALTER TABLE "DeliveryTrip" DROP CONSTRAINT "broken"`;
+        } else {
+            // The driver's notification is the very last thing saved
+            await prisma.$executeRaw`ALTER TABLE "Notification" ADD CONSTRAINT "broken" CHECK ("type" <> 'DRIVER_ASSIGNED') NOT VALID`;
+            await refused();
+            await prisma.$executeRaw`ALTER TABLE "Notification" DROP CONSTRAINT "broken"`;
+        }
         assert.equal((await post(name, order, driver)).status, 200);
     });
 
@@ -274,7 +297,7 @@ for (const name of names) {
     });
 
     // The test database takes one transaction at a time, so these can't prove what two at once would do
-    test(`${name}: two at once for one order, or for one driver: only one wins`, async () => {
+    test(`${name}: two at once for one order, or for one driver`, async () => {
         for (let i = 0; i < 4; i++) {
             const order = await addFor(from);
             const drivers = [await addDriver(), await addDriver()];
@@ -284,8 +307,10 @@ for (const name of names) {
 
             const driver = await addDriver();
             const sameDriver = await Promise.all([post(name, await addFor(from), driver), post(name, await addFor(from), driver, { headers: admin2.cookie })]);
-            assert.deepEqual(sameDriver.map(({ status, data }) => data.code ?? status).sort(), [200, "DRIVER_BUSY"]);
-            assert.equal(await prisma.deliveryAttempt.count({ where: { driverId: driver.id } }), 1);
+            // Two orders can wait in one trip, but only one can leave with the driver right away
+            assert.deepEqual(sameDriver.map(({ status, data }) => data.code ?? status).sort(), isAssign ? [200, 200] : [200, "DRIVER_BUSY"]);
+            assert.equal(await prisma.deliveryAttempt.count({ where: { driverId: driver.id } }), isAssign ? 2 : 1);
+            assert.equal(await prisma.deliveryTrip.count({ where: { driverId: driver.id } }), isAssign ? 1 : 0);
         }
     });
 }
@@ -338,18 +363,23 @@ test("one after the other: cancel or close against giving it to a driver", async
 
     const assigned = await addFor("IN_PROGRESS");
     assert.equal((await post("assign", assigned, driver)).status, 200);
-    await assertConflict(() => orderAction("cancel", assigned.id, reason), "INVALID_ORDER_TRANSITION");
+    // It has to be withdrawn from the driver first
+    await assertConflict(() => orderAction("cancel", assigned.id, reason), "ORDER_STATE_CONFLICT");
     const reassigned = await addFor("FAILED_DELIVERY");
     assert.equal((await post("reassign", reassigned, await addDriver())).status, 200);
     await assertConflict(() => orderAction("close-failure", reassigned.id, reason), "INVALID_ORDER_TRANSITION");
 });
 
-test("customers see that it's on the way, and never the driver's notification", async () => {
+test("customers hear that it's on the way when the trip leaves, and never the driver's notification", async () => {
     const own = await signUp();
     const driver = await addDriver();
-    assert.equal((await post("assign", await addFor("IN_PROGRESS", [], own.id), driver)).status, 200);
-    const { data } = await notifications("GET", "", { headers: own.cookie });
-    assert.deepEqual(data.notifications.map(({ type }) => type), ["ORDER_OUT_FOR_DELIVERY"]);
+    const assigned = await post("assign", await addFor("IN_PROGRESS", [], own.id), driver);
+    assert.equal(assigned.status, 200);
+    const heard = async () => (await notifications("GET", "", { headers: own.cookie })).data.notifications.map(({ type }) => type);
+    assert.deepEqual(await heard(), []);
+    const { id, tripId } = assigned.data.data.deliveryAttempt;
+    assert.equal((await dispatch(admin, tripId, [id])).status, 200);
+    assert.deepEqual(await heard(), ["ORDER_OUT_FOR_DELIVERY"]);
     // The customer feed is for customers
     assert.equal((await notifications("GET", "", { headers: driver.cookie })).status, 403);
 });
@@ -361,11 +391,11 @@ test("driver options: who is shown, and who can take the order", async () => {
     const free = await add("free", { phoneNumber: null });
     const busy = await add("busy");
     // Two orders can't happen through the API, but the count has to be true
-    for (let i = 0; i < 2; i++) await addFor(to, [attempt(1, { driverId: busy.id })]);
+    for (let i = 0; i < 2; i++) await addFor(way, [attempt(1, { driverId: busy.id })]);
     await addFor("DELIVERED", [attempt(1, { ...failed, driverId: busy.id }), attempt(2, { status: "DELIVERED", driverId: busy.id })]);
     const off = await add("off", {}, false);
     const offAndBusy = await add("off and busy", {}, false);
-    await addFor(to, [attempt(1, { driverId: offAndBusy.id })]);
+    await addFor(way, [attempt(1, { driverId: offAndBusy.id })]);
     const banEnded = await add("ban ended", { banned: true, banExpires: new Date(Date.now() - 60_000) });
     for (const data of [{ banned: true }, { banned: true, banExpires: new Date(Date.now() + 60_000) }, { archivedAt: new Date() }, { role: "user" }, { role: "admin" }]) {
         const former = await add("gone", data);
@@ -377,7 +407,7 @@ test("driver options: who is shown, and who can take the order", async () => {
     assert.equal(result.status, 200);
     assertPrivate(result);
     const row = ({ id, number }, name, isAvailable, activeOrders, availability, phone = "01033345678") =>
-        ({ id, number, name: `${tag} ${name}`, phone, isAvailable, activeOrders, availability, canAssign: availability === "AVAILABLE" });
+        ({ id, number, name: `${tag} ${name}`, phone, isAvailable, activeOrders, availability, openTrip: null, canAssign: availability === "AVAILABLE" });
     assert.deepEqual(result.data, {
         success: true,
         data: [

@@ -124,6 +124,7 @@ test("the biggest allowed values reach the database without an error", async () 
 
 test("an order has exactly the fields of the contract", async () => {
     const { data } = await list("?search=%231042");
+    const { id: attemptId } = await prisma.deliveryAttempt.findFirstOrThrow({ where: { orderId: orders.arabic.id } });
     assert.deepEqual(data, [{
         id: orders.arabic.id,
         number: 1042,
@@ -134,12 +135,21 @@ test("an order has exactly the fields of the contract", async () => {
         paymentStatus: "UNPAID",
         deliveryAddress: "المعادي، شارع 9",
         driver: { id: driverA.userId, number: driverA.number, name: "كريم حسن" },
+        // An older delivery, made without a trip
+        activeDelivery: { attemptId, tripId: null, tripStatus: null },
+        isAssignmentWithdrawn: false,
         status: "OUT_FOR_DELIVERY",
         createdAt: "2026-01-10T10:00:00.000Z",
     }]);
 
     const [waiting] = (await list("?search=01099991042")).data;
     assert.deepEqual([waiting.total, waiting.driver, waiting.deliveryAddress], ["9.50", null, null]);
+    assert.deepEqual([waiting.activeDelivery, waiting.isAssignmentWithdrawn], [null, false]);
+
+    // Only an order whose latest delivery was taken back counts as withdrawn
+    const withdrawn = (await list("?driverId=unassigned")).data.filter((row) => row.isAssignmentWithdrawn);
+    assert.deepEqual(withdrawn.map(({ id }) => id).sort(), [orders.cancelled.id, orders.cancelledLater.id].sort());
+    assert.ok(withdrawn.every((row) => row.activeDelivery === null));
 });
 
 test("search finds order numbers, names and phones", async () => {

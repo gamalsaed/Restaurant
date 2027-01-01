@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { mapTilerKey } from "@/shared/_utils/geocoding.utils";
+import { getDirectionsUrl } from "../../../../_utils/driver.utils";
 
 // The map is big and needs the browser, so it loads by itself. The link works without it
 const LocationMap = dynamic(
@@ -30,7 +31,6 @@ function MapUnavailable() {
 export function DeliveryLocation({ latitude, longitude }: { latitude: number; longitude: number }) {
   const t = useTranslations("Driver.details");
   const [hasFailed, setHasFailed] = useState(false);
-  const directions = new URLSearchParams({ api: "1", destination: `${latitude},${longitude}` });
 
   return (
     <Card className="gap-3.5 px-4 md:row-span-2">
@@ -45,7 +45,7 @@ export function DeliveryLocation({ latitude, longitude }: { latitude: number; lo
         <MapUnavailable />
       )}
       <a
-        href={`https://www.google.com/maps/dir/?${directions}`}
+        href={getDirectionsUrl(latitude, longitude)}
         target="_blank"
         rel="noreferrer"
         className={buttonVariants({ variant: "outline", className: "w-full" })}
