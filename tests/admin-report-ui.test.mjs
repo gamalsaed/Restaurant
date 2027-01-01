@@ -137,6 +137,11 @@ test("the calendar follows the language and closes the days after today", () => 
     assert.match(ar, /<td[^>]*data-day="2026-06-24"[^>]*data-today="true"/);
     assert.deepEqual(["2026-06-23", today, "2026-06-25"].map((day) => isClosed(ar, day)), [false, false, true]);
 
+    const emptyEnd = calendar({ value: "", min: today });
+    assert.ok(getText(emptyEnd).includes("يونيو 2026"));
+    assert.doesNotMatch(emptyEnd, /aria-selected="true"/);
+    assert.ok(isClosed(emptyEnd, "2026-06-23") && !isClosed(emptyEnd, today));
+
     // The orders filter has no limits, and Arabic numbers
     const orders = calendar({ numerals: "arab" });
     assert.ok(getText(orders).includes("٢٤") && !isClosed(orders, "2026-06-25"));
