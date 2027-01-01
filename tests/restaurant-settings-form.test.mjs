@@ -42,7 +42,7 @@ const configured = {
     addressEn: "Restaurant street",
     currency: "AED",
     timezone: "Asia/Dubai",
-    isOpen: true,
+    automaticHours: false, isOpen: true,
     openingTime: "10:00",
     closingTime: "02:00",
     minimumOrderAmount: "50.00",
@@ -98,8 +98,8 @@ test("the form opens with what is saved, or with the database's defaults", () =>
 
     assert.deepEqual(toFormValues(unconfigured), {
         nameAr: "", nameEn: "", contactEmail: "", phoneNumber: "", addressAr: "", addressEn: "",
-        isOpen: true, openingTime: "", closingTime: "", minimumOrderAmount: "0.00",
-        pricePerKm: "", minimumDeliveryFee: "", notifyNewOrders: true,
+        automaticHours: false, isOpen: true, openingTime: "", closingTime: "", minimumOrderAmount: "0.00",
+        pricePerKm: "", minimumDeliveryFee: "", notifyNewOrders: true, notifyDeliveryOutcome: true,
         latitude: null, longitude: null, formattedAddress: "",
     });
 });
@@ -114,6 +114,7 @@ test("only what was changed is sent, and an emptied box clears the value", () =>
     assert.deepEqual(changesFrom({ nameEn: "Abu Shahd" }), { nameEn: "Abu Shahd" });
     assert.deepEqual(changesFrom({ isOpen: false }), { isOpen: false });
     assert.deepEqual(changesFrom({ notifyNewOrders: false }), { notifyNewOrders: false });
+    assert.deepEqual(changesFrom({ notifyDeliveryOutcome: false }), { notifyDeliveryOutcome: false });
     assert.deepEqual(changesFrom({ minimumOrderAmount: "0", pricePerKm: "0" }), { minimumOrderAmount: "0", pricePerKm: "0" });
     for (const name of ["nameEn", "contactEmail", "phoneNumber", "addressAr", "addressEn", "openingTime", "closingTime", "pricePerKm", "minimumDeliveryFee"]) {
         assert.deepEqual(changesFrom({ [name]: "  " }), { [name]: null }, name);

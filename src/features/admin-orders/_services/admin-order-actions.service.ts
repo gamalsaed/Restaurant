@@ -98,7 +98,7 @@ export async function saveEvent(
     },
     select: { id: true },
   });
-  await tx.notification.create({
+  if (customerId) await tx.notification.create({
     data: { recipientId: customerId, eventId: event.id, type: notification },
   });
 

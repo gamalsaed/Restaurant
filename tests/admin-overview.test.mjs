@@ -184,3 +184,15 @@ inTest("the reports API answers with the same fields as before", async () => {
         "ranges", "recentOrders", "sales", "statuses", "timeZone", "undatedOrders",
     ]);
 });
+inTest("hourly volume and recent orders use Cairo dates independently of pending work", async () => {
+    const { getHourlyOrders, getOverviewOrders } = await load("shared/_services/admin-overview-operations.service.ts");
+    await add("PENDING", "2026-01-01T21:59:59Z");
+    const first = await add("IN_PROGRESS", "2026-01-01T22:00:00Z");
+    await add("CANCELLED", "2026-01-02T22:00:00Z");
+    const hours = await getHourlyOrders("2026-01-02", cairo.timeZone);
+    assert.equal(hours.length, 24);
+    assert.equal(hours[0], 1);
+    assert.equal(hours.reduce((sum, count) => sum + count, 0), 1);
+    const page = await getOverviewOrders({ from: "2026-01-02", to: "2026-01-02" }, cairo.timeZone);
+    assert.deepEqual(page.recent.map(row => row.id), [first.id]);
+});

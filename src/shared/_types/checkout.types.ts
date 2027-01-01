@@ -115,6 +115,8 @@ export type CheckoutRequest = {
 };
 
 export type CheckoutOptions = {
+  destination?: { formattedAddress: string; latitude: number; longitude: number; version: string };
+  guest?: { name: string; phoneNumber: string };
   // From the delivery quote. Without it the zone's fee is used
   deliveryFee?: Prisma.Decimal;
   // The saved address has to still be at every one of these

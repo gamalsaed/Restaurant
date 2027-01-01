@@ -27,6 +27,7 @@ export type DeliveryFeeInput = {
 };
 
 export type QuoteRequest = {
+  destination?: { latitude: number; longitude: number; version: string };
   customerId: string;
   addressId: string;
 };

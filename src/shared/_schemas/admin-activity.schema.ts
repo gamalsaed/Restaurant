@@ -20,6 +20,8 @@ export const activityFields = {
   isFeatured: "yesNo",
   isActive: "yesNo",
   linkedProducts: "number",
+  boundary: "hidden",
+  automaticHours: "yesNo",
   isOpen: "yesNo",
   openingTime: "text",
   closingTime: "text",

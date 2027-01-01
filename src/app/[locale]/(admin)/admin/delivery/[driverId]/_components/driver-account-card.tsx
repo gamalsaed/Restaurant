@@ -1,3 +1,4 @@
+import { AccountRecovery } from "../../../_components/account-recovery";
 import { cn } from "cn";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
@@ -61,6 +62,9 @@ export function DriverAccountCard({ userId, driver, onReload, listHref }: Driver
           ),
       )}
       <div className="flex max-w-full flex-col items-start gap-2">
+        {driver.canManage && driver.accountStatus === "ACTIVE" && (
+          <AccountRecovery key={driver.email} email={driver.email} />
+        )}
         <EditDriverDialog
           userId={userId}
           driver={driver}

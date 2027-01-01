@@ -68,13 +68,13 @@ test("only active staff with orders.view open the page", async () => {
 
 test("every field has a label and starts with everything", () => {
     for (const [locale, texts] of [
-        ["en", ["Search", "Status", "Date", "Driver", "All statuses", "All dates", "All drivers"]],
-        ["ar", ["البحث", "الحالة", "التاريخ", "المندوب", "كل الحالات", "كل التواريخ", "جميع المندوبين"]],
+        ["en", ["Search", "Status", "Date", "Driver", "All statuses", "All dates", "All drivers", "All customers", "Guest", "Registered"]],
+        ["ar", ["البحث", "الحالة", "التاريخ", "المندوب", "كل الحالات", "كل التواريخ", "جميع المندوبين", "كل العملاء", "ضيف", "مسجل"]],
     ]) {
         const html = render({}, locale);
         for (const text of texts) assert.ok(html.includes(text), text);
         for (const [, id] of html.matchAll(/<label[^>]* for="([^"]+)"/g)) assert.ok(html.includes(` id="${id}"`), id);
-        assert.equal(html.match(/<label/g).length, 4);
+        assert.equal(html.match(/<label/g).length, 5);
     }
     assert.ok(!render().includes("Clear filters"));
 });

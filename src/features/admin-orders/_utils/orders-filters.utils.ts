@@ -20,10 +20,12 @@ const parseWith = <T extends string | number>(schema: z.ZodType<T | undefined>) 
 export const ordersUrlParsers = {
   page: parseWith(shape.page).withDefault(defaultFilters.page),
   limit: parseWith(shape.limit).withDefault(defaultFilters.limit),
+  buyer: parseWith(shape.buyer),
   status: parseWith(shape.status),
   // "all" is only for the dropdown, it's never a real driver
   driverId: parseWith(shape.driverId.refine((id) => id !== "all")),
   date: parseWith(shape.date),
+  endDate: parseWith(shape.endDate),
   sort: parseWith(shape.sort).withDefault(defaultFilters.sort),
   sortBy: parseWith(shape.sortBy).withDefault(defaultFilters.sortBy),
 };
@@ -45,9 +47,11 @@ export function toAdminOrdersQuery(url: OrdersUrlState, search?: string): AdminO
   const filters = {
     ...url,
     search,
+    buyer: url.buyer ?? undefined,
     status: url.status ?? undefined,
     driverId: url.driverId ?? undefined,
     date: url.date ?? undefined,
+    endDate: url.date && url.endDate && url.endDate >= url.date ? url.endDate : undefined,
   };
   // A page and a limit can both be fine but too big together
   const query = Object.fromEntries(new URLSearchParams(serializeAdminOrdersQuery(filters)));

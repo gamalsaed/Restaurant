@@ -107,6 +107,17 @@ test("bad values in the URL count as missing", async () => {
     for (const query of bad) assert.deepEqual((await open(`?${query}`)).filters(), defaults, query);
 });
 
+test("orders keep a week across pages and drop its end when picking a day", async () => {
+    const page = await open("?status=CANCELLED&date=2026-12-27&endDate=2027-01-02");
+    await page.run((hook) => hook.setPage(2));
+    assert.equal(page.filters().endDate, "2027-01-02");
+    assert.match(serializeAdminOrdersQuery(page.hook().filters), /endDate=2027-01-02/);
+    await page.run((hook) => hook.setDate("2026-12-27"));
+    assert.equal(page.filters().endDate, undefined);
+    assert.equal(page.filters().page, 1);
+    assert.equal(page.filters().status, "CANCELLED");
+});
+
 test("changing a filter, the sorting or the page size goes back to page 1 in one update", async () => {
     const changes = [
         [(hook) => hook.setStatus("DELIVERED"), { status: "DELIVERED" }],

@@ -9,7 +9,7 @@ import { DayCalendar, getFocusedDay } from "../../../_components/day-calendar";
 import type { DateFilterProps } from "../_types/orders-filters.types";
 import { getToday } from "../_utils/orders-filters.utils";
 
-export function OrdersDateFilter({ date, onChange, timeZone }: DateFilterProps) {
+export function OrdersDateFilter({ date, endDate, onChange, timeZone }: DateFilterProps) {
   const t = useTranslations("Admin.Orders.Filters");
   const format = useFormatter();
   const locale = useLocale();
@@ -20,6 +20,11 @@ export function OrdersDateFilter({ date, onChange, timeZone }: DateFilterProps) 
 
   function getLabel() {
     if (!date) return t("allDates");
+    if (endDate && endDate !== date) {
+      return format.dateTimeRange(new Date(date), new Date(endDate), {
+        timeZone: "UTC", day: "numeric", month: "short", year: "numeric", numberingSystem: numerals,
+      });
+    }
     const text = format.dateTime(new Date(date), {
       // A date without a time is read as UTC, so write it in UTC too or the day can change
       timeZone: "UTC",
@@ -65,9 +70,9 @@ export function OrdersDateFilter({ date, onChange, timeZone }: DateFilterProps) 
               {t("allDates")}
             </Button>
             <Button
-              variant={date === today ? "secondary" : "outline"}
+              variant={date === today && !endDate ? "secondary" : "outline"}
               className="min-w-0"
-              aria-pressed={date === today}
+              aria-pressed={date === today && !endDate}
               onClick={() => choose(today)}
             >
               {t("today")}

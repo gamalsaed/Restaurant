@@ -8,9 +8,9 @@ import {
 } from "@/shared/_services/notification.service";
 
 // Protected, drivers only
-export function GET(request: NextRequest) {
+export async function GET(request: NextRequest) {
+  await connection();
   return privateResponse(async () => {
-    await connection();
     const { id } = await requireDriver();
     const cursor = notificationCursorSchema.parse(request.nextUrl.searchParams.get("cursor"));
     return Response.json(await getDriverNotifications(id, cursor));

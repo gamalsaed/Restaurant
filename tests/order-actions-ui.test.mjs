@@ -130,22 +130,23 @@ test("the page shows those buttons in both languages, and the way back when it's
         ["en", "Accept order", "Reject order", "Assign driver", "Cancel order", "Reassign driver", "Close failure"],
         ["ar", "قبول الطلب", "رفض الطلب", "تعيين مندوب", "إلغاء الطلب", "إعادة تعيين مندوب", "إغلاق الحالة"],
     ]) {
-        assert.deepEqual(buttons(show({}, { locale })), [accept, no]);
-        assert.deepEqual(buttons(show({ status: "IN_PROGRESS" }, { locale })), [assign, cancel]);
-        assert.deepEqual(buttons(show({ status: "FAILED_DELIVERY", deliveryAttempts: [failure()] }, { locale })), [reassign, close]);
+        const { kitchen, cashier } = messages(locale).Admin.Tools;
+        assert.deepEqual(buttons(show({}, { locale })), [kitchen, cashier, accept, no]);
+        assert.deepEqual(buttons(show({ status: "IN_PROGRESS" }, { locale })), [kitchen, cashier, assign, cancel]);
+        assert.deepEqual(buttons(show({ status: "FAILED_DELIVERY", deliveryAttempts: [failure()] }, { locale })), [kitchen, cashier, reassign, close]);
     }
     const query = "?status=PENDING&page=2";
     for (const data of [{ status: "DELIVERED" }, { status: "REJECTED" }, { status: "CANCELLED" }, { status: "FAILED_DELIVERY", deliveryAttempts: [failure("CLOSED")] }]) {
         const html = show(data, { searchParams: query });
-        assert.deepEqual(buttons(html), []);
+        assert.deepEqual(buttons(html), ["Kitchen ticket", "Cashier receipt"]);
         assert.match(html, /<a href="\/admin\/orders\?[^"]*status=PENDING[^"]*"[^>]*>(?:(?!<\/a>).)*View orders/);
         // It's already saved, nobody did it just now
         assert.ok(!html.includes("Stay on this page"));
     }
     const onTheWay = show({ status: "OUT_FOR_DELIVERY", deliveryAttempts: [attempt()] });
-    assert.deepEqual(buttons(onTheWay), ["Change driver"]);
+    assert.deepEqual(buttons(onTheWay), ["Kitchen ticket", "Cashier receipt", "Change driver"]);
     assert.ok(!onTheWay.includes("View orders"));
-    assert.deepEqual(buttons(show({ status: "OUT_FOR_DELIVERY", deliveryAttempts: [attempt()] }, { locale: "ar" })), ["تغيير المندوب"]);
+    assert.deepEqual(buttons(show({ status: "OUT_FOR_DELIVERY", deliveryAttempts: [attempt()] }, { locale: "ar" })), [messages("ar").Admin.Tools.kitchen, messages("ar").Admin.Tools.cashier, "تغيير المندوب"]);
 });
 
 test("the dialog has its own words for each action, and starts empty", () => {
@@ -379,7 +380,7 @@ test("the real API, from the button's request to the new page", async () => {
         assert.deepEqual([data.status, data.events.map(({ action, reason }) => [action, reason])], [to, [[event, reason.reason ?? null]]]);
         assert.deepEqual(client.getQueryData(keys.list(admin.id, listFilters)).data.map((row) => [row.id, row.status]), [[id, to]]);
         const html = intl("en", h(QueryClientProvider, { client }, h(NuqsTestingAdapter, {}, h(OrderDetails, { ...real, timeZone: "UTC", currency: "EGP", canCancel: true }))));
-        assert.deepEqual(buttons(html), left);
+        assert.deepEqual(buttons(html), ["Kitchen ticket", "Cashier receipt", ...left]);
         assert.ok(getText(html).includes("By Maryam"));
         assert.deepEqual((await prisma.notification.findMany({ where: { event: { orderId: id } } })).map((row) => [row.type, row.recipientId]), type ? [[type, customer.id]] : []);
 

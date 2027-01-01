@@ -84,11 +84,11 @@ async function saveOutcome(
       ? []
       : await tx.user.findMany({
           // An old account can be an admin and this order's customer. It gets the customer's one
-          where: { ...activeStaffWith("orders.view"), id: { not: order.customerId } },
+          where: { ...activeStaffWith("orders.view"), id: order.customerId ? { not: order.customerId } : undefined },
           select: { id: true },
         });
   await tx.notification.createMany({
-    data: [order.customerId, ...admins.map(({ id }) => id)].map((recipientId) => ({
+    data: [...(order.customerId ? [order.customerId] : []), ...admins.map(({ id }) => id)].map((recipientId) => ({
       recipientId,
       eventId: event.id,
       type: notification,

@@ -1,3 +1,4 @@
+import { AccountRecovery } from "../../../_components/account-recovery";
 import { cn } from "cn";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
@@ -53,6 +54,9 @@ export function CustomerAccountCard({
         </p>
       )}
       <div className="flex max-w-full flex-col items-start gap-2">
+        {customer.canManage && customer.accountStatus === "ACTIVE" && (
+          <AccountRecovery key={customer.email} email={customer.email} />
+        )}
         <EditCustomerDialog
           userId={userId}
           customer={customer}

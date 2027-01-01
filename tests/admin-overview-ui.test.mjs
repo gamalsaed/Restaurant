@@ -88,12 +88,19 @@ test("the chart has the same numbers in a table, and a day to come isn't a zero"
     assert.ok(html.includes("height:100%"));
 });
 
-test("only one day links to its orders", () => {
-    assert.ok(!view().includes("/admin/orders"));
-    const html = view({ report: { ...report, period: "day" } });
-    assert.ok(html.includes('href="/admin/orders?status=REJECTED&amp;date=2026-06-24"'));
-    // The accountant can't open them
-    assert.ok(!view({ report: { ...report, period: "day" } }, "ar", false).includes("/admin/orders"));
+test("each status links to the selected period only with orders access", () => {
+    for (const [period, dates] of [
+        ["day", "date=2026-06-24"],
+        ["week", "date=2026-06-21&amp;endDate=2026-06-27"],
+        ["month", "date=2026-06-01&amp;endDate=2026-06-30"],
+    ]) {
+        const data = { report: { ...report, period } };
+        const html = view(data);
+        for (const { status } of overview.incoming) {
+            assert.ok(html.includes(`href="/admin/orders?status=${status}&amp;${dates}"`));
+        }
+        assert.ok(!view(data, "ar", false).includes("/admin/orders"));
+    }
 });
 
 test("the filters stay on the overview, and both pages have their own name", () => {

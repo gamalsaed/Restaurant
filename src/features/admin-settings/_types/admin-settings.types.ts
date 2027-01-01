@@ -1,6 +1,17 @@
 import type { z } from "zod";
 import type { SettingsUpdate, updateSettingsSchema } from "../_schemas/admin-settings.schema";
 
+export type AdminZone = {
+  id: string;
+  nameAr: string;
+  nameEn: string | null;
+  deliveryFee: string;
+  isActive: boolean;
+  boundary: string;
+  hasBoundary: boolean;
+  expectedVersion: string;
+};
+
 export type ConfiguredSettings = {
   isConfigured: true;
   nameAr: string;
@@ -11,6 +22,7 @@ export type ConfiguredSettings = {
   addressEn: string | null;
   currency: string;
   timezone: string;
+  automaticHours: boolean;
   isOpen: boolean;
   // "HH:mm" in the restaurant's timezone
   openingTime: string | null;
@@ -56,6 +68,7 @@ export type SettingsFormValues = {
   phoneNumber: string;
   addressAr: string;
   addressEn: string;
+  automaticHours: boolean;
   isOpen: boolean;
   openingTime: string;
   closingTime: string;
@@ -63,6 +76,7 @@ export type SettingsFormValues = {
   pricePerKm: string;
   minimumDeliveryFee: string;
   notifyNewOrders: boolean;
+  notifyDeliveryOutcome: boolean;
   // The place on the map. null and "" when there is none
   latitude: number | null;
   longitude: number | null;

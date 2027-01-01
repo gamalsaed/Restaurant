@@ -15,7 +15,8 @@ export function OrderingStatus({ opened, isSaving }: { opened: AdminSettings; is
   const id = useId();
   const { control } = useFormContext<SettingsFormValues>();
   const isOpen = useWatch({ control, name: "isOpen" });
-  const isUnsaved = isOpen !== toFormValues(opened).isOpen;
+  const automatic = useWatch({ control, name: "automaticHours" });
+  const isUnsaved = automatic !== toFormValues(opened).automaticHours || isOpen !== toFormValues(opened).isOpen;
 
   return (
     <div className="flex flex-col items-start gap-2 rounded-lg border p-3">
@@ -36,12 +37,17 @@ export function OrderingStatus({ opened, isSaving }: { opened: AdminSettings; is
           )}
         />
       </div>
+      <Controller control={control} name="automaticHours" render={({ field }) => (
+        <Label className="flex w-full justify-between gap-3">{t("automatic")}
+          <Switch inputRef={field.ref} checked={field.value} onCheckedChange={field.onChange} readOnly={isSaving} />
+        </Label>
+      )} />
       <Badge
         id={`${id}-state`}
         variant={isOpen ? "success" : "destructive"}
         className="h-auto min-h-7.25 whitespace-normal"
       >
-        {t(isOpen ? "open" : "closed")}
+        {t(!isOpen ? "closed" : automatic ? "scheduled" : "open")}
       </Badge>
       <p id={`${id}-hint`} className="text-xs leading-4.5 text-muted-foreground">
         {t("hint")}

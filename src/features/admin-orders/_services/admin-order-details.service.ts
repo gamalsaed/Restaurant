@@ -16,6 +16,9 @@ const orderSelect = {
   createdAt: true,
   updatedAt: true,
   deliveredAt: true,
+  source: true,
+  operator: { select: { name: true } },
+  guestId: true,
   customerName: true,
   customerPhone: true,
   subtotal: true,
@@ -104,6 +107,7 @@ const toDriver = ({ userId, number, user }: OrderRow["attempts"][number]["driver
 });
 
 function toOrderDetails({
+  guestId,
   customerName,
   customerPhone,
   deliveryAddress,
@@ -119,7 +123,7 @@ function toOrderDetails({
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),
     deliveredAt: order.deliveredAt?.toISOString() ?? null,
-    customer: { name: customerName, phone: customerPhone },
+    customer: { guest: !!guestId, name: customerName, phone: customerPhone },
     deliveryAddress: deliveryAddress && {
       ...deliveryAddress,
       latitude: deliveryAddress.latitude.toNumber(),

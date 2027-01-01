@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { connection, type NextRequest } from "next/server";
 import { requireCustomer } from "@/lib/api-auth";
 import { handleApiError } from "@/lib/api-error";
 import {
@@ -13,6 +13,7 @@ import {
 // Protected, customers only
 
 export async function GET(request: NextRequest) {
+    await connection();
     try {
         const { id: customerId } = await requireCustomer();
         const cursor = notificationCursorSchema.parse(request.nextUrl.searchParams.get("cursor"));

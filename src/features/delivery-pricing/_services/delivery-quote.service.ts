@@ -42,14 +42,14 @@ function countRoutingRequest(customerId: string) {
 // Everything a quote depends on, only from the database. An order transaction can read it again
 // to see that nothing changed since the quote
 export async function readQuoteInputs(
-  { customerId, addressId }: QuoteRequest,
+  { customerId, addressId, destination: supplied }: QuoteRequest,
   db: Prisma.TransactionClient = prisma,
 ): Promise<QuoteInputs> {
   const settings = await db.restaurantSettings.findUnique({
     where: { id: "restaurant" },
     select: { latitude: true, longitude: true, pricePerKm: true, minimumDeliveryFee: true },
   });
-  const address = await getVersionedAddress(customerId, addressId, db);
+  const address = supplied ?? await getVersionedAddress(customerId, addressId, db);
   // A missing address and someone else's look the same
   if (!address) throw new ServiceError("not-found", "Address not found");
 

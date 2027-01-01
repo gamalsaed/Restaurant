@@ -63,7 +63,7 @@ test("the account card turns on only what the status allows", () => {
     for (const locale of locales) {
         const t = words(locale).Details.Account;
         const [edit, suspend, reactivate, archive, restore] = [t.edit, t.suspend, t.reactivate, t.archive, t.restore];
-        assert.deepEqual(buttons(card(locale, customer())), [[edit, true], [suspend, true], [reactivate, false], [archive, true]]);
+        assert.deepEqual(buttons(card(locale, customer())), [[messages(locale).Admin.Tools.reset, true], [edit, true], [suspend, true], [reactivate, false], [archive, true]]);
         assert.deepEqual(buttons(card(locale, suspended)), [[edit, true], [suspend, false], [reactivate, true], [archive, true]]);
         assert.deepEqual(buttons(card(locale, archived)), [
             [edit, false], [suspend, false], [reactivate, false], [archive, false], [restore, true],
@@ -79,11 +79,12 @@ test("an account with another role shows why everything is off", () => {
     }
 });
 
-test("there are no password buttons", () => {
+test("only active accounts can request recovery, without a password field", () => {
     for (const locale of locales) {
         for (const data of [customer(), suspended, archived]) {
             const text = getText(card(locale, data));
-            assert.doesNotMatch(text, /password|كلمة (ال)?مرور/i);
+            assert.equal(text.includes(messages(locale).Admin.Tools.reset), data.accountStatus === "ACTIVE");
+            assert.doesNotMatch(card(locale, data), /type="password"/i);
         }
     }
 });
